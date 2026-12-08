@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "publish-releases": "bash scripts/publish.sh",
     "publish-best-of": "bash scripts/publish.sh publish-best-of",
-    "test:rules": "firebase emulators:exec --only firestore --project rules-test \"node --test tests/rules.test.js tests/profiles.test.js\""
+    "test:rules": "firebase emulators:exec --only firestore --project rules-test \"node --test tests/rules.test.js tests/profiles.test.js\"",
+    "test:handles": "node --test tests/handles.test.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter-tight": "^0.4.2",
