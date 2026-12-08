@@ -18,7 +18,7 @@ function MeButton() {
   if (!me) return null;
   return (
     <TouchableOpacity onPress={me.openProfile} accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-      <Avatar uid={me.uid} name={profile?.displayName || profile?.username || ''} avatar={profile?.avatar} size={32} />
+      <Avatar uid={me.uid} name={profile?.username || ''} avatar={profile?.avatar} size={32} />
     </TouchableOpacity>
   );
 }

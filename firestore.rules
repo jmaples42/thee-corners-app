@@ -13,8 +13,9 @@ service cloud.firestore {
       allow write: if isSignedIn() && request.auth.uid == uid;
     }
 
-    // What other people see about someone. No phone number here. The handle is immutable and is
-    // reserved in usernames/ in the same batch that creates the profile.
+    // What other people see about someone. No phone number here. The handle is reserved in
+    // usernames/ in the same batch that creates the profile, and can change only in one batch that
+    // reserves the new handle and releases the old one (see validHandleChange).
     match /profiles/{uid} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && request.auth.uid == uid
@@ -25,9 +26,19 @@ service cloud.firestore {
                     && validProfileText();
       allow update: if isSignedIn() && request.auth.uid == uid
                     && request.resource.data.uid == uid
-                    && request.resource.data.username == resource.data.username
+                    && (request.resource.data.username == resource.data.username || validHandleChange(uid))
                     && validProfileText();
       allow delete: if false;
+    }
+
+    // A handle change: the new handle must be reserved for you in the same batch (usernames create
+    // fails if it is taken) and the old reservation must be gone afterwards, so nobody holds two.
+    function validHandleChange(uid) {
+      let next = request.resource.data.username;
+      let old = resource.data.username;
+      return next is string && next.matches('^[a-z0-9_]{3,20}$')
+          && getAfter(/databases/$(database)/documents/usernames/$(next)).data.uid == uid
+          && !existsAfter(/databases/$(database)/documents/usernames/$(old));
     }
 
     function validProfileText() {
@@ -36,15 +47,18 @@ service cloud.firestore {
           && request.resource.data.genres is list && request.resource.data.genres.size() <= 12;
     }
 
-    // Handle reservations: the doc id is the lowercase handle. Create-only, so a taken handle
-    // fails (it would be an update) and nobody can release or steal one.
+    // Handle reservations: the doc id is the lowercase handle. A taken handle can't be created
+    // again (it would be an update), and nobody can steal one. You can release yours only in the
+    // same batch that moves your profile to a different handle, never the one you are still using.
     match /usernames/{name} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
                     && name.matches('^[a-z0-9_]{3,20}$')
                     && request.resource.data.keys().hasOnly(['uid'])
                     && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid
+                    && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username != name;
     }
 
     // The invitee's verified sign-in number (Firebase phone auth puts it on the token).

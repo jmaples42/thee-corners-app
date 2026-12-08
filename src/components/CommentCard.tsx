@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import Avatar from './Avatar';
+import { useProfile } from '../hooks/useProfile';
+import { useMe } from '../hooks/useMe';
 import {
   ReleaseComment, toggleCommentReaction, deleteReleaseComment, updateReleaseComment,
 } from '../firebase/firestore';
@@ -26,6 +29,10 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(comment.text);
   const [saving, setSaving] = useState(false);
+  const author = useProfile(comment.uid);
+  const me = useMe();
+  // Always the person's current handle; the one stored on the comment is only a fallback.
+  const handle = author?.username ?? comment.username;
 
   const reactions = comment.reactions ?? {};
   const isMine = comment.uid === currentUid;
@@ -59,15 +66,23 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
     <View style={cc.card}>
       {releaseLabel ? <Text style={cc.releaseLabel}>{releaseLabel}</Text> : null}
       <View style={cc.header}>
-        <View style={cc.avatar}>
-          <Text style={cc.avatarText}>{comment.username[0]?.toUpperCase()}</Text>
-        </View>
-        <View style={cc.headerRight}>
-          <Text style={cc.username}>@{comment.username}</Text>
-          <Text style={cc.timestamp}>
-            {timeAgo(comment.createdAt)}{comment.editedAt ? ' · edited' : ''}
-          </Text>
-        </View>
+        <TouchableOpacity
+          style={cc.who}
+          onPress={() => me?.openPerson(comment.uid, comment.username)}
+          disabled={!me}
+          accessibilityRole="button"
+          accessibilityLabel={`View @${handle}'s profile`}
+        >
+          <View style={cc.avatar}>
+            <Avatar uid={comment.uid} name={handle} avatar={author?.avatar} size={32} />
+          </View>
+          <View style={cc.headerRight}>
+            <Text style={cc.username}>@{handle}</Text>
+            <Text style={cc.timestamp}>
+              {timeAgo(comment.createdAt)}{comment.editedAt ? ' · edited' : ''}
+            </Text>
+          </View>
+        </TouchableOpacity>
         {isMine && !isEditing && (
           <View style={cc.ownerActions}>
             <TouchableOpacity onPress={() => setIsEditing(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -131,8 +146,8 @@ const cc = StyleSheet.create({
   card: { paddingHorizontal: 20, paddingTop: 16 },
   releaseLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 8 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  avatar: { width: 30, height: 30, backgroundColor: Colors.border, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  avatarText: { fontFamily: Font.display, fontSize: 13, color: Colors.amberText },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  avatar: { marginRight: 10 },
   headerRight: { flex: 1 },
   username: { fontFamily: Font.label, fontSize: 12, color: Colors.cream },
   timestamp: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, marginTop: 1 },

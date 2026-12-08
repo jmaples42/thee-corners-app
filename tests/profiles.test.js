@@ -106,6 +106,60 @@ test('the profile screen\'s edits go through: cleared fields, empty avatar, chan
   await assertFails(P.updateProfile(as(A), A.uid, { genres: [...twelve, 'g12'] }));
 });
 
+test('you can move to a new handle: it is reserved, the old one is released and the profile follows', async () => {
+  await claim(A, 'alice_one');
+  assert.strictEqual(await P.changeUsername(as(A), A.uid, 'alice_one', 'Alice_Two'), 'alice_two');
+  const prof = await getDoc(doc(as(A), 'profiles', A.uid));
+  assert.strictEqual(prof.data().username, 'alice_two');
+  assert.strictEqual((await getDoc(doc(as(A), 'usernames', 'alice_two'))).data().uid, A.uid);
+  assert.strictEqual((await getDoc(doc(as(A), 'usernames', 'alice_one'))).exists(), false);
+  assert.strictEqual((await getDoc(doc(as(A), 'users', A.uid))).data().username, 'alice_two');
+});
+
+test('a taken handle cannot be moved to, and nothing changes when it is refused', async () => {
+  await claim(A, 'alice_one');
+  await claim(B, 'bob_one');
+  await assert.rejects(P.changeUsername(as(A), A.uid, 'alice_one', 'bob_one'));
+  assert.strictEqual((await getDoc(doc(as(A), 'profiles', A.uid))).data().username, 'alice_one');
+  assert.strictEqual((await getDoc(doc(as(A), 'usernames', 'alice_one'))).data().uid, A.uid);
+  assert.strictEqual((await getDoc(doc(as(A), 'usernames', 'bob_one'))).data().uid, B.uid);
+});
+
+test('a released handle can be claimed by someone else', async () => {
+  await claim(A, 'alice_one');
+  await P.changeUsername(as(A), A.uid, 'alice_one', 'alice_two');
+  await claim(B, 'alice_one');
+  assert.strictEqual((await getDoc(doc(as(B), 'profiles', B.uid))).data().username, 'alice_one');
+});
+
+test('the rules refuse partial or hostile handle moves', async () => {
+  await claim(A, 'alice_one');
+  await claim(B, 'bob_one');
+  // Reserve a new handle and switch the profile but keep the old reservation: two handles.
+  const { writeBatch } = require('firebase/firestore');
+  const fa = as(A);
+  let b = writeBatch(fa);
+  b.set(doc(fa, 'usernames', 'alice_two'), { uid: A.uid });
+  b.update(doc(fa, 'profiles', A.uid), { username: 'alice_two' });
+  await assertFails(b.commit());
+  // Release the handle you are still using.
+  b = writeBatch(fa);
+  b.delete(doc(fa, 'usernames', 'alice_one'));
+  await assertFails(b.commit());
+  // Switch the profile to a handle nobody reserved for you.
+  b = writeBatch(fa);
+  b.update(doc(fa, 'profiles', A.uid), { username: 'ghost_name' });
+  await assertFails(b.commit());
+  // Free or take over somebody else's handle.
+  await assertFails(deleteDoc(doc(fa, 'usernames', 'bob_one')));
+  b = writeBatch(fa);
+  b.update(doc(fa, 'profiles', B.uid), { username: 'alice_one' });
+  await assertFails(b.commit());
+  // Bad handle shape.
+  await assert.rejects(P.changeUsername(as(A), A.uid, 'alice_one', 'Bad Name!'));
+  assert.strictEqual((await getDoc(doc(as(A), 'profiles', A.uid))).data().username, 'alice_one');
+});
+
 test('signed-out visitors can read nothing', async () => {
   await claim(A, 'jon');
   const anon = env.unauthenticatedContext().firestore();

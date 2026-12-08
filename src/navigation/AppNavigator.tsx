@@ -18,6 +18,7 @@ import MethodologyScreen from '../screens/MethodologyScreen';
 import SavedReleasesScreen from '../screens/SavedReleasesScreen';
 import SearchScreen from '../screens/SearchScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import PersonScreen from '../screens/PersonScreen';
 import { Corner, Release, UserProfile, getLegacyUser } from '../firebase/firestore';
 import { db } from '../firebase/config';
 import { ensureProfile } from '../firebase/profiles';
@@ -126,6 +127,7 @@ export default function AppNavigator() {
   const [browseWeek, setBrowseWeek] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [viewing, setViewing] = useState<{ uid: string; fallbackName?: string } | null>(null);
 
   // An invitation link (universal link or custom scheme) sends you to Connect, where the
   // INVITATIONS card is. A cold start already lands there; this covers the app being open.
@@ -147,6 +149,7 @@ export default function AppNavigator() {
         // Signed out (or never signed in): drop everything the last person had open.
         setProfile(null);
         setProfileOpen(false);
+        setViewing(null);
         setActiveTab('connect');
         setCornersView('list');
         setBrowseView('list');
@@ -238,6 +241,10 @@ export default function AppNavigator() {
   }
 
   // ── Corners stack (modal-style full screens, no tab bar) ──────────────────
+
+  if (viewing && !profileOpen) {
+    return <PersonScreen uid={viewing.uid} fallbackName={viewing.fallbackName} onBack={() => setViewing(null)} />;
+  }
 
   if (profileOpen && profile) {
     return (
@@ -387,7 +394,11 @@ export default function AppNavigator() {
   };
 
   return (
-    <MeContext.Provider value={{ uid, openProfile: () => setProfileOpen(true) }}>
+    <MeContext.Provider value={{
+      uid,
+      openProfile: () => setProfileOpen(true),
+      openPerson: (otherUid, fallbackName) => (otherUid === uid ? setProfileOpen(true) : setViewing({ uid: otherUid, fallbackName })),
+    }}>
       <View style={{ flex: 1, backgroundColor: Colors.background }}>
         <View style={{ flex: 1 }}>
           {renderTab()}

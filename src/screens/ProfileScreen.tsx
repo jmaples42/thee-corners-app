@@ -13,8 +13,8 @@ import { primeProfile } from '../hooks/useProfile';
 import { GENRES, genreLabel } from '../config/genres';
 import Avatar from '../components/Avatar';
 import CommentCard from '../components/CommentCard';
+import ChangeHandleScreen from './ChangeHandleScreen';
 
-const NAME_MAX = 40;
 const BIO_MAX = 160;
 const GENRES_MAX = 12;
 
@@ -26,7 +26,10 @@ interface Props {
 }
 
 export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: Props) {
-  const [editing, setEditing] = useState(false);
+  // 'handle' opens from view or edit and returns there, so an edit in progress is kept.
+  const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
+  const handleFrom = useRef<'view' | 'edit'>('view');
+  const openHandle = (from: 'view' | 'edit') => { handleFrom.current = from; setMode('handle'); };
 
   // ── What you've done: your reviews (more history lands here next) ─────────
   const uid = profile.uid;
@@ -57,7 +60,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
   }, [uid]);
 
   // ── Edit draft ────────────────────────────────────────────────────────────
-  const [name, setName] = useState('');
   const [bio, setBio] = useState('');
   const [genres, setGenres] = useState<string[]>([]);
   const [color, setColor] = useState<string | undefined>(undefined);
@@ -66,20 +68,18 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
   const [error, setError] = useState('');
 
   const startEdit = () => {
-    setName(profile.displayName ?? '');
     setBio(profile.bio ?? '');
     setGenres(profile.genres ?? []);
     setColor(profile.avatar?.color);
     setEmoji(profile.avatar?.emoji);
     setError('');
-    setEditing(true);
+    setMode('edit');
   };
 
   const save = async () => {
     setSaving(true);
     setError('');
     const patch = {
-      displayName: name.trim(),
       bio: bio.trim(),
       genres,
       avatar: { ...(color ? { color } : {}), ...(emoji ? { emoji } : {}) },
@@ -90,7 +90,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
       const next = { ...publicPart, ...patch, updatedAt: Date.now() };
       primeProfile(next);
       onSaved({ ...next, phoneNumber });
-      setEditing(false);
+      setMode('view');
     } catch {
       setError('Could not save. Check your connection and try again.');
     } finally {
@@ -107,15 +107,24 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
       { text: 'Sign out', style: 'destructive', onPress: onSignOut },
     ]);
 
-  const shownName = profile.displayName || `@${profile.username}`;
+  // ── Change handle ─────────────────────────────────────────────────────────
+  if (mode === 'handle') {
+    return (
+      <ChangeHandleScreen
+        profile={profile}
+        onCancel={() => setMode(handleFrom.current)}
+        onChanged={p => { onSaved(p); setMode(handleFrom.current); }}
+      />
+    );
+  }
 
   // ── Edit mode ─────────────────────────────────────────────────────────────
-  if (editing) {
+  if (mode === 'edit') {
     const draftAvatar = { ...(color ? { color } : {}), ...(emoji ? { emoji } : {}) };
     return (
       <SafeAreaView style={s.container}>
         <View style={s.topBar}>
-          <TouchableOpacity onPress={() => setEditing(false)} disabled={saving} hitSlop={hit}>
+          <TouchableOpacity onPress={() => setMode('view')} disabled={saving} hitSlop={hit}>
             <Text style={s.topBtn}>CANCEL</Text>
           </TouchableOpacity>
           <Text style={s.topTitle}>Edit profile</Text>
@@ -128,24 +137,14 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
           <ScrollView contentContainerStyle={s.inner} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {error ? <Text style={s.error}>{error}</Text> : null}
             <View style={s.editAvatarRow}>
-              <Avatar uid={uid} name={name || profile.username} avatar={draftAvatar} size={72} />
+              <Avatar uid={uid} name={profile.username} avatar={draftAvatar} size={72} />
               <View style={{ flex: 1 }}>
                 <Text style={s.handleBig}>@{profile.username}</Text>
-                <Text style={s.hint}>Your handle can't be changed.</Text>
+                <TouchableOpacity onPress={() => openHandle('edit')} hitSlop={hit}>
+                  <Text style={s.linkBtn}>CHANGE HANDLE</Text>
+                </TouchableOpacity>
               </View>
             </View>
-
-            <Text style={s.label}>NAME</Text>
-            <TextInput
-              style={s.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="Your name (optional)"
-              placeholderTextColor={Colors.mutedText}
-              maxLength={NAME_MAX}
-              autoCorrect={false}
-              returnKeyType="done"
-            />
 
             <Text style={s.label}>ABOUT YOU</Text>
             <TextInput
@@ -185,7 +184,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
                 accessibilityLabel="Use my initial"
                 accessibilityState={{ selected: !emoji }}
               >
-                <Text style={s.initialCell}>{(name || profile.username)[0]?.toUpperCase()}</Text>
+                <Text style={s.initialCell}>{profile.username[0]?.toUpperCase()}</Text>
               </TouchableOpacity>
               {AVATAR_EMOJI.map(e => (
                 <TouchableOpacity
@@ -225,7 +224,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
   }
 
   // ── View mode ─────────────────────────────────────────────────────────────
-  const incomplete = !profile.displayName && !profile.bio;
+  const incomplete = !profile.bio;
   return (
     <SafeAreaView style={s.container}>
       <View style={s.topBar}>
@@ -240,9 +239,11 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
 
       <ScrollView contentContainerStyle={s.inner} showsVerticalScrollIndicator={false}>
         <View style={s.hero}>
-          <Avatar uid={uid} name={shownName} avatar={profile.avatar} size={96} />
-          <Text style={s.name}>{shownName}</Text>
-          {profile.displayName ? <Text style={s.handleMuted}>@{profile.username}</Text> : null}
+          <Avatar uid={uid} name={profile.username} avatar={profile.avatar} size={96} />
+          <Text style={s.name}>@{profile.username}</Text>
+          <TouchableOpacity onPress={() => openHandle('view')} hitSlop={hit}>
+            <Text style={s.linkBtnCenter}>CHANGE HANDLE</Text>
+          </TouchableOpacity>
           {profile.bio ? <Text style={s.bio}>{profile.bio}</Text> : null}
           {profile.genres?.length ? (
             <View style={s.pillRow}>
@@ -256,9 +257,9 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
         {incomplete ? (
           <View style={s.nudge}>
             <Text style={s.nudgeTitle}>Tell people who you are.</Text>
-            <Text style={s.nudgeBody}>Add a name and a line about you. It shows next to everything you drop.</Text>
+            <Text style={s.nudgeBody}>Add a line about you. People see it when they tap your avatar.</Text>
             <TouchableOpacity style={s.nudgeBtn} onPress={startEdit}>
-              <Text style={s.nudgeBtnText}>ADD YOURS</Text>
+              <Text style={s.nudgeBtnText}>ADD A LINE</Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -313,7 +314,8 @@ const s = StyleSheet.create({
 
   hero: { alignItems: 'center', marginBottom: 28 },
   name: { fontFamily: Font.display, fontSize: 28, color: Colors.cream, marginTop: 16, textAlign: 'center' },
-  handleMuted: { fontFamily: Font.label, fontSize: 16, color: Colors.mutedText, marginTop: 2 },
+  linkBtnCenter: { fontFamily: Font.label, fontSize: 13, color: Colors.rust, letterSpacing: 1, marginTop: 6 },
+  linkBtn: { fontFamily: Font.label, fontSize: 13, color: Colors.rust, letterSpacing: 1, marginTop: 6 },
   bio: { fontFamily: Font.body, fontSize: 16, lineHeight: 23, color: Colors.cream, marginTop: 14, textAlign: 'center' },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 16 },
   pill: { borderWidth: 1, borderColor: Colors.olive, paddingHorizontal: 8, paddingVertical: 3 },
@@ -341,7 +343,6 @@ const s = StyleSheet.create({
   // edit
   editAvatarRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 28 },
   handleBig: { fontFamily: Font.display, fontSize: 22, color: Colors.cream },
-  hint: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 2 },
   label: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 8, marginTop: 8 },
   input: {
     fontFamily: Font.body, fontSize: 17, color: Colors.cream, backgroundColor: Colors.cardBg,

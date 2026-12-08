@@ -7,6 +7,7 @@ import { Post, toggleReaction } from '../firebase/firestore';
 import YouTubeTile from './YouTubeTile';
 import Avatar from './Avatar';
 import { useProfile } from '../hooks/useProfile';
+import { useMe } from '../hooks/useMe';
 import { parseYouTubeId } from '../utils/youtube';
 import { fetchLinkMeta, needsLinkMeta, FetchedMeta } from '../utils/linkMeta';
 
@@ -31,6 +32,9 @@ function timeAgo(ts: number) {
 export default function PostCard({ post, currentUid, cornerId }: { post: Post; currentUid: string; cornerId: string }) {
   const reactions = post.reactions;
   const author = useProfile(post.uid);
+  const me = useMe();
+  // Always the person's current handle; the one stored on the post is only a fallback.
+  const handle = author?.username ?? post.username;
   const meta = post.linkMeta;
   const videoId = meta.source === 'youtube' ? parseYouTubeId(post.link) : null;
 
@@ -55,15 +59,23 @@ export default function PostCard({ post, currentUid, cornerId }: { post: Post; c
   return (
     <View style={pc.card}>
       <View style={pc.header}>
-        <View style={pc.avatar}>
-          <Avatar uid={post.uid} name={author?.displayName || post.username} avatar={author?.avatar} size={36} />
-        </View>
-        <View style={pc.headerRight}>
-          <Text style={pc.username}>@{post.username}</Text>
-          <View style={pc.metaRow}>
-            <Text style={pc.timestamp}>{timeAgo(post.createdAt)}</Text>
+        <TouchableOpacity
+          style={pc.who}
+          onPress={() => me?.openPerson(post.uid, post.username)}
+          disabled={!me}
+          accessibilityRole="button"
+          accessibilityLabel={`View @${handle}'s profile`}
+        >
+          <View style={pc.avatar}>
+            <Avatar uid={post.uid} name={handle} avatar={author?.avatar} size={36} />
           </View>
-        </View>
+          <View style={pc.headerRight}>
+            <Text style={pc.username}>@{handle}</Text>
+            <View style={pc.metaRow}>
+              <Text style={pc.timestamp}>{timeAgo(post.createdAt)}</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
       </View>
 
       {videoId ? (
@@ -122,7 +134,8 @@ export default function PostCard({ post, currentUid, cornerId }: { post: Post; c
 
 const pc = StyleSheet.create({
   card: { paddingHorizontal: 20, paddingTop: 18 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  header: { marginBottom: 14 },
+  who: { flexDirection: 'row', alignItems: 'center' },
   avatar: { marginRight: 12 },
   headerRight: { flex: 1 },
   username: { fontFamily: Font.label, fontSize: 13, color: Colors.cream },

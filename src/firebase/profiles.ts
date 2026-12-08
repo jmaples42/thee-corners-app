@@ -6,7 +6,7 @@ import type { PublicProfile, UserProfile, Avatar } from './firestore';
 // Public profile = what other people see (profiles/{uid}); the phone number stays in users/{uid},
 // which only the owner will be able to read once the old open rule is tightened. Every function
 // takes the Firestore instance so the rules tests can run them against the emulator.
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 
 export const normalizeUsername = (s: string) => s.trim().toLowerCase();
 
@@ -67,6 +67,22 @@ export async function ensureProfile(
     }
   }
   return null;
+}
+
+// Moves your handle in one batch: reserve the new one (fails if taken), release the old one, update
+// the profile and the old users record. The rules refuse any partial version of this.
+export async function changeUsername(db: Firestore, uid: string, oldUsername: string, newUsername: string): Promise<string> {
+  const next = normalizeUsername(newUsername);
+  const old = normalizeUsername(oldUsername);
+  if (!USERNAME_RE.test(next)) throw new Error('invalid-username');
+  if (next === old) return next;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'usernames', next), { uid });
+  batch.delete(doc(db, 'usernames', old));
+  batch.update(doc(db, 'profiles', uid), { username: next, updatedAt: Date.now() });
+  batch.set(doc(db, 'users', uid), { username: next }, { merge: true });
+  await batch.commit();
+  return next;
 }
 
 export type ProfilePatch = Partial<Pick<PublicProfile, 'displayName' | 'bio' | 'genres' | 'avatar'>>;
