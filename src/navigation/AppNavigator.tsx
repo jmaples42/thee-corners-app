@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Animated, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { auth } from '../firebase/config';
@@ -17,10 +17,12 @@ import ReleaseDetailScreen from '../screens/ReleaseDetailScreen';
 import MethodologyScreen from '../screens/MethodologyScreen';
 import SavedReleasesScreen from '../screens/SavedReleasesScreen';
 import SearchScreen from '../screens/SearchScreen';
+import ProfileScreen from '../screens/ProfileScreen';
 import { Corner, Release, UserProfile, getLegacyUser } from '../firebase/firestore';
 import { db } from '../firebase/config';
 import { ensureProfile } from '../firebase/profiles';
 import { primeProfile } from '../hooks/useProfile';
+import { MeContext } from '../hooks/useMe';
 import { isInviteLink } from '../utils/invite';
 
 type Tab = 'connect' | 'discover';
@@ -123,6 +125,7 @@ export default function AppNavigator() {
   const [releaseBackTo, setReleaseBackTo] = useState<BrowseView>('list');
   const [browseWeek, setBrowseWeek] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [profileOpen, setProfileOpen] = useState(false);
 
   // An invitation link (universal link or custom scheme) sends you to Connect, where the
   // INVITATIONS card is. A cold start already lands there; this covers the app being open.
@@ -141,6 +144,14 @@ export default function AppNavigator() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        // Signed out (or never signed in): drop everything the last person had open.
+        setProfile(null);
+        setProfileOpen(false);
+        setActiveTab('connect');
+        setCornersView('list');
+        setBrowseView('list');
+        setSelectedCorner(null);
+        setPendingUsername('');
         setStage('auth');
         return;
       }
@@ -227,6 +238,17 @@ export default function AppNavigator() {
   }
 
   // ── Corners stack (modal-style full screens, no tab bar) ──────────────────
+
+  if (profileOpen && profile) {
+    return (
+      <ProfileScreen
+        profile={profile}
+        onBack={() => setProfileOpen(false)}
+        onSaved={setProfile}
+        onSignOut={() => { signOut(auth).catch(e => console.warn('sign out failed', e)); }}
+      />
+    );
+  }
 
   if (cornersView === 'create') {
     return (
@@ -365,11 +387,13 @@ export default function AppNavigator() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.background }}>
-      <View style={{ flex: 1 }}>
-        {renderTab()}
+    <MeContext.Provider value={{ uid, openProfile: () => setProfileOpen(true) }}>
+      <View style={{ flex: 1, backgroundColor: Colors.background }}>
+        <View style={{ flex: 1 }}>
+          {renderTab()}
+        </View>
+        <TabBar active={activeTab} onPress={handleTabPress} />
       </View>
-      <TabBar active={activeTab} onPress={handleTabPress} />
-    </View>
+    </MeContext.Provider>
   );
 }

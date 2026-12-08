@@ -8,12 +8,22 @@ import type { PublicProfile } from '../firebase/firestore';
 const cache = new Map<string, PublicProfile | null>();
 const inflight = new Map<string, Promise<PublicProfile | null>>();
 
+const listeners = new Set<(p: PublicProfile) => void>();
+
+// Also how an edit reaches every post, header and card that is already showing this person.
 export function primeProfile(p: PublicProfile) {
   cache.set(p.uid, p);
+  listeners.forEach(l => l(p));
 }
 
 export function useProfile(uid: string): PublicProfile | null | undefined {
   const [profile, setProfile] = useState<PublicProfile | null | undefined>(cache.get(uid));
+  useEffect(() => {
+    const onPrimed = (p: PublicProfile) => { if (p.uid === uid) setProfile(p); };
+    listeners.add(onPrimed);
+    return () => { listeners.delete(onPrimed); };
+  }, [uid]);
+
   useEffect(() => {
     if (cache.has(uid)) {
       setProfile(cache.get(uid));

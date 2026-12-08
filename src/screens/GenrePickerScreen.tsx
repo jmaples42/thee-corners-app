@@ -8,17 +8,7 @@ import { Font } from '../theme/typography';
 import { UserProfile } from '../firebase/firestore';
 import { db } from '../firebase/config';
 import { createAccount } from '../firebase/profiles';
-
-const GENRES = [
-  { slug: 'metal', label: 'Metal', adj: 'unrelenting' },
-  { slug: 'doom', label: 'Doom', adj: 'glacial' },
-  { slug: 'shoegaze', label: 'Shoegaze', adj: 'oceanic' },
-  { slug: 'alt-country', label: 'Alt-Country', adj: 'lonesome' },
-  { slug: 'punk', label: 'Punk', adj: 'refusal' },
-  { slug: 'psych', label: 'Psych', adj: 'dissolving' },
-  { slug: 'americana', label: 'Americana', adj: 'worn-in' },
-  { slug: 'noise', label: 'Noise', adj: 'brutal' },
-];
+import { GENRES } from '../config/genres';
 
 interface Props {
   uid: string;

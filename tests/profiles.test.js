@@ -93,6 +93,19 @@ test('profile text limits are enforced', async () => {
   await assertSucceeds(P.updateProfile(as(A), A.uid, { bio: 'x'.repeat(160), displayName: 'x'.repeat(40) }));
 });
 
+test('the profile screen\'s edits go through: cleared fields, empty avatar, changed emoji, up to 12 genres', async () => {
+  await claim(A, 'alice_one');
+  await assertSucceeds(P.updateProfile(as(A), A.uid, { displayName: 'Alice', bio: 'Loud records', genres: ['metal', 'doom'], avatar: { color: 'plum', emoji: '🎸' } }));
+  // Clearing the name and bio, and going back to the default avatar, sends empty values.
+  await assertSucceeds(P.updateProfile(as(A), A.uid, { displayName: '', bio: '', genres: ['metal'], avatar: {} }));
+  const snap = await getDoc(doc(as(A), 'profiles', A.uid));
+  assert.strictEqual(snap.data().username, 'alice_one');
+  assert.deepStrictEqual(snap.data().avatar, {});
+  const twelve = Array.from({ length: 12 }, (_, i) => 'g' + i);
+  await assertSucceeds(P.updateProfile(as(A), A.uid, { genres: twelve }));
+  await assertFails(P.updateProfile(as(A), A.uid, { genres: [...twelve, 'g12'] }));
+});
+
 test('signed-out visitors can read nothing', async () => {
   await claim(A, 'jon');
   const anon = env.unauthenticatedContext().firestore();
