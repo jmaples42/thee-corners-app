@@ -6,7 +6,10 @@ import {
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor } from '../theme/avatar';
-import { ReleaseComment, Release, UserProfile, subscribeToCommentsByUser, getRelease } from '../firebase/firestore';
+import { UserProfile } from '../firebase/firestore';
+import { useReviewsBy } from '../hooks/useReviewsBy';
+import { usePersonDrops } from '../hooks/usePersonDrops';
+import PostCard from '../components/PostCard';
 import { db } from '../firebase/config';
 import { updateProfile } from '../firebase/profiles';
 import { primeProfile } from '../hooks/useProfile';
@@ -31,33 +34,11 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
   const handleFrom = useRef<'view' | 'edit'>('view');
   const openHandle = (from: 'view' | 'edit') => { handleFrom.current = from; setMode('handle'); };
 
-  // ── What you've done: your reviews (more history lands here next) ─────────
+  // ── What you've done: your drops and your reviews ─────────────────────────
   const uid = profile.uid;
-  const [reviews, setReviews] = useState<ReleaseComment[]>([]);
-  const [releases, setReleases] = useState<Record<string, Release>>({});
-  const [loading, setLoading] = useState(true);
-  const knownReleaseIds = useRef(new Set<string>());
-
-  useEffect(() => {
-    knownReleaseIds.current = new Set();
-    setReleases({});
-    const unsub = subscribeToCommentsByUser(uid, comments => {
-      setReviews(comments);
-      setLoading(false);
-      const unseenIds = [...new Set(comments.map(c => c.releaseId))]
-        .filter(id => !knownReleaseIds.current.has(id));
-      if (unseenIds.length === 0) return;
-      unseenIds.forEach(id => knownReleaseIds.current.add(id));
-      Promise.all(unseenIds.map(id => getRelease(id))).then(fetched => {
-        setReleases(prev => {
-          const next = { ...prev };
-          fetched.forEach(r => { if (r) next[r.id] = r; });
-          return next;
-        });
-      });
-    });
-    return unsub;
-  }, [uid]);
+  const { reviews, releases, loading } = useReviewsBy(uid);
+  const { shared: myCorners, drops } = usePersonDrops(uid);
+  const cornerName = (id: string) => myCorners?.find(c => c.id === id)?.name ?? '';
 
   // ── Edit draft ────────────────────────────────────────────────────────────
   const [bio, setBio] = useState('');
@@ -264,7 +245,18 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
           </View>
         ) : null}
 
-        <Text style={s.sectionLabel}>YOUR REVIEWS</Text>
+        <Text style={s.sectionLabel}>YOUR DROPS</Text>
+        {drops === undefined ? null : drops.length === 0 ? (
+          <Text style={s.empty}>Nothing dropped yet. Share a link in one of your corners.</Text>
+        ) : (
+          <View style={s.reviewsList}>
+            {drops.map(post => (
+              <PostCard key={post.id} post={post} currentUid={uid} cornerId={post.cornerId} inCorner={cornerName(post.cornerId)} />
+            ))}
+          </View>
+        )}
+
+        <Text style={[s.sectionLabel, s.sectionGap]}>YOUR REVIEWS</Text>
         {!loading && reviews.length === 0 ? (
           <Text style={s.empty}>You haven't left a review yet. Say something about a release in Discover.</Text>
         ) : (
@@ -329,6 +321,7 @@ const s = StyleSheet.create({
 
   sectionLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 16 },
   settingsLabel: { marginTop: 36 },
+  sectionGap: { marginTop: 32 },
   empty: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, lineHeight: 22 },
   reviewsList: { marginHorizontal: -20 },
   row: {

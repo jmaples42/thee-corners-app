@@ -5,11 +5,16 @@ import { Font } from '../theme/typography';
 import { useProfile } from '../hooks/useProfile';
 import { genreLabel } from '../config/genres';
 import Avatar from '../components/Avatar';
+import PostCard from '../components/PostCard';
+import CommentCard from '../components/CommentCard';
+import { useMe } from '../hooks/useMe';
+import { useReviewsBy } from '../hooks/useReviewsBy';
+import { usePersonDrops } from '../hooks/usePersonDrops';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-// Someone else's profile. Only what the profile record holds (avatar, handle, bio, sounds), which
-// every signed-in person can see; their drops and activity are not shown here.
+// Someone else's profile. The profile record (avatar, handle, bio, sounds) and their reviews are
+// visible to every signed-in person; their drops only show for corners you are both in.
 export default function PersonScreen({
   uid, fallbackName, onBack,
 }: {
@@ -20,6 +25,10 @@ export default function PersonScreen({
   const profile = useProfile(uid);
   const handle = profile?.username ?? fallbackName ?? '';
   const joined = profile?.createdAt ? new Date(profile.createdAt) : null;
+  const me = useMe();
+  const { shared, drops } = usePersonDrops(uid);
+  const { reviews, releases } = useReviewsBy(uid);
+  const cornerName = (id: string) => shared?.find(c => c.id === id)?.name ?? '';
 
   return (
     <SafeAreaView style={s.container}>
@@ -50,6 +59,43 @@ export default function PersonScreen({
               <Text style={s.note}>They haven't set up their profile yet.</Text>
             ) : null}
           </View>
+
+          {shared !== undefined ? (
+            <View style={s.section}>
+              <Text style={s.sectionLabel}>DROPS IN YOUR CORNERS</Text>
+              {shared.length === 0 ? (
+                <Text style={s.empty}>You're not in a corner with @{handle} yet. What people drop is only seen by the corners they drop it in.</Text>
+              ) : drops === undefined ? null : drops.length === 0 ? (
+                <Text style={s.empty}>Nothing from @{handle} in {shared.length === 1 ? shared[0].name : 'your shared corners'} yet.</Text>
+              ) : (
+                <View style={s.bleed}>
+                  {drops.map(post => (
+                    <PostCard key={post.id} post={post} currentUid={me?.uid ?? ''} cornerId={post.cornerId} inCorner={cornerName(post.cornerId)} />
+                  ))}
+                </View>
+              )}
+            </View>
+          ) : null}
+
+          {reviews.length > 0 ? (
+            <View style={s.section}>
+              <Text style={s.sectionLabel}>REVIEWS</Text>
+              <View style={s.bleed}>
+                {reviews.map(comment => {
+                  const release = releases[comment.releaseId];
+                  return (
+                    <CommentCard
+                      key={comment.id}
+                      comment={comment}
+                      currentUid={me?.uid ?? ''}
+                      releaseId={comment.releaseId}
+                      releaseLabel={release ? `${release.artist} — ${release.title}` : undefined}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -75,5 +121,9 @@ const s = StyleSheet.create({
   pill: { borderWidth: 1, borderColor: Colors.olive, paddingHorizontal: 8, paddingVertical: 3 },
   pillText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
   since: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1, marginTop: 24 },
+  section: { marginTop: 40 },
+  sectionLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 16 },
+  empty: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, lineHeight: 22 },
+  bleed: { marginHorizontal: -20 },
   note: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, marginTop: 16, textAlign: 'center' },
 });

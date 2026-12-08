@@ -29,7 +29,15 @@ function timeAgo(ts: number) {
   return `${Math.floor(d / 86400000)}d ago`;
 }
 
-export default function PostCard({ post, currentUid, cornerId }: { post: Post; currentUid: string; cornerId: string }) {
+export default function PostCard({
+  post, currentUid, cornerId, inCorner,
+}: {
+  post: Post;
+  currentUid: string;
+  cornerId: string;
+  // On a profile the author is already known: show which corner this was dropped in instead.
+  inCorner?: string;
+}) {
   const reactions = post.reactions;
   const author = useProfile(post.uid);
   const me = useMe();
@@ -58,25 +66,31 @@ export default function PostCard({ post, currentUid, cornerId }: { post: Post; c
 
   return (
     <View style={pc.card}>
-      <View style={pc.header}>
-        <TouchableOpacity
-          style={pc.who}
-          onPress={() => me?.openPerson(post.uid, post.username)}
-          disabled={!me}
-          accessibilityRole="button"
-          accessibilityLabel={`View @${handle}'s profile`}
-        >
-          <View style={pc.avatar}>
-            <Avatar uid={post.uid} name={handle} avatar={author?.avatar} size={36} />
-          </View>
-          <View style={pc.headerRight}>
-            <Text style={pc.username}>@{handle}</Text>
-            <View style={pc.metaRow}>
-              <Text style={pc.timestamp}>{timeAgo(post.createdAt)}</Text>
+      {inCorner !== undefined ? (
+        <View style={pc.header}>
+          <Text style={pc.inCorner} numberOfLines={1}>IN {inCorner.toUpperCase()} · {timeAgo(post.createdAt).toUpperCase()}</Text>
+        </View>
+      ) : (
+        <View style={pc.header}>
+          <TouchableOpacity
+            style={pc.who}
+            onPress={() => me?.openPerson(post.uid, post.username)}
+            disabled={!me}
+            accessibilityRole="button"
+            accessibilityLabel={`View @${handle}'s profile`}
+          >
+            <View style={pc.avatar}>
+              <Avatar uid={post.uid} name={handle} avatar={author?.avatar} size={36} />
             </View>
-          </View>
-        </TouchableOpacity>
-      </View>
+            <View style={pc.headerRight}>
+              <Text style={pc.username}>@{handle}</Text>
+              <View style={pc.metaRow}>
+                <Text style={pc.timestamp}>{timeAgo(post.createdAt)}</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {videoId ? (
         <YouTubeTile videoId={videoId} meta={meta} />
@@ -140,6 +154,7 @@ const pc = StyleSheet.create({
   headerRight: { flex: 1 },
   username: { fontFamily: Font.label, fontSize: 13, color: Colors.cream },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  inCorner: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1 },
   timestamp: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText },
   linkCard: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.cardBg,
