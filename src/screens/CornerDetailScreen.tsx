@@ -1,11 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet, SafeAreaView,
+  View, Text, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { Corner, Post, subscribeToCornerPosts } from '../firebase/firestore';
 import PostCard from '../components/PostCard';
+import Avatar from '../components/Avatar';
+import { useProfile } from '../hooks/useProfile';
+import { useMe } from '../hooks/useMe';
+
+// One person in the corner: their avatar and handle, tap to open their profile.
+function MemberChip({ uid }: { uid: string }) {
+  const profile = useProfile(uid);
+  const me = useMe();
+  const handle = profile?.username ?? '…';
+  return (
+    <TouchableOpacity
+      style={s.member}
+      onPress={() => me?.openPerson(uid, profile?.username)}
+      disabled={!me}
+      accessibilityRole="button"
+      accessibilityLabel={uid === me?.uid ? 'View your profile' : `View @${handle}'s profile`}
+    >
+      <Avatar uid={uid} name={handle} avatar={profile?.avatar} size={44} />
+      <Text style={s.memberName} numberOfLines={1}>{uid === me?.uid ? 'you' : handle}</Text>
+    </TouchableOpacity>
+  );
+}
 
 interface Props {
   corner: Corner;
@@ -35,6 +57,12 @@ export default function CornerDetailScreen({ corner, currentUid, onBack, onCompo
           </Text>
         </View>
         <View style={{ width: 40 }} />
+      </View>
+
+      <View style={s.members}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.membersInner}>
+          {corner.memberUids.map(id => <MemberChip key={id} uid={id} />)}
+        </ScrollView>
       </View>
 
       <FlatList
@@ -73,6 +101,10 @@ const s = StyleSheet.create({
     fontFamily: Font.label, fontSize: 12,
     color: Colors.mutedText, letterSpacing: 1, marginTop: 2,
   },
+  members: { borderBottomWidth: 1, borderBottomColor: Colors.border },
+  membersInner: { paddingHorizontal: 16, paddingVertical: 12, gap: 16 },
+  member: { alignItems: 'center', width: 64 },
+  memberName: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, marginTop: 6, maxWidth: 64 },
   empty: { padding: 48, alignItems: 'center' },
   emptyTitle: { fontFamily: Font.display, fontSize: 20, color: Colors.cream, marginBottom: 8 },
   emptyBody: { fontFamily: Font.body, fontSize: 16, color: Colors.mutedText },
