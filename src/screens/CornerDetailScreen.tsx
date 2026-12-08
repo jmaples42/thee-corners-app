@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView,
+  View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
-import { Corner, Post, subscribeToCornerPosts } from '../firebase/firestore';
+import {
+  Corner, Message, TextMessage, isTextMessage, subscribeToCornerMessages, createCornerMessage,
+} from '../firebase/firestore';
 import PostCard from '../components/PostCard';
 import Avatar from '../components/Avatar';
 import { useProfile } from '../hooks/useProfile';
@@ -23,26 +26,77 @@ function MemberChip({ uid }: { uid: string }) {
       accessibilityRole="button"
       accessibilityLabel={uid === me?.uid ? 'View your profile' : `View @${handle}'s profile`}
     >
-      <Avatar uid={uid} name={handle} avatar={profile?.avatar} size={44} />
+      <Avatar uid={uid} name={handle} avatar={profile?.avatar} size={36} />
       <Text style={s.memberName} numberOfLines={1}>{uid === me?.uid ? 'you' : handle}</Text>
     </TouchableOpacity>
+  );
+}
+
+const GROUP_GAP_MS = 5 * 60 * 1000;
+
+function timeAgo(ts: number) {
+  const d = Date.now() - ts;
+  if (d < 60000) return 'now';
+  if (d < 3600000) return `${Math.floor(d / 60000)}m ago`;
+  if (d < 86400000) return `${Math.floor(d / 3600000)}h ago`;
+  return `${Math.floor(d / 86400000)}d ago`;
+}
+
+// A message continues the previous one's group when the same person sent both within a few minutes.
+const continuesGroup = (m: Message, older?: Message) =>
+  !!older && older.uid === m.uid && m.createdAt - older.createdAt < GROUP_GAP_MS;
+
+// A plain chat message: avatar and handle on the first of a group, then just the text.
+function TextRow({ message, showHeader }: { message: TextMessage; showHeader: boolean }) {
+  const author = useProfile(message.uid);
+  const me = useMe();
+  const handle = author?.username ?? message.username;
+  const open = () => me?.openPerson(message.uid, message.username);
+  return (
+    <View style={[s.msgRow, showHeader && s.msgRowFirst]}>
+      <View style={s.msgGutter}>
+        {showHeader ? (
+          <TouchableOpacity onPress={open} disabled={!me} accessibilityRole="button" accessibilityLabel={`View @${handle}'s profile`}>
+            <Avatar uid={message.uid} name={handle} avatar={author?.avatar} size={36} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <View style={s.msgBody}>
+        {showHeader ? (
+          <TouchableOpacity onPress={open} disabled={!me} style={s.msgHead}>
+            <Text style={s.msgHandle}>@{handle}</Text>
+            <Text style={s.msgTime}>{timeAgo(message.createdAt)}</Text>
+          </TouchableOpacity>
+        ) : null}
+        <Text style={s.msgText}>{message.text}</Text>
+      </View>
+    </View>
   );
 }
 
 interface Props {
   corner: Corner;
   currentUid: string;
+  username: string;
   onBack: () => void;
   onCompose: () => void;
 }
 
-export default function CornerDetailScreen({ corner, currentUid, onBack, onCompose }: Props) {
-  const [posts, setPosts] = useState<Post[]>([]);
+export default function CornerDetailScreen({ corner, currentUid, username, onBack, onCompose }: Props) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
 
   useEffect(() => {
-    const unsub = subscribeToCornerPosts(corner.id, setPosts);
+    const unsub = subscribeToCornerMessages(corner.id, setMessages);
     return unsub;
   }, [corner.id]);
+
+  const send = () => {
+    const text = draft.trim();
+    if (!text) return;
+    setDraft('');
+    createCornerMessage(corner.id, { uid: currentUid, username, text }).catch(() => setDraft(d => d || text));
+  };
 
   return (
     <SafeAreaView style={s.container}>
@@ -65,23 +119,48 @@ export default function CornerDetailScreen({ corner, currentUid, onBack, onCompo
         </ScrollView>
       </View>
 
-      <FlatList
-        data={posts}
-        keyExtractor={p => p.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        renderItem={({ item }) => <PostCard post={item} currentUid={currentUid} cornerId={corner.id} />}
-        ListEmptyComponent={
-          <View style={s.empty}>
-            <Text style={s.emptyTitle}>Nothing here yet.</Text>
-            <Text style={s.emptyBody}>Drop the first corner.</Text>
-          </View>
-        }
-      />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        {/* Newest at the bottom: the list is inverted, so the data stays newest-first and the
+            "older" neighbour of an item is the next one in the array. */}
+        <FlatList
+          inverted
+          data={messages}
+          keyExtractor={m => m.id}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingVertical: 12 }}
+          renderItem={({ item, index }) => {
+            const grouped = continuesGroup(item, messages[index + 1]);
+            return isTextMessage(item)
+              ? <TextRow message={item} showHeader={!grouped} />
+              : <PostCard post={item} currentUid={currentUid} cornerId={corner.id} hideAuthor={grouped} />;
+          }}
+          ListEmptyComponent={
+            <View style={[s.empty, { transform: [{ scaleY: -1 }] }]}>
+              <Text style={s.emptyTitle}>Nothing here yet.</Text>
+              <Text style={s.emptyBody}>Say hello, or drop a link.</Text>
+            </View>
+          }
+        />
 
-      <TouchableOpacity style={s.fab} onPress={onCompose} activeOpacity={0.85}>
-        <Text style={s.fabText}>+</Text>
-      </TouchableOpacity>
+        <View style={s.inputBar}>
+          <TouchableOpacity style={s.dropBtn} onPress={onCompose} accessibilityLabel="Drop a link" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={s.dropBtnText}>+</Text>
+          </TouchableOpacity>
+          <TextInput
+            style={s.input}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Message"
+            placeholderTextColor={Colors.mutedText}
+            multiline
+            maxLength={500}
+          />
+          <TouchableOpacity onPress={send} disabled={!draft.trim()} accessibilityLabel="Send" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={[s.sendText, !draft.trim() && s.sendOff]}>SEND</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -102,16 +181,32 @@ const s = StyleSheet.create({
     color: Colors.mutedText, letterSpacing: 1, marginTop: 2,
   },
   members: { borderBottomWidth: 1, borderBottomColor: Colors.border },
-  membersInner: { paddingHorizontal: 16, paddingVertical: 12, gap: 16 },
+  membersInner: { paddingHorizontal: 16, paddingVertical: 8, gap: 12 },
   member: { alignItems: 'center', width: 64 },
-  memberName: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, marginTop: 6, maxWidth: 64 },
+  memberName: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, marginTop: 4, maxWidth: 64 },
   empty: { padding: 48, alignItems: 'center' },
   emptyTitle: { fontFamily: Font.display, fontSize: 20, color: Colors.cream, marginBottom: 8 },
   emptyBody: { fontFamily: Font.body, fontSize: 16, color: Colors.mutedText },
-  fab: {
-    position: 'absolute', bottom: 24, right: 24,
-    width: 52, height: 52, backgroundColor: Colors.rust,
-    alignItems: 'center', justifyContent: 'center',
+  msgRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 2 },
+  msgRowFirst: { paddingTop: 12 },
+  msgGutter: { width: 36, marginRight: 12 },
+  msgBody: { flex: 1 },
+  msgHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 2 },
+  msgHandle: { fontFamily: Font.label, fontSize: 13, color: Colors.cream },
+  msgTime: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText },
+  msgText: { fontFamily: Font.body, fontSize: 16, lineHeight: 23, color: Colors.cream },
+  inputBar: {
+    flexDirection: 'row', alignItems: 'flex-end', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.background,
   },
-  fabText: { fontFamily: Font.body, fontSize: 32, color: Colors.onRust, lineHeight: 38 },
+  dropBtn: { width: 36, height: 36, backgroundColor: Colors.rust, alignItems: 'center', justifyContent: 'center' },
+  dropBtnText: { fontFamily: Font.body, fontSize: 26, color: Colors.onRust, lineHeight: 30 },
+  input: {
+    flex: 1, maxHeight: 120, minHeight: 36, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8,
+    fontFamily: Font.body, fontSize: 16, color: Colors.cream,
+    backgroundColor: Colors.cardBg, borderWidth: 1, borderColor: Colors.border,
+  },
+  sendText: { fontFamily: Font.label, fontSize: 13, color: Colors.rust, letterSpacing: 1, paddingBottom: 9 },
+  sendOff: { color: Colors.mutedText },
 });

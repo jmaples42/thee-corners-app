@@ -30,13 +30,15 @@ function timeAgo(ts: number) {
 }
 
 export default function PostCard({
-  post, currentUid, cornerId, inCorner,
+  post, currentUid, cornerId, inCorner, hideAuthor,
 }: {
   post: Post;
   currentUid: string;
   cornerId: string;
   // On a profile the author is already known: show which corner this was dropped in instead.
   inCorner?: string;
+  // In a thread, a drop straight after the same person's previous message goes without a header.
+  hideAuthor?: boolean;
 }) {
   const reactions = post.reactions;
   const author = useProfile(post.uid);
@@ -70,7 +72,7 @@ export default function PostCard({
         <View style={pc.header}>
           <Text style={pc.inCorner} numberOfLines={1}>IN {inCorner.toUpperCase()} · {timeAgo(post.createdAt).toUpperCase()}</Text>
         </View>
-      ) : (
+      ) : hideAuthor ? null : (
         <View style={pc.header}>
           <TouchableOpacity
             style={pc.who}

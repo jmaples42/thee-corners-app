@@ -65,7 +65,25 @@ export interface Post {
   tag?: PostTag;
   reactions: Record<string, string[]>;
   createdAt: number;
+  // Posts made before the chat rebuild have no kind; they are all drops.
+  kind?: 'drop';
 }
+
+// A plain chat message. It lives in the same `posts` subcollection as drops (so the same
+// member-only rules apply) and is told apart by kind: 'text'.
+export interface TextMessage {
+  id: string;
+  cornerId: string;
+  uid: string;
+  username: string;
+  text: string;
+  kind: 'text';
+  reactions: Record<string, string[]>;
+  createdAt: number;
+}
+
+export type Message = Post | TextMessage;
+export const isTextMessage = (m: Message): m is TextMessage => m.kind === 'text';
 
 export interface Corner {
   id: string;
@@ -184,17 +202,43 @@ export const createCornerPost = async (
   return ref.id;
 };
 
-export const subscribeToCornerPosts = (
+// Everything in the corner's thread, newest first: drops and plain messages.
+export const subscribeToCornerMessages = (
   cornerId: string,
-  onPosts: (posts: Post[]) => void
+  onMessages: (messages: Message[]) => void
 ): (() => void) => {
   const q = query(
     collection(db, COLLECTIONS.CORNERS, cornerId, 'posts'),
     orderBy('createdAt', 'desc')
   );
   return onSnapshot(q, snap => {
-    onPosts(snap.docs.map(d => ({ id: d.id, ...d.data() } as Post)));
+    onMessages(snap.docs.map(d => ({ id: d.id, ...d.data() } as Message)));
   });
+};
+
+// Just the drops (what profiles show); plain chat messages are left out.
+export const subscribeToCornerPosts = (
+  cornerId: string,
+  onPosts: (posts: Post[]) => void
+): (() => void) =>
+  subscribeToCornerMessages(cornerId, messages => {
+    onPosts(messages.filter((m): m is Post => !isTextMessage(m)));
+  });
+
+export const createCornerMessage = async (
+  cornerId: string,
+  message: Pick<TextMessage, 'uid' | 'username' | 'text'>
+): Promise<void> => {
+  await addDoc(collection(db, COLLECTIONS.CORNERS, cornerId, 'posts'), {
+    cornerId,
+    uid: message.uid,
+    username: message.username,
+    text: message.text,
+    kind: 'text',
+    reactions: {},
+    createdAt: Date.now(),
+  });
+  await updateDoc(doc(db, COLLECTIONS.CORNERS, cornerId), { lastActivityAt: Date.now() });
 };
 
 export const toggleReaction = async (

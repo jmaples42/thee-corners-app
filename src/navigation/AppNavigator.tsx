@@ -301,6 +301,7 @@ export default function AppNavigator() {
         <CornerDetailScreen
           corner={selectedCorner}
           currentUid={uid}
+          username={profile.username}
           onBack={() => setCornersView('list')}
           onCompose={() => setCornersView('compose')}
         />
