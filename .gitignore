@@ -57,3 +57,4 @@ OUTPUTS/
 
 # Firebase emulator logs
 *-debug.log
+tests/.build/

@@ -20,6 +20,8 @@ export const auth = initializeAuth(app, {
 
 export const COLLECTIONS = {
   USERS: 'users',
+  PROFILES: 'profiles',
+  USERNAMES: 'usernames',
   POSTS: 'posts',
   CORNERS: 'corners',
   RELEASES: 'releases',

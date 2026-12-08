@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
-import { getUserByUsername } from '../firebase/firestore';
+import { db } from '../firebase/config';
+import { isUsernameAvailable } from '../firebase/profiles';
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 
@@ -30,8 +31,7 @@ export default function UsernameScreen({ onSubmit }: Props) {
     }
     setLoading(true);
     try {
-      const existing = await getUserByUsername(username);
-      if (existing) {
+      if (!(await isUsernameAvailable(db, username))) {
         setError('That username is taken.');
         return;
       }

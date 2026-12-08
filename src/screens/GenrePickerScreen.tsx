@@ -5,7 +5,9 @@ import {
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
-import { saveUserProfile, UserProfile } from '../firebase/firestore';
+import { UserProfile } from '../firebase/firestore';
+import { db } from '../firebase/config';
+import { createAccount } from '../firebase/profiles';
 
 const GENRES = [
   { slug: 'metal', label: 'Metal', adj: 'unrelenting' },
@@ -23,9 +25,10 @@ interface Props {
   phoneNumber: string;
   username: string;
   onComplete: (profile: UserProfile) => void;
+  onUsernameTaken: () => void;
 }
 
-export default function GenrePickerScreen({ uid, phoneNumber, username, onComplete }: Props) {
+export default function GenrePickerScreen({ uid, phoneNumber, username, onComplete, onUsernameTaken }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -41,16 +44,14 @@ export default function GenrePickerScreen({ uid, phoneNumber, username, onComple
     setLoading(true);
     setError('');
     try {
-      const profile: UserProfile = {
-        uid,
-        phoneNumber,
-        username,
-        genres: selected,
-        createdAt: Date.now(),
-      };
-      await saveUserProfile(profile);
+      const profile = await createAccount(db, { uid, phoneNumber, username, genres: selected });
       onComplete(profile);
-    } catch {
+    } catch (e) {
+      // Someone claimed the handle between the check and now: the handle batch is refused.
+      if ((e as { code?: string })?.code === 'permission-denied') {
+        onUsernameTaken();
+        return;
+      }
       setError('Could not save your profile. Try again.');
     } finally {
       setLoading(false);

@@ -20,13 +20,27 @@ import {
 } from 'firebase/firestore';
 import { db, COLLECTIONS } from './config';
 
-export interface UserProfile {
+// A tile color (see theme/avatar.ts) and optionally an emoji; photos will arrive as another field.
+export interface Avatar {
+  color?: string;
+  emoji?: string;
+}
+
+// What other people can see about someone (profiles/{uid}).
+export interface PublicProfile {
   uid: string;
-  phoneNumber: string;
   username: string;
+  displayName?: string;
+  bio?: string;
+  avatar?: Avatar;
   genres: string[];
   createdAt: number;
+  updatedAt?: number;
 }
+
+// The signed-in person as the app holds them: the public profile plus the phone number from their
+// own sign-in (never stored on the public profile).
+export type UserProfile = PublicProfile & { phoneNumber: string };
 
 export interface LinkMeta {
   title: string;
@@ -65,27 +79,10 @@ export interface Corner {
 
 // ─── User ────────────────────────────────────────────────────────────────────
 
-export const saveUserProfile = async (profile: UserProfile): Promise<void> => {
-  await setDoc(doc(db, COLLECTIONS.USERS, profile.uid), profile);
-};
-
-export const getUserProfile = async (uid: string): Promise<UserProfile | null> => {
+// The pre-profile user record (users/{uid}); only read so an older account can be migrated.
+export const getLegacyUser = async (uid: string): Promise<{ username: string; genres: string[]; createdAt: number } | null> => {
   const snap = await getDoc(doc(db, COLLECTIONS.USERS, uid));
-  return snap.exists() ? (snap.data() as UserProfile) : null;
-};
-
-export const getUserByPhone = async (phoneNumber: string): Promise<UserProfile | null> => {
-  const q = query(collection(db, COLLECTIONS.USERS), where('phoneNumber', '==', phoneNumber));
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  return snap.docs[0].data() as UserProfile;
-};
-
-export const getUserByUsername = async (username: string): Promise<UserProfile | null> => {
-  const q = query(collection(db, COLLECTIONS.USERS), where('username', '==', username));
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  return snap.docs[0].data() as UserProfile;
+  return snap.exists() ? (snap.data() as { username: string; genres: string[]; createdAt: number }) : null;
 };
 
 // ─── Corners ─────────────────────────────────────────────────────────────────

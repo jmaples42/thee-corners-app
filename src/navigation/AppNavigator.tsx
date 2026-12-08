@@ -17,7 +17,10 @@ import ReleaseDetailScreen from '../screens/ReleaseDetailScreen';
 import MethodologyScreen from '../screens/MethodologyScreen';
 import SavedReleasesScreen from '../screens/SavedReleasesScreen';
 import SearchScreen from '../screens/SearchScreen';
-import { Corner, Release, UserProfile, getUserProfile } from '../firebase/firestore';
+import { Corner, Release, UserProfile, getLegacyUser } from '../firebase/firestore';
+import { db } from '../firebase/config';
+import { ensureProfile } from '../firebase/profiles';
+import { primeProfile } from '../hooks/useProfile';
 import { isInviteLink } from '../utils/invite';
 
 type Tab = 'connect' | 'discover';
@@ -141,9 +144,19 @@ export default function AppNavigator() {
         setStage('auth');
         return;
       }
-      const existing = await getUserProfile(user.uid);
       setUid(user.uid);
+      let existing: UserProfile | null = null;
+      try {
+        // Accounts from before profiles existed are carried over here; if that fails for any
+        // reason the legacy record still gets the person into the app.
+        const legacy = await getLegacyUser(user.uid);
+        existing = await ensureProfile(db, user.uid, user.phoneNumber ?? '', legacy);
+        if (!existing && legacy) existing = { uid: user.uid, phoneNumber: user.phoneNumber ?? '', ...legacy };
+      } catch (e) {
+        console.warn('profile load failed', e);
+      }
       if (existing) {
+        primeProfile(existing);
         setProfile(existing);
         setStage('app');
       } else {
@@ -194,9 +207,11 @@ export default function AppNavigator() {
         phoneNumber={pendingPhone}
         username={pendingUsername}
         onComplete={(newProfile) => {
+          primeProfile(newProfile);
           setProfile(newProfile);
           setStage('app');
         }}
+        onUsernameTaken={() => setStage('username')}
       />
     );
   }

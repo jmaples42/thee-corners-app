@@ -5,6 +5,8 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { Post, toggleReaction } from '../firebase/firestore';
 import YouTubeTile from './YouTubeTile';
+import Avatar from './Avatar';
+import { useProfile } from '../hooks/useProfile';
 import { parseYouTubeId } from '../utils/youtube';
 import { fetchLinkMeta, needsLinkMeta, FetchedMeta } from '../utils/linkMeta';
 
@@ -28,6 +30,7 @@ function timeAgo(ts: number) {
 
 export default function PostCard({ post, currentUid, cornerId }: { post: Post; currentUid: string; cornerId: string }) {
   const reactions = post.reactions;
+  const author = useProfile(post.uid);
   const meta = post.linkMeta;
   const videoId = meta.source === 'youtube' ? parseYouTubeId(post.link) : null;
 
@@ -53,7 +56,7 @@ export default function PostCard({ post, currentUid, cornerId }: { post: Post; c
     <View style={pc.card}>
       <View style={pc.header}>
         <View style={pc.avatar}>
-          <Text style={pc.avatarText}>{post.username[0].toUpperCase()}</Text>
+          <Avatar uid={post.uid} name={author?.displayName || post.username} avatar={author?.avatar} size={36} />
         </View>
         <View style={pc.headerRight}>
           <Text style={pc.username}>@{post.username}</Text>
@@ -120,11 +123,7 @@ export default function PostCard({ post, currentUid, cornerId }: { post: Post; c
 const pc = StyleSheet.create({
   card: { paddingHorizontal: 20, paddingTop: 18 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  avatar: {
-    width: 34, height: 34, backgroundColor: Colors.border,
-    alignItems: 'center', justifyContent: 'center', marginRight: 12,
-  },
-  avatarText: { fontFamily: Font.display, fontSize: 15, color: Colors.amberText },
+  avatar: { marginRight: 12 },
   headerRight: { flex: 1 },
   username: { fontFamily: Font.label, fontSize: 13, color: Colors.cream },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },

@@ -6,9 +6,45 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Old, open record (holds the phone number). Tightened to owner-only once every account has
+    // a profile; until then older builds still read it.
     match /users/{uid} {
       allow read: if isSignedIn();
       allow write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // What other people see about someone. No phone number here. The handle is immutable and is
+    // reserved in usernames/ in the same batch that creates the profile.
+    match /profiles/{uid} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == uid
+                    && request.resource.data.uid == uid
+                    && request.resource.data.username is string
+                    && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+                    && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid
+                    && validProfileText();
+      allow update: if isSignedIn() && request.auth.uid == uid
+                    && request.resource.data.uid == uid
+                    && request.resource.data.username == resource.data.username
+                    && validProfileText();
+      allow delete: if false;
+    }
+
+    function validProfileText() {
+      return (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 40))
+          && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 160))
+          && request.resource.data.genres is list && request.resource.data.genres.size() <= 12;
+    }
+
+    // Handle reservations: the doc id is the lowercase handle. Create-only, so a taken handle
+    // fails (it would be an update) and nobody can release or steal one.
+    match /usernames/{name} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+                    && name.matches('^[a-z0-9_]{3,20}$')
+                    && request.resource.data.keys().hasOnly(['uid'])
+                    && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
     }
 
     // The invitee's verified sign-in number (Firebase phone auth puts it on the token).
