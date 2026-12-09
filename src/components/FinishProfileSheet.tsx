@@ -59,7 +59,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.border, marginBottom: 20 },
-  avatarWrap: { borderRadius: 14, overflow: 'hidden', marginBottom: 16 },
+  avatarWrap: { marginBottom: 12 },
   title: { fontFamily: Font.display, fontSize: 24, color: Colors.cream, textAlign: 'center', letterSpacing: -0.3 },
   body: {
     fontFamily: Font.body, fontSize: 15, lineHeight: 22, color: Colors.mutedText,

@@ -135,7 +135,7 @@ export default function CornersListScreen({
       <AppHeader
         onHeight={setHeaderH}
         right={
-          <TouchableOpacity style={s.newBtn} onPress={onCreateCorner}>
+          <TouchableOpacity style={s.newBtn} onPress={onCreateCorner} accessibilityRole="button" accessibilityLabel="New corner">
             <Text style={s.newBtnText}>+ NEW CORNER</Text>
           </TouchableOpacity>
         }
@@ -155,7 +155,8 @@ const s = StyleSheet.create({
     fontFamily: Font.label, fontSize: 12, color: Colors.amberText,
     letterSpacing: 1,
   },
-  newBtn: { borderWidth: 1, borderColor: Colors.rust, paddingHorizontal: 12, paddingVertical: 7 },
+  // No box: the profile square beside it carries the frame, and two boxes made the bar lopsided.
+  newBtn: { paddingHorizontal: 8, paddingVertical: 7 },
   newBtnText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   cornerCard: {
     flexDirection: 'row', alignItems: 'center',

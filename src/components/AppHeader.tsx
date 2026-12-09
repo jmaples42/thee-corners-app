@@ -3,6 +3,7 @@ import { View, Image, TouchableOpacity, StyleSheet, LayoutChangeEvent } from 're
 import { BlurView } from 'expo-blur';
 import { Colors } from '../theme/colors';
 import Avatar from './Avatar';
+import { avatarColorFor } from '../theme/avatar';
 import { useMe } from '../hooks/useMe';
 import { useProfile } from '../hooks/useProfile';
 
@@ -18,7 +19,9 @@ function MeButton() {
   if (!me) return null;
   return (
     <TouchableOpacity onPress={me.openProfile} accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-      <Avatar uid={me.uid} name={profile?.username || ''} avatar={profile?.avatar} size={32} />
+      <View style={[s.ring, { borderColor: avatarColorFor(me.uid, profile?.avatar?.color).bg }]}>
+        <Avatar uid={me.uid} name={profile?.username || ''} avatar={profile?.avatar} size={26} />
+      </View>
     </TouchableOpacity>
   );
 }
@@ -55,6 +58,9 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12,
   },
+  // The letters have no tile, so up here, where nothing sits beside them, a thin square (an element
+  // box, like the symbol it holds) says "this is you".
+  ring: { width: 38, height: 38, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rule: { height: 1, backgroundColor: Colors.border },
 });

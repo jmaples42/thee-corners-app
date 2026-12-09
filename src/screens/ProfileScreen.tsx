@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
-import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor } from '../theme/avatar';
+import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor, avatarSymbol } from '../theme/avatar';
 import { UserProfile } from '../firebase/firestore';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
@@ -162,10 +162,10 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
                 onPress={() => setEmoji(undefined)}
                 style={[s.emojiCell, !emoji && s.emojiCellActive]}
                 accessibilityRole="button"
-                accessibilityLabel="Use my initial"
+                accessibilityLabel="Use my letters"
                 accessibilityState={{ selected: !emoji }}
               >
-                <Text style={s.initialCell}>{profile.username[0]?.toUpperCase()}</Text>
+                <Text style={s.initialCell}>{avatarSymbol(profile.username)}</Text>
               </TouchableOpacity>
               {AVATAR_EMOJI.map(e => (
                 <TouchableOpacity
