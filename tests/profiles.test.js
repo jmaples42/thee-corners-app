@@ -269,11 +269,40 @@ test('the album catalog is readable by signed-in people and writable by no one',
   await assertFails(setDoc(doc(as(A), 'catalog', 'new'), { title: 'New' }));
   await assertFails(deleteDoc(doc(as(A), 'catalog', 'abc')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog', 'abc')));
-  // Reviews under an album: readable by signed-in people, not yet writable by anyone.
+});
+
+test('catalog reviews: one per person per album, only your own, only on catalog albums', async () => {
   await env.withSecurityRulesDisabled(async ctx => {
-    await setDoc(doc(ctx.firestore(), 'catalog', 'abc', 'reviews', 'r1'), { uid: B.uid, username: 'b', text: 'Great', createdAt: 1 });
+    await setDoc(doc(ctx.firestore(), 'catalog', 'abc'), { title: 'Blue', artist: 'Joni Mitchell', year: 1971, rank: 3 });
   });
-  await assertSucceeds(getDoc(doc(as(A), 'catalog', 'abc', 'reviews', 'r1')));
-  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog', 'abc', 'reviews', 'r1')));
-  await assertFails(setDoc(doc(as(A), 'catalog', 'abc', 'reviews', 'r2'), { uid: A.uid, username: 'a', text: 'Mine', createdAt: 2 }));
+  await claim(A, 'alice_b');
+  await claim(B, 'bob_b');
+  const rev = (uid) => doc(as(uid === A.uid ? A : B), 'catalog', 'abc', 'reviews', uid);
+  const mine = { uid: A.uid, username: 'alice_b', text: 'A masterpiece.', createdAt: 5 };
+
+  // Create: own uid as the doc id and in the data, the handle that is really yours, sensible text.
+  await assertSucceeds(setDoc(rev(A.uid), mine));
+  await assertFails(setDoc(doc(as(A), 'catalog', 'abc', 'reviews', B.uid), { ...mine }));            // someone else's id
+  await assertFails(setDoc(doc(as(B), 'catalog', 'abc', 'reviews', B.uid), { ...mine, uid: A.uid })); // someone else's uid
+  await assertFails(setDoc(doc(as(B), 'catalog', 'abc', 'reviews', B.uid), { uid: B.uid, username: 'alice_b', text: 'hi', createdAt: 5 })); // borrowed handle
+  await assertFails(setDoc(doc(as(B), 'catalog', 'abc', 'reviews', B.uid), { uid: B.uid, username: 'bob_b', text: '', createdAt: 5 }));
+  await assertFails(setDoc(doc(as(B), 'catalog', 'abc', 'reviews', B.uid), { uid: B.uid, username: 'bob_b', text: 'x'.repeat(1001), createdAt: 5 }));
+  await assertFails(setDoc(doc(as(B), 'catalog', 'abc', 'reviews', B.uid), { uid: B.uid, username: 'bob_b', text: 'hi', createdAt: 5, extra: 1 }));
+  await assertSucceeds(setDoc(doc(as(B), 'catalog', 'abc', 'reviews', B.uid), { uid: B.uid, username: 'bob_b', text: 'x'.repeat(1000), createdAt: 6 }));
+  // Not on an album that isn't in the catalog.
+  await assertFails(setDoc(doc(as(A), 'catalog', 'nope', 'reviews', A.uid), mine));
+
+  // Read: any signed-in person; not signed out.
+  await assertSucceeds(getDoc(doc(as(B), 'catalog', 'abc', 'reviews', A.uid)));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog', 'abc', 'reviews', A.uid)));
+
+  // Update: only the text (and editedAt) of your own.
+  await assertSucceeds(updateDoc(rev(A.uid), { text: 'Still a masterpiece.', editedAt: 9 }));
+  await assertFails(updateDoc(rev(A.uid), { text: '' }));
+  await assertFails(updateDoc(rev(A.uid), { username: 'someone_else' }));
+  await assertFails(updateDoc(doc(as(B), 'catalog', 'abc', 'reviews', A.uid), { text: 'defaced' }));
+
+  // Delete: yours only.
+  await assertFails(deleteDoc(doc(as(B), 'catalog', 'abc', 'reviews', A.uid)));
+  await assertSucceeds(deleteDoc(rev(A.uid)));
 });

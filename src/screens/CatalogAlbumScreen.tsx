@@ -1,13 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, Image, ScrollView, TouchableOpacity, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
+  View, Text, Image, ScrollView, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { db } from '../firebase/config';
-import { CatalogAlbum, CatalogReview, loadCatalog, subscribeToCatalogReviews } from '../firebase/catalog';
+import {
+  CatalogAlbum, CatalogReview, REVIEW_MAX, cleanReview, loadCatalog, subscribeToCatalogReviews,
+  createCatalogReview, updateCatalogReview, deleteCatalogReview,
+} from '../firebase/catalog';
 import { addToCollection, removeFromCollection } from '../firebase/profiles';
 import { useCollection } from '../hooks/useCollection';
+import { useProfile } from '../hooks/useProfile';
 
 // What the page is opened with: enough to draw straight away. Anything in Corners' catalog under
 // the same id (year, label, lists) is filled in once it loads.
@@ -21,17 +26,27 @@ export interface AlbumSeed {
 interface Props {
   album: AlbumSeed;
   uid: string;
+  // Your handle, shown on a review you write.
+  username: string;
   onBack: () => void;
 }
 
 const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
 // A release page for an album in the catalog: cover, title, artist, label, and what Corners
-// people have said about it. Also where you add it to (or take it out of) your collection.
-export default function CatalogAlbumScreen({ album, uid, onBack }: Props) {
+// people have said about it (one review each, which you can write, edit or delete). Also where
+// you add it to (or take it out of) your collection.
+export default function CatalogAlbumScreen({ album, uid, username, onBack }: Props) {
   const [full, setFull] = useState<CatalogAlbum | null>(null);
   const [reviews, setReviews] = useState<CatalogReview[] | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [posting, setPosting] = useState(false);
+  // The composer sits far down the page, so opening it scrolls it into view above the keyboard.
+  const scroller = useRef<ScrollView>(null);
+  const composerY = useRef(0);
+  const wantScroll = useRef(false);
   const collection = useCollection(uid);
   const owned = (collection ?? []).some(a => a.id === album.id);
 
@@ -70,10 +85,47 @@ export default function CatalogAlbumScreen({ album, uid, onBack }: Props) {
     ]);
   };
 
+  // Reviews can only be written on albums that are in the catalog (the rules insist), so an album
+  // that came from elsewhere shows reviews but no writing.
+  const mine = (reviews ?? []).find(r => r.uid === uid);
+  const others = (reviews ?? []).filter(r => r.uid !== uid);
+  const canWrite = full !== null && reviews !== undefined;
+
+  const startWriting = () => {
+    setDraft(mine?.text ?? '');
+    wantScroll.current = true;
+    setWriting(true);
+  };
+  const post = async () => {
+    const text = cleanReview(draft);
+    if (!text || posting) return;
+    setPosting(true);
+    try {
+      if (mine) await updateCatalogReview(db, album.id, uid, text);
+      else await createCatalogReview(db, album.id, uid, username, text);
+      setWriting(false);
+      setDraft('');
+    } catch {
+      Alert.alert("Couldn't post your review", 'Check your connection and try again.');
+    } finally {
+      setPosting(false);
+    }
+  };
+  const removeMine = () =>
+    Alert.alert('Delete your review?', 'This can\'t be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive',
+        onPress: () => deleteCatalogReview(db, album.id, uid).catch(() =>
+          Alert.alert("Couldn't delete it", 'Check your connection and try again.')),
+      },
+    ]);
+
   const facts = [full?.year ? String(full.year) : null, full?.label ?? null].filter(Boolean) as string[];
 
   return (
     <SafeAreaView style={s.container}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <View style={s.header}>
         <TouchableOpacity onPress={onBack} style={s.backBtn} hitSlop={hit} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={s.backText}>←</Text>
@@ -85,7 +137,7 @@ export default function CatalogAlbumScreen({ album, uid, onBack }: Props) {
         <View style={s.backBtn} />
       </View>
 
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroller} contentContainerStyle={s.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={s.art}>
           {cover ? <Image source={{ uri: cover }} style={s.artImage} /> : <Text style={s.noCover} numberOfLines={4}>{title}</Text>}
         </View>
@@ -115,20 +167,83 @@ export default function CatalogAlbumScreen({ album, uid, onBack }: Props) {
 
         <View style={s.divider} />
         <Text style={s.sectionLabel}>REVIEWS</Text>
+
+        {canWrite && !writing && !mine ? (
+          <TouchableOpacity style={s.writeBtn} onPress={startWriting} accessibilityRole="button">
+            <Text style={s.writeText}>WRITE A REVIEW</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {writing ? (
+          <View style={s.composer} onLayout={e => {
+            composerY.current = e.nativeEvent.layout.y;
+            if (!wantScroll.current) return;
+            wantScroll.current = false;
+            // Once the keyboard has shrunk the page, bring the box to the top of what's left.
+            setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, composerY.current - 16), animated: true }), 400);
+          }}>
+            <TextInput
+              style={s.input}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="What did you think?"
+              placeholderTextColor={Colors.mutedText}
+              multiline
+              autoFocus
+              maxLength={REVIEW_MAX}
+              accessibilityLabel="Your review"
+            />
+            <View style={s.composerRow}>
+              <Text style={s.count}>{draft.length}/{REVIEW_MAX}</Text>
+              <View style={{ flex: 1 }} />
+              <TouchableOpacity onPress={() => { setWriting(false); setDraft(''); }} hitSlop={hit} accessibilityRole="button">
+                <Text style={s.cancelText}>CANCEL</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.postBtn, (!cleanReview(draft) || posting) && { opacity: 0.4 }]}
+                onPress={post}
+                disabled={!cleanReview(draft) || posting}
+                accessibilityRole="button"
+              >
+                <Text style={s.postText}>{mine ? 'SAVE' : 'POST'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
+        {mine && !writing ? <ReviewRow review={mine} you onEdit={startWriting} onDelete={removeMine} /> : null}
+
         {reviews === undefined ? (
           <ActivityIndicator color={Colors.amber} style={{ marginTop: 16 }} />
-        ) : reviews.length === 0 ? (
+        ) : reviews.length === 0 && !writing ? (
           <Text style={s.empty}>No reviews yet.</Text>
         ) : (
-          reviews.map(r => (
-            <View key={r.id} style={s.review}>
-              <Text style={s.reviewUser}>{r.username}<Text style={s.reviewDate}>  ·  {when(r.createdAt)}</Text></Text>
-              <Text style={s.reviewText}>{r.text}</Text>
-            </View>
-          ))
+          others.map(r => <ReviewRow key={r.id} review={r} />)
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+// One review. The handle is read live, so a changed handle shows up here too.
+function ReviewRow({ review, you, onEdit, onDelete }: { review: CatalogReview; you?: boolean; onEdit?: () => void; onDelete?: () => void }) {
+  const profile = useProfile(review.uid);
+  const name = profile?.username ?? review.username;
+  return (
+    <View style={s.review}>
+      <Text style={s.reviewUser}>
+        {name}{you ? '  (you)' : ''}
+        <Text style={s.reviewDate}>  ·  {when(review.createdAt)}{review.editedAt ? '  ·  edited' : ''}</Text>
+      </Text>
+      <Text style={s.reviewText}>{review.text}</Text>
+      {you ? (
+        <View style={s.reviewActions}>
+          <TouchableOpacity onPress={onEdit} hitSlop={hit} accessibilityRole="button"><Text style={s.actionText}>EDIT</Text></TouchableOpacity>
+          <TouchableOpacity onPress={onDelete} hitSlop={hit} accessibilityRole="button"><Text style={s.actionText}>DELETE</Text></TouchableOpacity>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -163,6 +278,21 @@ const s = StyleSheet.create({
   divider: { height: 1, backgroundColor: Colors.border, marginTop: 24 },
   sectionLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginTop: 18 },
   empty: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, marginTop: 12 },
+  writeBtn: { alignSelf: 'flex-start', backgroundColor: Colors.rust, paddingHorizontal: 14, paddingVertical: 10, marginTop: 12 },
+  writeText: { fontFamily: Font.label, fontSize: 12, color: Colors.onRust, letterSpacing: 1 },
+  composer: { marginTop: 12 },
+  input: {
+    borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg, color: Colors.cream,
+    fontFamily: Font.body, fontSize: 16, lineHeight: 22, paddingHorizontal: 12, paddingVertical: 10,
+    minHeight: 120, maxHeight: 260, textAlignVertical: 'top',
+  },
+  composerRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 10 },
+  count: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
+  cancelText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
+  postBtn: { backgroundColor: Colors.rust, paddingHorizontal: 16, paddingVertical: 10 },
+  postText: { fontFamily: Font.label, fontSize: 12, color: Colors.onRust, letterSpacing: 1 },
+  reviewActions: { flexDirection: 'row', gap: 18, marginTop: 10 },
+  actionText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   review: { backgroundColor: Colors.cardBg, borderLeftWidth: 2, borderLeftColor: Colors.rust, padding: 14, marginTop: 12 },
   reviewUser: { fontFamily: Font.label, fontSize: 12, color: Colors.cream },
   reviewDate: { color: Colors.mutedText },

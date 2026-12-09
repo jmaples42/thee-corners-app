@@ -1,4 +1,4 @@
-import { Firestore, collection, getDocs, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { Firestore, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
 
 // One album in Corners' own catalog (catalog/{id}, built by scripts/catalog). Readable by any
 // signed-in person; only the admin key writes it.
@@ -14,14 +14,31 @@ export interface CatalogAlbum {
   lists?: { name: string; year: number; rank?: number | null }[];
 }
 
-// A person's review of a catalog album (catalog/{id}/reviews/{reviewId}). Same shape as a release
-// comment. Nothing writes these yet, so every album's reviews are empty for now.
+// A person's review of a catalog album: catalog/{albumId}/reviews/{uid}, so one per person per
+// album (writing again edits it). The doc id is the reviewer's uid.
+export const REVIEW_MAX = 1000;
+
 export interface CatalogReview {
   id: string;
   uid: string;
   username: string;
   text: string;
   createdAt: number;
+  editedAt?: number;
+}
+
+export const cleanReview = (text: string) => text.trim().slice(0, REVIEW_MAX);
+
+export async function createCatalogReview(db: Firestore, albumId: string, uid: string, username: string, text: string): Promise<void> {
+  await setDoc(doc(db, 'catalog', albumId, 'reviews', uid), { uid, username, text: cleanReview(text), createdAt: Date.now() });
+}
+
+export async function updateCatalogReview(db: Firestore, albumId: string, uid: string, text: string): Promise<void> {
+  await updateDoc(doc(db, 'catalog', albumId, 'reviews', uid), { text: cleanReview(text), editedAt: Date.now() });
+}
+
+export async function deleteCatalogReview(db: Firestore, albumId: string, uid: string): Promise<void> {
+  await deleteDoc(doc(db, 'catalog', albumId, 'reviews', uid));
 }
 
 export function subscribeToCatalogReviews(

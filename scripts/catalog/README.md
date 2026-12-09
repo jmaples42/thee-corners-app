@@ -78,6 +78,6 @@ match; the build prints these so they can be eyeballed. `manual` an override.
 
 Every catalog album opens a release page in the app (`src/screens/CatalogAlbumScreen.tsx`): cover, title,
 artist, year, label, any best-of lists it came from, an add/remove-from-collection button, and a REVIEWS
-section (empty until reviews can be written; they will live at `catalog/{id}/reviews`). Opened from a
+section: people write one review per album (`catalog/{id}/reviews/{uid}`, up to 1000 characters), which they can edit or delete. Opened from a
 collection cover (yours or someone else's) or from Discover's search ("From the Corners catalog").
 After adding albums: `npm run catalog:labels`, `npm run catalog:build`, then Publish in the editor.

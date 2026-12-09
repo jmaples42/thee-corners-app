@@ -50,6 +50,10 @@ service cloud.firestore {
 
     // A handle change: the new handle must be reserved for you in the same batch (usernames create
     // fails if it is taken) and the old reservation must be gone afterwards, so nobody holds two.
+    function validReviewText(text) {
+      return text is string && text.size() > 0 && text.size() <= 1000;
+    }
+
     function validHandleChange(uid) {
       let next = request.resource.data.username;
       let old = resource.data.username;
@@ -164,10 +168,25 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow write: if false;
 
-      // Reviews of the album. Readable now; writing opens up when the review composer is built.
+      // One review per person per album (the doc id is the reviewer's uid), only on albums that
+      // are in the catalog. The handle shown must be the reviewer's own.
       match /reviews/{reviewId} {
         allow read: if isSignedIn();
-        allow write: if false;
+        allow create: if isSignedIn()
+                      && reviewId == request.auth.uid
+                      && exists(/databases/$(database)/documents/catalog/$(albumId))
+                      && request.resource.data.keys().hasOnly(['uid', 'username', 'text', 'createdAt'])
+                      && request.resource.data.keys().hasAll(['uid', 'username', 'text', 'createdAt'])
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.username == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username
+                      && validReviewText(request.resource.data.text)
+                      && request.resource.data.createdAt is int;
+        allow update: if isSignedIn()
+                      && reviewId == request.auth.uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+                      && validReviewText(request.resource.data.text)
+                      && (!('editedAt' in request.resource.data) || request.resource.data.editedAt is int);
+        allow delete: if isSignedIn() && reviewId == request.auth.uid;
       }
     }
 

@@ -250,7 +250,7 @@ export default function AppNavigator() {
   // ── Corners stack (modal-style full screens, no tab bar) ──────────────────
 
   if (album) {
-    return <CatalogAlbumScreen album={album} uid={uid} onBack={() => setAlbum(null)} />;
+    return <CatalogAlbumScreen album={album} uid={uid} username={profile.username} onBack={() => setAlbum(null)} />;
   }
 
   if (viewing && !profileOpen) {
