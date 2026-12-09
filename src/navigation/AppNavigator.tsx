@@ -19,6 +19,8 @@ import SavedReleasesScreen from '../screens/SavedReleasesScreen';
 import SearchScreen from '../screens/SearchScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import PersonScreen from '../screens/PersonScreen';
+import FinishProfileSheet from '../components/FinishProfileSheet';
+import { shouldOfferFinishProfile } from '../utils/profileNudge';
 import { Corner, Release, UserProfile, getLegacyUser } from '../firebase/firestore';
 import { db } from '../firebase/config';
 import { ensureProfile } from '../firebase/profiles';
@@ -128,6 +130,7 @@ export default function AppNavigator() {
   const [searchQuery, setSearchQuery] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [viewing, setViewing] = useState<{ uid: string; fallbackName?: string } | null>(null);
+  const [finishSheet, setFinishSheet] = useState(false);
 
   // An invitation link (universal link or custom scheme) sends you to Connect, where the
   // INVITATIONS card is. A cold start already lands there; this covers the app being open.
@@ -149,6 +152,7 @@ export default function AppNavigator() {
         // Signed out (or never signed in): drop everything the last person had open.
         setProfile(null);
         setProfileOpen(false);
+        setFinishSheet(false);
         setViewing(null);
         setActiveTab('connect');
         setCornersView('list');
@@ -287,7 +291,10 @@ export default function AppNavigator() {
         username={profile.username}
         cornerId={selectedCorner.id}
         cornerName={selectedCorner.name}
-        onPosted={() => setCornersView('detail')}
+        onPosted={() => {
+          setCornersView('detail');
+          shouldOfferFinishProfile(profile).then(offer => { if (offer) setFinishSheet(true); });
+        }}
         onCancel={() => setCornersView('detail')}
       />
     );
@@ -405,6 +412,12 @@ export default function AppNavigator() {
           {renderTab()}
         </View>
         <TabBar active={activeTab} onPress={handleTabPress} />
+        <FinishProfileSheet
+          visible={finishSheet}
+          profile={profile}
+          onFinish={() => { setFinishSheet(false); setProfileOpen(true); }}
+          onDismiss={() => setFinishSheet(false)}
+        />
       </View>
     </MeContext.Provider>
   );
