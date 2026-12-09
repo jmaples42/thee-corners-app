@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
@@ -10,7 +10,12 @@ import CommentCard from '../components/CommentCard';
 import { useMe } from '../hooks/useMe';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
+import { useCollection } from '../hooks/useCollection';
+import SectionHeader from '../components/SectionHeader';
+import FavoriteArtists from '../components/FavoriteArtists';
+import CollectionGrid from '../components/CollectionGrid';
 
+const RECENT_DROPS = 5;
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 // Someone else's profile. The profile record (avatar, handle, bio, sounds) and their reviews are
@@ -29,6 +34,9 @@ export default function PersonScreen({
   const { shared, drops } = usePersonDrops(uid);
   const { reviews, releases } = useReviewsBy(uid);
   const cornerName = (id: string) => shared?.find(c => c.id === id)?.name ?? '';
+  const collection = useCollection(uid);
+  const favorites = profile?.favoriteArtists ?? [];
+  const [allDrops, setAllDrops] = useState(false);
 
   return (
     <SafeAreaView style={s.container}>
@@ -60,20 +68,39 @@ export default function PersonScreen({
             ) : null}
           </View>
 
+          {favorites.length > 0 ? (
+            <View style={s.section}>
+              <SectionHeader label="FAVORITE ARTISTS" />
+              <FavoriteArtists artists={favorites} />
+            </View>
+          ) : null}
+
           {shared !== undefined ? (
             <View style={s.section}>
-              <Text style={s.sectionLabel}>DROPS IN YOUR CORNERS</Text>
+              <Text style={s.sectionLabel}>RECENT DROPS IN YOUR CORNERS</Text>
               {shared.length === 0 ? (
                 <Text style={s.empty}>You're not in a corner with @{handle} yet. What people drop is only seen by the corners they drop it in.</Text>
               ) : drops === undefined ? null : drops.length === 0 ? (
                 <Text style={s.empty}>Nothing from @{handle} in {shared.length === 1 ? shared[0].name : 'your shared corners'} yet.</Text>
               ) : (
                 <View style={s.bleed}>
-                  {drops.map(post => (
+                  {(allDrops ? drops : drops.slice(0, RECENT_DROPS)).map(post => (
                     <PostCard key={post.id} post={post} currentUid={me?.uid ?? ''} cornerId={post.cornerId} inCorner={cornerName(post.cornerId)} />
                   ))}
+                  {drops.length > RECENT_DROPS ? (
+                    <TouchableOpacity onPress={() => setAllDrops(v => !v)} hitSlop={hit} style={s.moreBtn} accessibilityRole="button">
+                      <Text style={s.moreText}>{allDrops ? 'SHOW LESS' : `SEE ALL ${drops.length}`}</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               )}
+            </View>
+          ) : null}
+
+          {collection && collection.length > 0 ? (
+            <View style={s.section}>
+              <SectionHeader label="COLLECTION" />
+              <CollectionGrid albums={collection} />
             </View>
           ) : null}
 
@@ -125,5 +152,7 @@ const s = StyleSheet.create({
   sectionLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 16 },
   empty: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, lineHeight: 22 },
   bleed: { marginHorizontal: -20 },
+  moreBtn: { alignSelf: 'flex-start', marginTop: 14, marginLeft: 20 },
+  moreText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   note: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, marginTop: 16, textAlign: 'center' },
 });

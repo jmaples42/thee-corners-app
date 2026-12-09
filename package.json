@@ -11,7 +11,11 @@
     "publish-releases": "bash scripts/publish.sh",
     "publish-best-of": "bash scripts/publish.sh publish-best-of",
     "test:rules": "firebase emulators:exec --only firestore --project rules-test \"node --test tests/rules.test.js tests/profiles.test.js\"",
-    "test:handles": "node --test tests/handles.test.js"
+    "test:handles": "node --test tests/handles.test.js",
+    "catalog:build": "node scripts/catalog/build.js",
+    "catalog:publish": "node scripts/catalog/publish.js",
+    "catalog:edit": "node scripts/catalog/editor.js",
+    "test:search": "node --test tests/catalogSearch.test.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter-tight": "^0.4.2",

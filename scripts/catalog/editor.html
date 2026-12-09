@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corners catalog editor</title>
+<style>
+  :root { --bone:#f1e9cf; --cream:#f8f1d6; --ink:#1a120e; --muted:#6e5f4a; --rule:#c5b790; --rose:#a82a5a; --olive:#5b6a33; --ochre:#8a4f0c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bone); color:var(--ink); font:15px/1.4 -apple-system, "Inter Tight", system-ui, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bone); border-bottom:1px solid var(--rule); padding:14px 24px; }
+  .bar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; max-width:1100px; margin:0 auto; }
+  h1 { font-size:18px; margin:0 8px 0 0; letter-spacing:-.01em; }
+  input[type=search], input[type=text], input[type=number] { font:inherit; padding:8px 10px; border:1px solid var(--rule); background:var(--cream); color:var(--ink); min-width:0; }
+  input[type=search] { width:260px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font:600 12px/1 inherit; letter-spacing:.06em; text-transform:uppercase; padding:8px 10px; border:1px solid var(--rule); background:transparent; color:var(--ink); cursor:pointer; }
+  .chip.on { background:var(--ink); border-color:var(--ink); color:var(--bone); }
+  .spacer { flex:1; }
+  button { font:inherit; cursor:pointer; }
+  .btn { font-weight:600; font-size:12px; letter-spacing:.06em; text-transform:uppercase; padding:9px 12px; border:1px solid var(--ink); background:transparent; color:var(--ink); }
+  .btn.primary { background:var(--rose); border-color:var(--rose); color:var(--bone); }
+  .btn.danger { border-color:var(--rose); color:var(--rose); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  main { max-width:1100px; margin:0 auto; padding:8px 24px 80px; }
+  .count { color:var(--muted); font-size:13px; padding:10px 0; }
+  .row { border-bottom:1px solid var(--rule); }
+  .row.hidden-row { opacity:.5; }
+  .head { display:grid; grid-template-columns:72px 1fr auto; gap:14px; align-items:center; padding:10px 0; }
+  .thumb { width:72px; height:72px; background:#e5d9b3; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:11px; text-align:center; }
+  .thumb img { width:72px; height:72px; object-fit:cover; display:block; }
+  .rank { color:var(--muted); font-size:12px; letter-spacing:.06em; }
+  .title { font-weight:700; font-size:16px; }
+  .meta { color:var(--muted); }
+  .badge { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; padding:2px 6px; border:1px solid var(--rule); margin-left:6px; color:var(--muted); vertical-align:1px; }
+  .badge.warn { border-color:var(--rose); color:var(--rose); }
+  .badge.manual { border-color:var(--olive); color:var(--olive); }
+  .badge.dz { border-color:var(--ochre); color:var(--ochre); }
+  .panel { background:var(--cream); border:1px solid var(--rule); padding:16px; margin:0 0 14px; display:grid; grid-template-columns:200px 1fr; gap:20px; }
+  .panel .big { width:200px; height:200px; background:#e5d9b3; }
+  .panel .big img { width:200px; height:200px; object-fit:cover; display:block; }
+  .fields { display:grid; grid-template-columns:1fr 1fr 110px; gap:10px; }
+  .fields label, .cover label { display:block; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ochre); margin-bottom:4px; }
+  .fields input { width:100%; }
+  .cover { margin-top:12px; }
+  .cover .line { display:flex; gap:8px; }
+  .cover .line input { flex:1; }
+  .drop { margin-top:10px; border:1px dashed var(--rule); padding:12px; text-align:center; color:var(--muted); font-size:13px; }
+  .drop.over { border-color:var(--rose); color:var(--rose); }
+  .actions { margin-top:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .msg { font-size:13px; color:var(--muted); }
+  .msg.err { color:var(--rose); }
+  .cands { grid-column:1 / -1; display:grid; grid-template-columns:repeat(auto-fill, minmax(120px,1fr)); gap:12px; }
+  .cand { background:none; border:1px solid var(--rule); padding:6px; text-align:left; }
+  .cand:hover { border-color:var(--rose); }
+  .cand img { width:100%; aspect-ratio:1; object-fit:cover; display:block; background:#e5d9b3; }
+  .cand span { display:block; font-size:11px; line-height:1.3; margin-top:4px; color:var(--muted); }
+  pre { background:var(--ink); color:var(--bone); padding:12px; font-size:12px; overflow:auto; max-height:200px; }
+  @media (max-width:700px) { .panel { grid-template-columns:1fr; } .fields { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Corners catalog</h1>
+    <input id="q" type="search" placeholder="Search title or artist" autocomplete="off">
+    <div class="chips" id="chips"></div>
+    <div class="spacer"></div>
+    <span class="msg" id="pubmsg"></span>
+    <button class="btn primary" id="publish">Publish</button>
+  </div>
+</header>
+<main>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+  <pre id="log" hidden></pre>
+</main>
+<script>
+const FILTERS = [
+  ['all', 'All'],
+  ['nocover', 'No cover'],
+  ['check', 'Worth a look'],
+  ['manual', 'Fixed by hand'],
+  ['hidden', 'Hidden'],
+];
+const SOURCE_LABEL = { caa: 'Cover Art Archive', 'caa-release': 'Other edition', deezer: 'Deezer', manual: 'Hand-picked' };
+
+let albums = [];
+let filter = 'all';
+let open = null;      // id of the row being edited
+let dirty = 0;
+
+// Small DOM helper: text goes in as text, never as HTML (titles come from the internet).
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Something went wrong');
+  return json;
+}
+
+const matches = (a, q) => !q || `${a.title} ${a.artist}`.toLowerCase().includes(q);
+const passes = a => ({
+  all: !a.hidden,
+  nocover: !a.hidden && !a.cover,
+  check: !a.hidden && (a.coverSource === 'deezer' || a.coverSource === 'caa-release'),
+  manual: a.overridden.length > 0 && !a.hidden,
+  hidden: !!a.hidden,
+}[filter]);
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const shown = albums.filter(a => passes(a) && matches(a, q));
+  const counts = { nocover: albums.filter(a => !a.hidden && !a.cover).length, hidden: albums.filter(a => a.hidden).length };
+  document.getElementById('count').textContent =
+    `${shown.length} shown · ${albums.filter(a => !a.hidden).length} albums · ${counts.nocover} without a cover` + (counts.hidden ? ` · ${counts.hidden} hidden` : '');
+  const pub = document.getElementById('publish');
+  pub.textContent = dirty ? `Publish ${dirty} change${dirty === 1 ? '' : 's'}` : 'Publish';
+  pub.disabled = !dirty;
+
+  const list = document.getElementById('list');
+  list.replaceChildren(...shown.map(row));
+}
+
+function thumb(a, cls = 'thumb') {
+  return h('div', { class: cls }, a.cover ? h('img', { src: a.cover, loading: 'lazy', decoding: 'async', alt: '' }) : 'no cover');
+}
+
+function row(a) {
+  const badges = [];
+  if (!a.cover && !a.hidden) badges.push(h('span', { class: 'badge warn' }, 'No cover'));
+  else if (a.coverSource && a.coverSource !== 'caa') badges.push(h('span', { class: `badge ${a.coverSource === 'manual' ? 'manual' : 'dz'}` }, SOURCE_LABEL[a.coverSource]));
+  if (a.overridden.some(k => k !== 'cover' && k !== 'hidden')) badges.push(h('span', { class: 'badge manual' }, 'Edited'));
+  if (a.hidden) badges.push(h('span', { class: 'badge' }, 'Hidden'));
+
+  const el = h('div', { class: 'row' + (a.hidden ? ' hidden-row' : '') },
+    h('div', { class: 'head' },
+      thumb(a),
+      h('div', {},
+        h('div', { class: 'rank' }, `#${a.rank}`),
+        h('div', { class: 'title' }, a.title, badges),
+        h('div', { class: 'meta' }, `${a.artist} · ${a.year}`),
+      ),
+      h('button', { class: 'btn', onclick: () => { open = open === a.id ? null : a.id; render(); } }, open === a.id ? 'Close' : 'Edit'),
+    ),
+    open === a.id ? panel(a) : null,
+  );
+  return el;
+}
+
+function panel(a) {
+  const msg = h('span', { class: 'msg' });
+  const say = (t, err) => { msg.textContent = t; msg.className = 'msg' + (err ? ' err' : ''); };
+  const f = {
+    title: h('input', { type: 'text', value: a.title }),
+    artist: h('input', { type: 'text', value: a.artist }),
+    year: h('input', { type: 'number', value: a.year, min: 1900, max: 2100 }),
+    cover: h('input', { type: 'text', value: a.cover || '', placeholder: 'https://… image URL' }),
+  };
+  const cands = h('div', { class: 'cands' });
+  const term = h('input', { type: 'text', value: `${a.artist} ${a.title}`, title: 'What to search for', style: 'width:230px' });
+
+  const apply = async (fn, ok) => {
+    try { const r = await fn(); update(r); say(ok); } catch (e) { say(e.message, true); }
+  };
+  const save = () => apply(() => api('/api/save', { id: a.id, patch: {
+    title: f.title.value, artist: f.artist.value, year: f.year.value, cover: f.cover.value.trim() || null,
+  } }), 'Saved. Not published yet.');
+  const useCover = url => { f.cover.value = url; save(); };
+
+  const drop = h('div', { class: 'drop' }, 'Drop an image here, or ', h('label', { style: 'color:var(--rose);cursor:pointer;text-decoration:underline' }, 'choose a file',
+    h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => e.target.files[0] && upload(e.target.files[0]) })));
+  async function upload(file) {
+    say('Uploading…');
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
+    apply(() => api('/api/upload', { id: a.id, data }), 'Uploaded and saved. Not published yet.');
+  }
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); });
+
+  const find = h('button', { class: 'btn', onclick: async () => {
+    say('Looking for covers…'); cands.replaceChildren();
+    try {
+      const { candidates } = await api('/api/candidates?id=' + encodeURIComponent(a.id) + '&q=' + encodeURIComponent(term.value.trim()));
+      say(candidates.length ? 'Click one to use it.' : 'Nothing found.');
+      cands.replaceChildren(...candidates.map(c => h('button', { class: 'cand', onclick: () => useCover(c.url) },
+        h('img', { src: c.url, loading: 'lazy', alt: '' }), h('span', {}, `${c.label} · ${c.source}`))));
+    } catch (e) { say(e.message, true); }
+  } }, 'Find covers');
+
+  return h('div', { class: 'panel' },
+    h('div', { class: 'big' }, a.cover ? h('img', { src: a.cover, alt: '' }) : null),
+    h('div', {},
+      h('div', { class: 'fields' },
+        h('div', {}, h('label', {}, 'Title'), f.title),
+        h('div', {}, h('label', {}, 'Artist'), f.artist),
+        h('div', {}, h('label', {}, 'Year'), f.year)),
+      h('div', { class: 'cover' }, h('label', {}, 'Cover URL'), h('div', { class: 'line' }, f.cover), h('div', { class: 'line', style: 'margin-top:8px' }, term, find), drop),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn primary', onclick: save }, 'Save'),
+        a.overridden.length ? h('button', { class: 'btn', onclick: () => apply(() => api('/api/reset', { id: a.id }), 'Back to the automatic values.') }, 'Reset to automatic') : null,
+        h('button', { class: 'btn danger', onclick: () => apply(() => api('/api/save', { id: a.id, patch: { hidden: !a.hidden } }), a.hidden ? 'Restored.' : 'Hidden.') }, a.hidden ? 'Unhide' : 'Hide album'),
+        msg),
+      h('div', { class: 'msg', style: 'margin-top:10px' }, `id ${a.id}${a.wikipedia ? ' · ' : ''}`, a.wikipedia ? h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(a.wikipedia.replace(/ /g, '_')), target: '_blank', rel: 'noreferrer' }, 'Wikipedia') : null, a.mbid ? [' · ', h('a', { href: 'https://musicbrainz.org/release-group/' + a.mbid, target: '_blank', rel: 'noreferrer' }, 'MusicBrainz')] : null)),
+    cands);
+}
+
+function update(r) {
+  const i = albums.findIndex(a => a.id === r.album.id);
+  albums[i] = r.album;
+  dirty = r.dirty.length;
+  render();
+}
+
+async function load() {
+  const s = await api('/api/state');
+  albums = s.albums;
+  dirty = s.dirty.length;
+  render();
+}
+
+document.getElementById('chips').append(...FILTERS.map(([k, label]) =>
+  h('button', { class: 'chip' + (k === filter ? ' on' : ''), 'data-k': k, onclick: e => {
+    filter = k;
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.k === k));
+    render();
+  } }, label)));
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('publish').addEventListener('click', async () => {
+  const btn = document.getElementById('publish');
+  const msg = document.getElementById('pubmsg');
+  const log = document.getElementById('log');
+  btn.disabled = true; msg.textContent = 'Publishing…';
+  try {
+    const r = await api('/api/publish', {});
+    log.hidden = false; log.textContent = r.output;
+    msg.textContent = r.ok ? 'Published.' : 'Publish failed — see the log below.';
+    if (r.ok) dirty = 0;
+  } catch (e) { msg.textContent = e.message; }
+  render();
+});
+load().catch(e => { document.getElementById('count').textContent = e.message; });
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import {
-  Firestore, doc, getDoc, setDoc, updateDoc, writeBatch,
+  Firestore, doc, collection, query, orderBy, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch,
 } from 'firebase/firestore';
-import type { PublicProfile, UserProfile, Avatar } from './firestore';
+import type { PublicProfile, UserProfile, Avatar, FavoriteArtist, CollectionAlbum } from './firestore';
 
 // Public profile = what other people see (profiles/{uid}); the phone number stays in users/{uid},
 // which only the owner will be able to read once the old open rule is tightened. Every function
@@ -85,7 +85,7 @@ export async function changeUsername(db: Firestore, uid: string, oldUsername: st
   return next;
 }
 
-export type ProfilePatch = Partial<Pick<PublicProfile, 'displayName' | 'bio' | 'genres' | 'avatar'>>;
+export type ProfilePatch = Partial<Pick<PublicProfile, 'displayName' | 'bio' | 'genres' | 'avatar' | 'favoriteArtists'>>;
 
 export async function updateProfile(db: Firestore, uid: string, patch: ProfilePatch): Promise<void> {
   // Firestore rejects undefined, so only send what was given.
@@ -94,6 +94,55 @@ export async function updateProfile(db: Firestore, uid: string, patch: ProfilePa
     if (patch[k] !== undefined) clean[k] = patch[k];
   });
   await updateDoc(doc(db, 'profiles', uid), clean);
+}
+
+// ── Favorite artists: the four pinned at the top of a profile ───────────────────────────────────
+export const FAVORITES_MAX = 4;
+
+// Firestore rejects undefined fields, so an artist without a photo simply has no image key.
+export function cleanArtists(list: FavoriteArtist[]): FavoriteArtist[] {
+  return list.slice(0, FAVORITES_MAX).map(a => ({ id: a.id, name: a.name, ...(a.image ? { image: a.image } : {}) }));
+}
+
+export async function setFavoriteArtists(db: Firestore, uid: string, artists: FavoriteArtist[]): Promise<FavoriteArtist[]> {
+  const clean = cleanArtists(artists);
+  await updateProfile(db, uid, { favoriteArtists: clean });
+  return clean;
+}
+
+// ── Collection: any number of albums, one doc each, keyed by the catalogue id ──────────────────
+// A subcollection (not an array on the profile) because it has no limit, and keying by album id
+// means adding the same album twice is the same write.
+export async function addToCollection(
+  db: Firestore,
+  uid: string,
+  album: { id: string; title: string; artist: string; cover?: string },
+): Promise<void> {
+  await setDoc(doc(db, 'profiles', uid, 'collection', album.id), {
+    title: album.title,
+    artist: album.artist,
+    ...(album.cover ? { cover: album.cover } : {}),
+    addedAt: Date.now(),
+  });
+}
+
+export async function removeFromCollection(db: Firestore, uid: string, albumId: string): Promise<void> {
+  await deleteDoc(doc(db, 'profiles', uid, 'collection', albumId));
+}
+
+// Newest first. Readable by any signed-in person, like the rest of a profile.
+export function subscribeToCollection(
+  db: Firestore,
+  uid: string,
+  onAlbums: (albums: CollectionAlbum[]) => void,
+  onError?: () => void,
+): () => void {
+  const q = query(collection(db, 'profiles', uid, 'collection'), orderBy('addedAt', 'desc'));
+  return onSnapshot(
+    q,
+    snap => onAlbums(snap.docs.map(d => ({ id: d.id, ...d.data() } as CollectionAlbum))),
+    () => onError?.(),
+  );
 }
 
 export type { Avatar };

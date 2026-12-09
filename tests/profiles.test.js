@@ -187,3 +187,86 @@ test('ensureProfile gives a duplicate legacy handle a numeric suffix', async () 
 test('ensureProfile returns null when there is no profile and no legacy record', async () => {
   assert.equal(await P.ensureProfile(as(A), A.uid, A.phone, null), null);
 });
+
+// ── Favorite artists and the collection ───────────────────────────────────────────────────────
+const { getDocs, collection } = require('firebase/firestore');
+const artist = (n) => ({ id: String(n), name: 'Artist ' + n, image: `https://img/${n}.jpg` });
+
+test('you can pin up to four favorite artists, and not a fifth', async () => {
+  await claim(A, 'alice_one');
+  const saved = await P.setFavoriteArtists(as(A), A.uid, [1, 2, 3, 4].map(artist));
+  assert.equal(saved.length, 4);
+  const prof = (await getDoc(doc(as(B), 'profiles', A.uid))).data();
+  assert.deepStrictEqual(prof.favoriteArtists.map(a => a.id), ['1', '2', '3', '4']);
+  // Five is refused by the rules even if the client helper were bypassed.
+  await assertFails(updateDoc(doc(as(A), 'profiles', A.uid), { favoriteArtists: [1, 2, 3, 4, 5].map(artist) }));
+});
+
+test('an artist with no photo saves without an image key', async () => {
+  await claim(A, 'alice_one');
+  await assertSucceeds(P.setFavoriteArtists(as(A), A.uid, [{ id: '9', name: 'No Photo', image: undefined }]));
+  const prof = (await getDoc(doc(as(A), 'profiles', A.uid))).data();
+  assert.deepStrictEqual(prof.favoriteArtists, [{ id: '9', name: 'No Photo' }]);
+});
+
+test('nobody else can change your favorite artists', async () => {
+  await claim(A, 'alice_one');
+  await assertFails(P.setFavoriteArtists(as(B), A.uid, [artist(1)]));
+});
+
+test('your collection takes any number of albums, newest first, readable by other signed-in people', async () => {
+  await claim(A, 'alice_one');
+  for (let i = 1; i <= 30; i++) {
+    await assertSucceeds(P.addToCollection(as(A), A.uid, { id: String(100 + i), title: 'Album ' + i, artist: 'Band', cover: `https://img/${i}.jpg` }));
+  }
+  const seen = await new Promise((resolve, reject) => {
+    const off = P.subscribeToCollection(as(B), A.uid, albums => { off(); resolve(albums); }, reject);
+  });
+  assert.equal(seen.length, 30);
+  assert.ok(seen[0].addedAt >= seen[29].addedAt);
+  assert.equal(seen[0].id.length, 3);
+});
+
+test('a cover is optional, and an album already in the collection is not written again', async () => {
+  await claim(A, 'alice_one');
+  await assertSucceeds(P.addToCollection(as(A), A.uid, { id: '7', title: 'Same', artist: 'Band' }));
+  // The second write would be an update, which the rules refuse; the screen skips albums you have.
+  await assertFails(P.addToCollection(as(A), A.uid, { id: '7', title: 'Same', artist: 'Band' }));
+  const snap = await getDocs(collection(as(A), 'profiles', A.uid, 'collection'));
+  assert.equal(snap.docs.length, 1);
+  assert.equal('cover' in snap.docs[0].data(), false);
+});
+
+test('only you can add to or remove from your collection', async () => {
+  await claim(A, 'alice_one');
+  await assertFails(P.addToCollection(as(B), A.uid, { id: '5', title: 'Nope', artist: 'Band' }));
+  await P.addToCollection(as(A), A.uid, { id: '5', title: 'Mine', artist: 'Band' });
+  await assertFails(P.removeFromCollection(as(B), A.uid, '5'));
+  await assertSucceeds(P.removeFromCollection(as(A), A.uid, '5'));
+  assert.equal((await getDoc(doc(as(A), 'profiles', A.uid, 'collection', '5'))).exists(), false);
+});
+
+test('collection entries are checked: bad id, extra fields, oversize text, and signed-out reads', async () => {
+  await claim(A, 'alice_one');
+  const ref = (id) => doc(as(A), 'profiles', A.uid, 'collection', id);
+  await assertFails(setDoc(ref('bad id!'), { title: 't', artist: 'a', addedAt: 1 }));
+  await assertFails(setDoc(ref('1'), { title: 't', artist: 'a', addedAt: 1, extra: true }));
+  await assertFails(setDoc(ref('1'), { title: 'x'.repeat(201), artist: 'a', addedAt: 1 }));
+  await assertFails(setDoc(ref('1'), { title: 't', addedAt: 1 }));
+  await assertSucceeds(setDoc(ref('1'), { title: 't', artist: 'a', addedAt: 1 }));
+  // Updates are not allowed.
+  await assertFails(updateDoc(ref('1'), { title: 'changed' }));
+  const anon = env.unauthenticatedContext().firestore();
+  await assertFails(getDocs(collection(anon, 'profiles', A.uid, 'collection')));
+});
+
+test('the album catalog is readable by signed-in people and writable by no one', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'catalog', 'abc'), { title: 'Blue', artist: 'Joni Mitchell', year: 1971, rank: 3 });
+  });
+  await assertSucceeds(getDoc(doc(as(A), 'catalog', 'abc')));
+  await assertFails(setDoc(doc(as(A), 'catalog', 'abc'), { title: 'Changed' }));
+  await assertFails(setDoc(doc(as(A), 'catalog', 'new'), { title: 'New' }));
+  await assertFails(deleteDoc(doc(as(A), 'catalog', 'abc')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog', 'abc')));
+});

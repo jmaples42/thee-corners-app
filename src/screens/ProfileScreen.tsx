@@ -6,20 +6,29 @@ import {
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor, avatarSymbol } from '../theme/avatar';
-import { UserProfile } from '../firebase/firestore';
+import { UserProfile, FavoriteArtist, CollectionAlbum } from '../firebase/firestore';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
 import PostCard from '../components/PostCard';
 import { db } from '../firebase/config';
-import { updateProfile } from '../firebase/profiles';
+import {
+  updateProfile, ProfilePatch, setFavoriteArtists, addToCollection, removeFromCollection,
+} from '../firebase/profiles';
 import { primeProfile } from '../hooks/useProfile';
 import { GENRES, genreLabel } from '../config/genres';
 import Avatar from '../components/Avatar';
 import CommentCard from '../components/CommentCard';
+import SectionHeader from '../components/SectionHeader';
+import FavoriteArtists from '../components/FavoriteArtists';
+import CollectionGrid from '../components/CollectionGrid';
+import MusicSearchModal from '../components/MusicSearchModal';
+import { useCollection } from '../hooks/useCollection';
+import type { AlbumHit, ArtistHit } from '../utils/musicSearch';
 import ChangeHandleScreen from './ChangeHandleScreen';
 
 const BIO_MAX = 160;
 const GENRES_MAX = 12;
+const RECENT_DROPS = 5;
 
 interface Props {
   profile: UserProfile;
@@ -39,6 +48,73 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
   const { reviews, releases, loading } = useReviewsBy(uid);
   const { shared: myCorners, drops } = usePersonDrops(uid);
   const cornerName = (id: string) => myCorners?.find(c => c.id === id)?.name ?? '';
+  const [allDrops, setAllDrops] = useState(false);
+
+  // ── Favorites and collection ──────────────────────────────────────────────
+  const favorites = profile.favoriteArtists ?? [];
+  const collection = useCollection(uid);
+  // Which search sheet is open: an artist for a slot, or albums for the collection.
+  const [picker, setPicker] = useState<null | { kind: 'artist' } | { kind: 'album' }>(null);
+  // The slot being replaced, or null when the next free slot is being filled.
+  const replaceSlot = useRef<number | null>(null);
+
+  // What changed on the profile reaches this screen, open posts and headers straight away.
+  const commit = (patch: ProfilePatch) => {
+    const { phoneNumber, ...publicPart } = profile;
+    const next = { ...publicPart, ...patch, updatedAt: Date.now() };
+    primeProfile(next);
+    onSaved({ ...next, phoneNumber });
+    return next;
+  };
+
+  const saveFavorites = async (list: FavoriteArtist[]) => {
+    try {
+      const saved = await setFavoriteArtists(db, uid, list);
+      commit({ favoriteArtists: saved });
+    } catch {
+      Alert.alert('Could not save', 'Check your connection and try again.');
+    }
+  };
+
+  const onFavoriteSlot = (slot: number) => {
+    // Empty slots fill in order, so any empty one adds the next artist.
+    if (slot >= favorites.length) { setPicker({ kind: 'artist' }); return; }
+    const a = favorites[slot];
+    Alert.alert(a.name, undefined, [
+      { text: 'Pick a different artist', onPress: () => { replaceSlot.current = slot; setPicker({ kind: 'artist' }); } },
+      { text: 'Remove', style: 'destructive', onPress: () => saveFavorites(favorites.filter((_, i) => i !== slot)) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const pickArtist = (hit: ArtistHit) => {
+    const entry: FavoriteArtist = { id: hit.id, name: hit.name, ...(hit.image ? { image: hit.image } : {}) };
+    const next = [...favorites];
+    const slot = replaceSlot.current;
+    if (slot !== null && slot < next.length) next[slot] = entry; else next.push(entry);
+    replaceSlot.current = null;
+    setPicker(null);
+    saveFavorites(next);
+  };
+
+  const addAlbum = async (hit: AlbumHit) => {
+    try {
+      await addToCollection(db, uid, { id: hit.id, title: hit.title, artist: hit.artist, cover: hit.cover });
+    } catch (e) {
+      Alert.alert('Could not add it', 'Check your connection and try again.');
+      throw e;
+    }
+  };
+
+  const confirmRemoveAlbum = (a: CollectionAlbum) =>
+    Alert.alert(a.title, `${a.artist}\n\nRemove it from your collection?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove', style: 'destructive',
+        onPress: () => removeFromCollection(db, uid, a.id).catch(() =>
+          Alert.alert('Could not remove it', 'Check your connection and try again.')),
+      },
+    ]);
 
   // ── Edit draft ────────────────────────────────────────────────────────────
   const [bio, setBio] = useState('');
@@ -67,10 +143,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
     };
     try {
       await updateProfile(db, uid, patch);
-      const { phoneNumber, ...publicPart } = profile;
-      const next = { ...publicPart, ...patch, updatedAt: Date.now() };
-      primeProfile(next);
-      onSaved({ ...next, phoneNumber });
+      commit(patch);
       setMode('view');
     } catch {
       setError('Could not save. Check your connection and try again.');
@@ -245,15 +318,33 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
           </View>
         ) : null}
 
-        <Text style={s.sectionLabel}>YOUR DROPS</Text>
+        <SectionHeader label="FAVORITE ARTISTS" />
+        <FavoriteArtists artists={favorites} editable onSlotPress={onFavoriteSlot} />
+        {favorites.length === 0 ? (
+          <Text style={[s.empty, s.favHint]}>Pin the four artists that say the most about you. Tap a square to start.</Text>
+        ) : null}
+
+        <SectionHeader label="RECENT DROPS" style={s.sectionGap} />
         {drops === undefined ? null : drops.length === 0 ? (
           <Text style={s.empty}>Nothing dropped yet. Share a link in one of your corners.</Text>
         ) : (
           <View style={s.reviewsList}>
-            {drops.map(post => (
+            {(allDrops ? drops : drops.slice(0, RECENT_DROPS)).map(post => (
               <PostCard key={post.id} post={post} currentUid={uid} cornerId={post.cornerId} inCorner={cornerName(post.cornerId)} />
             ))}
+            {drops.length > RECENT_DROPS ? (
+              <TouchableOpacity onPress={() => setAllDrops(v => !v)} hitSlop={hit} style={s.moreBtn} accessibilityRole="button">
+                <Text style={s.moreText}>{allDrops ? 'SHOW LESS' : `SEE ALL ${drops.length}`}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
+        )}
+
+        <SectionHeader label="YOUR COLLECTION" action="+ ADD ALBUM" onAction={() => setPicker({ kind: 'album' })} style={s.sectionGap} />
+        {collection === undefined ? null : collection.length === 0 ? (
+          <Text style={s.empty}>Albums you own, love or keep coming back to. Add as many as you like.</Text>
+        ) : (
+          <CollectionGrid albums={collection} onPressAlbum={confirmRemoveAlbum} />
         )}
 
         <Text style={[s.sectionLabel, s.sectionGap]}>YOUR REVIEWS</Text>
@@ -285,6 +376,21 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
           <Text style={s.signOutText}>SIGN OUT</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <MusicSearchModal
+        mode="artist"
+        visible={picker?.kind === 'artist'}
+        onClose={() => { replaceSlot.current = null; setPicker(null); }}
+        takenIds={favorites.map(a => a.id)}
+        onPick={pickArtist}
+      />
+      <MusicSearchModal
+        mode="album"
+        visible={picker?.kind === 'album'}
+        onClose={() => setPicker(null)}
+        takenIds={(collection ?? []).map(a => a.id)}
+        onPick={addAlbum}
+      />
     </SafeAreaView>
   );
 }
@@ -323,6 +429,9 @@ const s = StyleSheet.create({
   settingsLabel: { marginTop: 36 },
   sectionGap: { marginTop: 32 },
   empty: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, lineHeight: 22 },
+  favHint: { marginTop: 14 },
+  moreBtn: { alignSelf: 'flex-start', marginTop: 14, marginLeft: 20 },
+  moreText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   reviewsList: { marginHorizontal: -20 },
   row: {
     flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14,

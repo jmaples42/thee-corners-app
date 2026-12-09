@@ -29,6 +29,23 @@ service cloud.firestore {
                     && (request.resource.data.username == resource.data.username || validHandleChange(uid))
                     && validProfileText();
       allow delete: if false;
+
+      // Albums someone has collected, one doc per album keyed by its catalogue id. Visible to any
+      // signed-in person like the rest of a profile; only the owner adds or removes. No updates:
+      // re-adding an album is not possible (it would be an update), removing and adding is.
+      match /collection/{albumId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && request.auth.uid == uid
+                      && albumId.matches('^[A-Za-z0-9_-]{1,40}$')
+                      && request.resource.data.keys().hasAll(['title', 'artist', 'addedAt'])
+                      && request.resource.data.keys().hasOnly(['title', 'artist', 'cover', 'addedAt'])
+                      && request.resource.data.title is string && request.resource.data.title.size() <= 200
+                      && request.resource.data.artist is string && request.resource.data.artist.size() <= 200
+                      && (!('cover' in request.resource.data) || (request.resource.data.cover is string && request.resource.data.cover.size() <= 400))
+                      && request.resource.data.addedAt is number;
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
     }
 
     // A handle change: the new handle must be reserved for you in the same batch (usernames create
@@ -44,7 +61,8 @@ service cloud.firestore {
     function validProfileText() {
       return (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 40))
           && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 160))
-          && request.resource.data.genres is list && request.resource.data.genres.size() <= 12;
+          && request.resource.data.genres is list && request.resource.data.genres.size() <= 12
+          && (!('favoriteArtists' in request.resource.data) || (request.resource.data.favoriteArtists is list && request.resource.data.favoriteArtists.size() <= 4));
     }
 
     // Handle reservations: the doc id is the lowercase handle. A taken handle can't be created
@@ -138,6 +156,13 @@ service cloud.firestore {
       allow delete: if isSignedIn() && (
         resource.data.phone == request.auth.token.phone_number
         || resource.data.invitedByUid == request.auth.uid);
+    }
+
+    // Corners' own album catalog (the Rolling Stone 500 to start): one doc per album, id = its
+    // MusicBrainz release-group id. Built by scripts/catalog and written only with the admin key.
+    match /catalog/{albumId} {
+      allow read: if isSignedIn();
+      allow write: if false;
     }
 
     // One doc per published weekly issue (id = weekOf); written by the publish script.

@@ -26,6 +26,23 @@ export interface Avatar {
   emoji?: string;
 }
 
+// One of the (up to four) artists pinned to the top of a profile. Name and photo are copied from
+// the catalogue search so showing a profile never needs another lookup.
+export interface FavoriteArtist {
+  id: string;
+  name: string;
+  image?: string;
+}
+
+// An album in someone's collection (profiles/{uid}/collection/{id}); id is the catalogue id.
+export interface CollectionAlbum {
+  id: string;
+  title: string;
+  artist: string;
+  cover?: string;
+  addedAt: number;
+}
+
 // What other people can see about someone (profiles/{uid}).
 export interface PublicProfile {
   uid: string;
@@ -34,6 +51,7 @@ export interface PublicProfile {
   bio?: string;
   avatar?: Avatar;
   genres: string[];
+  favoriteArtists?: FavoriteArtist[];
   createdAt: number;
   updatedAt?: number;
 }
