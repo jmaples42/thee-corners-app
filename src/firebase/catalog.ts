@@ -1,4 +1,6 @@
-import { Firestore, collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
+import {
+  Firestore, collection, collectionGroup, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where,
+} from 'firebase/firestore';
 
 // One album in Corners' own catalog (catalog/{id}, built by scripts/catalog). Readable by any
 // signed-in person; only the admin key writes it.
@@ -25,6 +27,25 @@ export interface CatalogReview {
   text: string;
   createdAt: number;
   editedAt?: number;
+}
+
+// A review plus the album it is about (the id of the catalog doc it sits under).
+export type ProfileReview = CatalogReview & { albumId: string };
+
+// Everything one person has reviewed, newest first (a collection-group query over every album's
+// reviews; needs the reviews index and the recursive read rule).
+export function subscribeToCatalogReviewsBy(
+  db: Firestore,
+  uid: string,
+  onReviews: (reviews: ProfileReview[]) => void,
+  onError?: () => void,
+): () => void {
+  const q = query(collectionGroup(db, 'reviews'), where('uid', '==', uid), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    snap => onReviews(snap.docs.map(d => ({ id: d.id, albumId: d.ref.parent.parent?.id ?? '', ...d.data() } as ProfileReview)).filter(r => r.albumId)),
+    () => onError?.(),
+  );
 }
 
 export const cleanReview = (text: string) => text.trim().slice(0, REVIEW_MAX);

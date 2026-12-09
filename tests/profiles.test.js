@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collectionGroup, query, where, orderBy } = require('firebase/firestore');
 
 const out = path.join(__dirname, '.build');
 try {
@@ -305,4 +305,29 @@ test('catalog reviews: one per person per album, only your own, only on catalog 
   // Delete: yours only.
   await assertFails(deleteDoc(doc(as(B), 'catalog', 'abc', 'reviews', A.uid)));
   await assertSucceeds(deleteDoc(rev(A.uid)));
+});
+
+test('a person\'s reviews can be listed across albums (collection-group queries)', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, 'catalog', 'abc'), { title: 'Blue', artist: 'Joni Mitchell', year: 1971, rank: 3 });
+    await setDoc(doc(f, 'catalog', 'def'), { title: 'Pet Sounds', artist: 'The Beach Boys', year: 1966, rank: 2 });
+    await setDoc(doc(f, 'catalog', 'abc', 'reviews', A.uid), { uid: A.uid, username: 'alice_b', text: 'One', createdAt: 1 });
+    await setDoc(doc(f, 'catalog', 'def', 'reviews', A.uid), { uid: A.uid, username: 'alice_b', text: 'Two', createdAt: 2 });
+    await setDoc(doc(f, 'catalog', 'def', 'reviews', B.uid), { uid: B.uid, username: 'bob_b', text: 'Other', createdAt: 3 });
+    await setDoc(doc(f, 'releases', 'r1', 'comments', 'c1'), { releaseId: 'r1', uid: A.uid, username: 'alice_b', text: 'Hi', createdAt: 4 });
+  });
+  const mine = query(collectionGroup(as(B), 'reviews'), where('uid', '==', A.uid), orderBy('createdAt', 'desc'));
+  const snap = await assertSucceeds(getDocs(mine));
+  assert.deepEqual(snap.docs.map(d => d.data().text), ['Two', 'One']);
+  assert.equal(snap.docs[0].ref.parent.parent.id, 'def');
+  // Not when signed out.
+  await assertFails(getDocs(query(collectionGroup(env.unauthenticatedContext().firestore(), 'reviews'), where('uid', '==', A.uid))));
+});
+
+test('release comments by a person can be listed across releases (profile screen)', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'releases', 'r1', 'comments', 'c1'), { releaseId: 'r1', uid: A.uid, username: 'alice_b', text: 'Hi', createdAt: 4 });
+  });
+  await assertSucceeds(getDocs(query(collectionGroup(as(B), 'comments'), where('uid', '==', A.uid), orderBy('createdAt', 'desc'))));
 });

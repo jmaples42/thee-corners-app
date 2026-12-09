@@ -18,6 +18,8 @@ import { primeProfile } from '../hooks/useProfile';
 import { GENRES, genreLabel } from '../config/genres';
 import Avatar from '../components/Avatar';
 import CommentCard from '../components/CommentCard';
+import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
+import { reviewTimeline } from '../utils/reviewTimeline';
 import SectionHeader from '../components/SectionHeader';
 import FavoriteArtists from '../components/FavoriteArtists';
 import CollectionGrid from '../components/CollectionGrid';
@@ -48,7 +50,8 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
 
   // ── What you've done: your drops and your reviews ─────────────────────────
   const uid = profile.uid;
-  const { reviews, releases, loading } = useReviewsBy(uid);
+  const { reviews, releases, loading, catalogReviews, albums } = useReviewsBy(uid);
+  const timeline = reviewTimeline(reviews, catalogReviews);
   const { shared: myCorners, drops } = usePersonDrops(uid);
   const cornerName = (id: string) => myCorners?.find(c => c.id === id)?.name ?? '';
   const [allDrops, setAllDrops] = useState(false);
@@ -341,22 +344,21 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
         )}
 
         <Text style={[s.sectionLabel, s.sectionGap]}>YOUR REVIEWS</Text>
-        {!loading && reviews.length === 0 ? (
-          <Text style={s.empty}>You haven't left a review yet. Say something about a release in Discover.</Text>
+        {!loading && timeline.length === 0 ? (
+          <Text style={s.empty}>You haven't left a review yet. Open an album from your collection or Discover and say something about it.</Text>
         ) : (
           <View style={s.reviewsList}>
-            {reviews.map(comment => {
-              const release = releases[comment.releaseId];
-              return (
-                <CommentCard
-                  key={comment.id}
-                  comment={comment}
-                  currentUid={uid}
-                  releaseId={comment.releaseId}
-                  releaseLabel={release ? `${release.artist} — ${release.title}` : undefined}
-                />
-              );
-            })}
+            {timeline.map(item => item.kind === 'album' ? (
+              <CatalogAlbumReviewCard key={item.key} review={item.review} album={albums[item.review.albumId]} onOpenAlbum={onOpenAlbum} />
+            ) : (
+              <CommentCard
+                key={item.key}
+                comment={item.comment}
+                currentUid={uid}
+                releaseId={item.comment.releaseId}
+                releaseLabel={releases[item.comment.releaseId] ? `${releases[item.comment.releaseId].artist} — ${releases[item.comment.releaseId].title}` : undefined}
+              />
+            ))}
           </View>
         )}
 

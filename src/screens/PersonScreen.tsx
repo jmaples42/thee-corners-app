@@ -7,6 +7,8 @@ import { genreLabel } from '../config/genres';
 import Avatar from '../components/Avatar';
 import PostCard from '../components/PostCard';
 import CommentCard from '../components/CommentCard';
+import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
+import { reviewTimeline } from '../utils/reviewTimeline';
 import { useMe } from '../hooks/useMe';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
@@ -34,7 +36,8 @@ export default function PersonScreen({
   const joined = profile?.createdAt ? new Date(profile.createdAt) : null;
   const me = useMe();
   const { shared, drops } = usePersonDrops(uid);
-  const { reviews, releases } = useReviewsBy(uid);
+  const { reviews, releases, catalogReviews, albums } = useReviewsBy(uid);
+  const timeline = reviewTimeline(reviews, catalogReviews);
   const cornerName = (id: string) => shared?.find(c => c.id === id)?.name ?? '';
   const collection = useCollection(uid);
   const favorites = profile?.favoriteArtists ?? [];
@@ -106,22 +109,21 @@ export default function PersonScreen({
             </View>
           ) : null}
 
-          {reviews.length > 0 ? (
+          {timeline.length > 0 ? (
             <View style={s.section}>
               <Text style={s.sectionLabel}>REVIEWS</Text>
               <View style={s.bleed}>
-                {reviews.map(comment => {
-                  const release = releases[comment.releaseId];
-                  return (
-                    <CommentCard
-                      key={comment.id}
-                      comment={comment}
-                      currentUid={me?.uid ?? ''}
-                      releaseId={comment.releaseId}
-                      releaseLabel={release ? `${release.artist} — ${release.title}` : undefined}
-                    />
-                  );
-                })}
+                {timeline.map(item => item.kind === 'album' ? (
+                  <CatalogAlbumReviewCard key={item.key} review={item.review} album={albums[item.review.albumId]} onOpenAlbum={onOpenAlbum} />
+                ) : (
+                  <CommentCard
+                    key={item.key}
+                    comment={item.comment}
+                    currentUid={me?.uid ?? ''}
+                    releaseId={item.comment.releaseId}
+                    releaseLabel={releases[item.comment.releaseId] ? `${releases[item.comment.releaseId].artist} — ${releases[item.comment.releaseId].title}` : undefined}
+                  />
+                ))}
               </View>
             </View>
           ) : null}

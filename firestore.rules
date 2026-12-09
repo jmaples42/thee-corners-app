@@ -190,6 +190,17 @@ service cloud.firestore {
       }
     }
 
+    // Listing one person's reviews and comments across every album and release (their profile's
+    // review list) is a collection-group query, which needs a rule on the collection name wherever it
+    // sits. Same visibility as the per-path rules above. "comments" and "reviews" must only ever hold
+    // public material: anything private belongs in a collection with another name.
+    match /{path=**}/reviews/{reviewId} {
+      allow read: if isSignedIn();
+    }
+    match /{path=**}/comments/{commentId} {
+      allow read: if true;
+    }
+
     // One doc per published weekly issue (id = weekOf); written by the publish script.
     match /issues/{weekOf} {
       allow read: if true;
