@@ -55,6 +55,22 @@
   .cand:hover { border-color:var(--rose); }
   .cand img { width:100%; aspect-ratio:1; object-fit:cover; display:block; background:#e5d9b3; }
   .cand span { display:block; font-size:11px; line-height:1.3; margin-top:4px; color:var(--muted); }
+  .addbox { background:var(--cream); border:1px solid var(--rule); padding:16px; margin:14px 0 6px; }
+  .addbox h2 { font-size:15px; margin:0 0 10px; }
+  .addbox .line { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
+  .addbox label { display:block; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ochre); margin-bottom:4px; }
+  .addbox .grow { flex:1; min-width:180px; }
+  .addbox input { width:100%; }
+  .res { display:grid; grid-template-columns:56px 1fr auto; gap:12px; align-items:center; padding:8px 0; border-top:1px solid var(--rule); margin-top:8px; }
+  .res .thumb { width:56px; height:56px; }
+  .res .thumb img { width:56px; height:56px; }
+  .imp { display:grid; grid-template-columns:26px 44px 1fr 1.4fr; gap:12px; align-items:center; padding:8px 0; border-top:1px solid var(--rule); }
+  .imp.off { opacity:.55; }
+  .imp .parsed { font-size:14px; }
+  .imp .match { display:grid; grid-template-columns:48px 1fr; gap:10px; align-items:center; }
+  .imp .match .thumb { width:48px; height:48px; } .imp .match .thumb img { width:48px; height:48px; }
+  .imp select { width:100%; font:inherit; font-size:13px; padding:5px; border:1px solid var(--rule); background:var(--cream); color:var(--ink); }
+  textarea { width:100%; min-height:90px; font:inherit; font-size:13px; padding:8px 10px; border:1px solid var(--rule); background:var(--cream); color:var(--ink); }
   pre { background:var(--ink); color:var(--bone); padding:12px; font-size:12px; overflow:auto; max-height:200px; }
   @media (max-width:700px) { .panel { grid-template-columns:1fr; } .fields { grid-template-columns:1fr; } }
 </style>
@@ -67,10 +83,14 @@
     <div class="chips" id="chips"></div>
     <div class="spacer"></div>
     <span class="msg" id="pubmsg"></span>
+    <button class="btn" id="addbtn">+ Add album</button>
+    <button class="btn" id="importbtn">Import a list</button>
     <button class="btn primary" id="publish">Publish</button>
   </div>
 </header>
 <main>
+  <div id="addpanel" hidden></div>
+  <div id="importpanel" hidden></div>
   <div class="count" id="count"></div>
   <div id="list"></div>
   <pre id="log" hidden></pre>
@@ -81,6 +101,7 @@ const FILTERS = [
   ['nocover', 'No cover'],
   ['check', 'Worth a look'],
   ['manual', 'Fixed by hand'],
+  ['added', 'Added'],
   ['hidden', 'Hidden'],
 ];
 const SOURCE_LABEL = { caa: 'Cover Art Archive', 'caa-release': 'Other edition', deezer: 'Deezer', manual: 'Hand-picked' };
@@ -116,6 +137,7 @@ const passes = a => ({
   nocover: !a.hidden && !a.cover,
   check: !a.hidden && (a.coverSource === 'deezer' || a.coverSource === 'caa-release'),
   manual: a.overridden.length > 0 && !a.hidden,
+  added: !!a.added && !a.hidden,
   hidden: !!a.hidden,
 }[filter]);
 
@@ -142,15 +164,16 @@ function row(a) {
   if (!a.cover && !a.hidden) badges.push(h('span', { class: 'badge warn' }, 'No cover'));
   else if (a.coverSource && a.coverSource !== 'caa') badges.push(h('span', { class: `badge ${a.coverSource === 'manual' ? 'manual' : 'dz'}` }, SOURCE_LABEL[a.coverSource]));
   if (a.overridden.some(k => k !== 'cover' && k !== 'hidden')) badges.push(h('span', { class: 'badge manual' }, 'Edited'));
+  if (a.added) badges.push(h('span', { class: 'badge manual' }, 'Added'));
   if (a.hidden) badges.push(h('span', { class: 'badge' }, 'Hidden'));
 
   const el = h('div', { class: 'row' + (a.hidden ? ' hidden-row' : '') },
     h('div', { class: 'head' },
       thumb(a),
       h('div', {},
-        h('div', { class: 'rank' }, `#${a.rank}`),
+        h('div', { class: 'rank' }, a.added ? 'ADDED BY HAND' : `#${a.rank}`),
         h('div', { class: 'title' }, a.title, badges),
-        h('div', { class: 'meta' }, `${a.artist} · ${a.year}`),
+        h('div', { class: 'meta' }, `${a.artist} · ${a.year}` + ((a.lists || []).length ? ` · ${(a.lists || []).map(l => l.name + (l.rank ? ' #' + l.rank : '')).join(', ')}` : '')),
       ),
       h('button', { class: 'btn', onclick: () => { open = open === a.id ? null : a.id; render(); } }, open === a.id ? 'Close' : 'Edit'),
     ),
@@ -211,7 +234,12 @@ function panel(a) {
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', onclick: save }, 'Save'),
         a.overridden.length ? h('button', { class: 'btn', onclick: () => apply(() => api('/api/reset', { id: a.id }), 'Back to the automatic values.') }, 'Reset to automatic') : null,
-        h('button', { class: 'btn danger', onclick: () => apply(() => api('/api/save', { id: a.id, patch: { hidden: !a.hidden } }), a.hidden ? 'Restored.' : 'Hidden.') }, a.hidden ? 'Unhide' : 'Hide album'),
+        a.added
+          ? h('button', { class: 'btn danger', onclick: async () => {
+              if (!confirm(`Delete "${a.title}" from the catalog? (It disappears from the app when you publish.)`)) return;
+              try { const r = await api('/api/remove', { id: a.id }); albums = albums.filter(x => x.id !== a.id); dirty = r.dirty.length; open = null; render(); } catch (e) { say(e.message, true); }
+            } }, 'Delete album')
+          : h('button', { class: 'btn danger', onclick: () => apply(() => api('/api/save', { id: a.id, patch: { hidden: !a.hidden } }), a.hidden ? 'Restored.' : 'Hidden.') }, a.hidden ? 'Unhide' : 'Hide album'),
         msg),
       h('div', { class: 'msg', style: 'margin-top:10px' }, `id ${a.id}${a.wikipedia ? ' · ' : ''}`, a.wikipedia ? h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(a.wikipedia.replace(/ /g, '_')), target: '_blank', rel: 'noreferrer' }, 'Wikipedia') : null, a.mbid ? [' · ', h('a', { href: 'https://musicbrainz.org/release-group/' + a.mbid, target: '_blank', rel: 'noreferrer' }, 'MusicBrainz')] : null)),
     cands);
@@ -219,10 +247,206 @@ function panel(a) {
 
 function update(r) {
   const i = albums.findIndex(a => a.id === r.album.id);
-  albums[i] = r.album;
+  if (i < 0) albums.push(r.album); else albums[i] = r.album;
   dirty = r.dirty.length;
   render();
 }
+
+
+// ── Adding an album that isn't in the catalog ───────────────────────────────────────────────
+const addpanel = document.getElementById('addpanel');
+function toggleAdd() {
+  if (!addpanel.hidden) { addpanel.hidden = true; addpanel.replaceChildren(); return; }
+  addpanel.hidden = false;
+  const title = h('input', { type: 'text', placeholder: 'e.g. OK Computer' });
+  const artist = h('input', { type: 'text', placeholder: 'e.g. Radiohead (optional)' });
+  const results = h('div');
+  const msg = h('span', { class: 'msg' });
+  const say = (t, err) => { msg.textContent = t; msg.className = 'msg' + (err ? ' err' : ''); };
+
+  const added = async body => {
+    try {
+      const r = await api('/api/add', body);
+      update(r);
+      // Jump to the new album with its editor open, so a missing cover or a wrong year can be fixed.
+      filter = 'added'; open = r.album.id;
+      document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.k === 'added'));
+      document.getElementById('q').value = '';
+      render();
+      addpanel.hidden = true; addpanel.replaceChildren();
+      window.scrollTo({ top: 0 });
+    } catch (e) { say(e.message, true); }
+  };
+
+  const search = async () => {
+    say('Searching MusicBrainz…'); results.replaceChildren();
+    try {
+      const qs = new URLSearchParams({ title: title.value, artist: artist.value });
+      const { results: found } = await api('/api/mb-search?' + qs);
+      say(found.length ? 'Pick the right edition (the type and year help). ' : 'Nothing found. Try fewer words, or add it by hand below.');
+      results.replaceChildren(...found.map(r => h('div', { class: 'res' },
+        h('div', { class: 'thumb' }, r.hasCover ? h('img', { src: r.cover, loading: 'lazy', alt: '' }) : 'no cover'),
+        h('div', {}, h('div', { class: 'title' }, r.title), h('div', { class: 'meta' }, [r.artist, r.year, r.type].filter(Boolean).join(' · '))),
+        r.inCatalog
+          ? h('span', { class: 'badge' }, 'Already in catalog')
+          : h('button', { class: 'btn primary', onclick: () => added({ mbid: r.mbid, title: r.title, artist: r.artist, year: r.year || '', cover: r.hasCover ? r.cover : null }) }, 'Add'))));
+    } catch (e) { say(e.message, true); }
+  };
+
+  const hand = { title: h('input', { type: 'text' }), artist: h('input', { type: 'text' }), year: h('input', { type: 'number', min: 1900, max: 2100 }) };
+  const handBox = h('div', { hidden: true, style: 'margin-top:12px' },
+    h('div', { class: 'line' },
+      h('div', { class: 'grow' }, h('label', {}, 'Title'), hand.title),
+      h('div', { class: 'grow' }, h('label', {}, 'Artist'), hand.artist),
+      h('div', { style: 'width:110px' }, h('label', {}, 'Year'), hand.year),
+      h('button', { class: 'btn', onclick: () => added({ title: hand.title.value, artist: hand.artist.value, year: hand.year.value }) }, 'Add by hand')),
+    h('div', { class: 'msg', style: 'margin-top:6px' }, 'No MusicBrainz ID, so no automatic cover. Drop an image on it afterwards.'));
+
+  for (const el of [title, artist]) el.addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+  addpanel.replaceChildren(h('div', { class: 'addbox' },
+    h('h2', {}, 'Add an album to the catalog'),
+    h('div', { class: 'line' },
+      h('div', { class: 'grow' }, h('label', {}, 'Album title'), title),
+      h('div', { class: 'grow' }, h('label', {}, 'Artist'), artist),
+      h('button', { class: 'btn primary', onclick: search }, 'Search')),
+    h('div', { style: 'margin-top:10px' }, msg, ' ', h('a', { href: '#', onclick: e => { e.preventDefault(); handBox.hidden = !handBox.hidden; } }, 'Can’t find it? Add it by hand')),
+    results, handBox));
+  title.focus();
+}
+document.getElementById('addbtn').addEventListener('click', toggleAdd);
+
+
+// ── Importing a year's best-of list ─────────────────────────────────────────────────────────
+const importpanel = document.getElementById('importpanel');
+function toggleImport() {
+  if (!importpanel.hidden) { importpanel.hidden = true; importpanel.replaceChildren(); return; }
+  importpanel.hidden = false;
+  const url = h('input', { type: 'text', placeholder: 'https://pitchfork.com/story/best-albums-2026/' });
+  const year = h('input', { type: 'number', value: new Date().getFullYear(), min: 1900, max: 2100 });
+  const name = h('input', { type: 'text', placeholder: 'e.g. Pitchfork: 50 Best Albums of 2026' });
+  const paste = h('textarea', { placeholder: 'Or paste a list, one per line:\n1. Artist – Album\n2. Artist – Album' });
+  const order = h('input', { type: 'checkbox', checked: true });
+  const msg = h('span', { class: 'msg' });
+  const body = h('div');
+  const say = (t, err) => { msg.textContent = t; msg.className = 'msg' + (err ? ' err' : ''); };
+  let rows = [];   // { entry, match, sel, checked }
+
+  const candLabel = c => `${c.title} — ${c.artist} (${[c.year, c.type].filter(Boolean).join(', ')})${c.inCatalog ? ' · already in catalog' : ''}`;
+  const chosen = r => (r.sel >= 0 ? r.match.candidates[r.sel] : null);
+  const coverOf = r => { const c = chosen(r); return c ? (c.hasCover ? c.cover : r.match.deezer) : r.match.deezer; };
+
+  function renderRows() {
+    const n = rows.filter(r => r.checked).length;
+    importBtn.textContent = `Import ${n} album${n === 1 ? '' : 's'}`;
+    importBtn.disabled = !n;
+    list.replaceChildren(...rows.map(r => {
+      const c = chosen(r);
+      const dup = c && c.inCatalog;
+      const cover = coverOf(r);
+      const sel = h('select', { onchange: e => { r.sel = Number(e.target.value); r.checked = !(chosen(r) || {}).inCatalog; renderRows(); } },
+        ...r.match.candidates.map((x, i) => h('option', { value: i, selected: r.sel === i }, candLabel(x))),
+        h('option', { value: -1, selected: r.sel === -1 }, 'Use as typed (no MusicBrainz match)'));
+      return h('div', { class: 'imp' + (r.checked ? '' : ' off') },
+        h('input', { type: 'checkbox', checked: r.checked, disabled: dup, onchange: e => { r.checked = e.target.checked; renderRows(); } }),
+        h('div', { class: 'rank' }, r.entry.rank ? `#${r.entry.rank}` : ''),
+        h('div', { class: 'parsed' }, h('div', { class: 'title' }, r.entry.title), h('div', { class: 'meta' }, r.entry.artist)),
+        h('div', { class: 'match' },
+          h('div', { class: 'thumb' }, cover ? h('img', { src: cover, loading: 'lazy', alt: '' }) : 'no cover'),
+          h('div', {}, sel,
+            h('div', {}, dup ? h('span', { class: 'badge' }, 'Already in catalog') : null,
+              !cover ? h('span', { class: 'badge warn' }, 'No cover') : null,
+              c && !c.confident ? h('span', { class: 'badge dz' }, 'Check this match') : null,
+              !c && !r.failed ? h('span', { class: 'badge warn' }, 'Not on MusicBrainz') : null,
+              r.failed ? [h('span', { class: 'badge warn' }, 'Lookup failed'), ' ', h('button', { class: 'btn', style: 'padding:3px 8px', onclick: async () => { await matchOne(r); renderRows(); } }, 'Retry')] : null))));
+    }));
+  }
+
+  const list = h('div');
+  const importBtn = h('button', { class: 'btn primary', onclick: async () => {
+    const items = rows.filter(r => r.checked).map(r => {
+      const c = chosen(r);
+      const cover = coverOf(r);
+      return {
+        rank: r.entry.rank,
+        mbid: c ? c.mbid : null,
+        title: c ? c.title : r.entry.title,
+        artist: c ? c.artist : r.entry.artist,
+        year: (c && c.year) || Number(year.value),
+        cover: cover || null,
+        coverSource: c && c.hasCover ? 'caa' : cover ? 'deezer' : null,
+      };
+    });
+    importBtn.disabled = true; say('Importing…');
+    try {
+      const res = await api('/api/import/commit', { items, list: { name: name.value.trim() || 'Imported list', year: Number(year.value) } });
+      dirty = res.dirty.length;
+      await load();
+      filter = 'added';
+      document.querySelectorAll('.chip').forEach(ch => ch.classList.toggle('on', ch.dataset.k === 'added'));
+      render();
+      say(`Imported ${res.added}.` + (res.skipped.length ? ` Skipped ${res.skipped.length}: ${res.skipped.join('; ')}` : ' Fill in any missing covers with Edit, then Publish.'));
+    } catch (e) { say(e.message, true); importBtn.disabled = false; }
+  } }, 'Import');
+  importBtn.disabled = true;
+
+  async function matchAll(entries) {
+    rows = []; body.replaceChildren(h('div', { class: 'msg', id: 'prog' }), list, h('div', { class: 'actions' }, importBtn));
+    const prog = body.querySelector('#prog');
+    for (let i = 0; i < entries.length; i++) {
+      prog.textContent = `Matching ${i + 1} of ${entries.length} on MusicBrainz… (a few seconds each)`;
+      let match;
+      const row = { entry: entries[i], match: { entry: entries[i], candidates: [], deezer: null }, sel: -1, checked: false, failed: false };
+      rows.push(row);
+      await matchOne(row);
+      renderRows();
+    }
+    // The lookup service sometimes says "busy": give the failures one more go before reporting.
+    for (const row of rows.filter(r => r.failed)) {
+      prog.textContent = `Retrying ${rows.filter(r => r.failed).length} lookups that failed…`;
+      await matchOne(row);
+      renderRows();
+    }
+    const failed = rows.filter(r => r.failed).length;
+    prog.textContent = `Matched ${entries.length - failed} of ${entries.length}. Albums that matched cleanly are ticked; look at the ones marked "Check this match" before importing.`
+      + (failed ? ` ${failed} lookups failed: use Retry on those rows.` : '');
+  }
+
+  async function matchOne(row) {
+    try {
+      row.match = await api('/api/import/match', { entry: row.entry, year: year.value });
+      row.failed = false;
+    } catch (e) { row.failed = true; row.error = e.message; return; }
+    const first = row.match.candidates.findIndex(c => c.confident && !c.inCatalog);
+    const any = row.match.candidates.findIndex(c => c.inCatalog && c.confident);
+    row.sel = first >= 0 ? first : any >= 0 ? any : row.match.candidates.length ? 0 : -1;
+    row.checked = first >= 0;
+  }
+
+  const read = async () => {
+    say('Reading…'); body.replaceChildren();
+    try {
+      const r = await api('/api/import/fetch', { url: url.value.trim() || undefined, text: paste.value, artistFirst: order.checked });
+      if (r.pageTitle && !name.value) name.value = r.pageTitle.replace(/\s*\|\s*(.+)$/, ' ($1)');
+      say(`Found ${r.entries.length} albums.`);
+      body.replaceChildren(h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => matchAll(r.entries) }, `Match these ${r.entries.length} to MusicBrainz`)));
+    } catch (e) { say(e.message, true); }
+  };
+
+  importpanel.replaceChildren(h('div', { class: 'addbox' },
+    h('h2', {}, 'Import a year’s best-of list'),
+    h('div', { class: 'line' },
+      h('div', { class: 'grow' }, h('label', {}, 'Page address'), url),
+      h('div', { style: 'width:100px' }, h('label', {}, 'Year'), year),
+      h('div', { class: 'grow' }, h('label', {}, 'List name'), name)),
+    h('div', { style: 'margin-top:10px' }, paste),
+    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: read }, 'Read list'),
+      h('label', { style: 'text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);display:flex;gap:6px;align-items:center;margin:0' }, order, 'Pasted lines are Artist – Album'),
+      msg),
+    h('div', { class: 'msg', style: 'margin-top:8px' }, 'Reads only the rank, artist and album title from the page (one request, and only if the site’s robots.txt allows it). Nothing is added until you tick albums and import.'),
+    body));
+  url.focus();
+}
+document.getElementById('importbtn').addEventListener('click', toggleImport);
 
 async function load() {
   const s = await api('/api/state');

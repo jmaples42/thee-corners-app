@@ -1,4 +1,4 @@
-# Albums with no cover yet (1). Fix them in the editor (npm run catalog:edit)
+# Albums with no cover yet (0). Fix them in the editor (npm run catalog:edit)
 # or with an entry in overrides.json:  "<id>": { "cover": "https://…/image.jpg" }
 
-229  rs-patsy-cline-the-ultimate-collection  Patsy Cline — The Ultimate Collection (2000)
+

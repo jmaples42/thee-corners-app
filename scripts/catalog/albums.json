@@ -2515,8 +2515,8 @@
     "year": 2000,
     "mbid": null,
     "wikipedia": "The Ultimate Collection (2000 Patsy Cline album)",
-    "cover": null,
-    "coverSource": null
+    "cover": "https://firebasestorage.googleapis.com/v0/b/thee-corners.firebasestorage.app/o/catalog%2Frs-patsy-cline-the-ultimate-collection-1796847460355.jpg?alt=media&token=90a7d3ab-c766-4ac7-97b2-3dc86bb1d857",
+    "coverSource": "manual"
   },
   {
     "id": "0c482acd-35a2-466b-b833-ef5f2f1297d4",
@@ -3120,7 +3120,7 @@
     "year": 1996,
     "mbid": null,
     "wikipedia": "Down Every Road 1962–1994",
-    "cover": "https://www.amazon.com/dp/B01LQ9S4JM?plpRedirect=mhFallback&ref=clp_hp_h_pc",
+    "cover": "https://firebasestorage.googleapis.com/v0/b/thee-corners.firebasestorage.app/o/catalog%2Frs-merle-haggard-down-every-road-1962-19-1796847493436.jpg?alt=media&token=d7f4dab4-5ab2-4b16-92c1-39622dce366b",
     "coverSource": "manual"
   },
   {
@@ -5111,7 +5111,7 @@
     "year": 2003,
     "mbid": null,
     "wikipedia": "The Best of the Classic Years",
-    "cover": "https://albumcoverstickers.com/king-sunny-ade-the-best-of-the-classic-years-album-cover-sticker-/",
+    "cover": "https://firebasestorage.googleapis.com/v0/b/thee-corners.firebasestorage.app/o/catalog%2Frs-king-sunny-ad-the-best-of-the-classic-1796847513654.jpg?alt=media&token=474a6342-37a9-4362-854e-0ec5e11583f6",
     "coverSource": "manual"
   },
   {
@@ -5498,5 +5498,17 @@
     "wikipedia": "Funeral (Arcade Fire album)",
     "cover": "https://coverartarchive.org/release-group/05affa96-5959-32da-8d75-1c9eb985ca59/front-500",
     "coverSource": "caa"
+  },
+  {
+    "id": "6d40b35f-a576-337c-b4fd-0e7e490a868b",
+    "rank": 501,
+    "title": "Kill From the Heart",
+    "artist": "Dicks",
+    "year": 1983,
+    "mbid": "6d40b35f-a576-337c-b4fd-0e7e490a868b",
+    "wikipedia": null,
+    "cover": "https://coverartarchive.org/release-group/6d40b35f-a576-337c-b4fd-0e7e490a868b/front-500",
+    "coverSource": "caa",
+    "added": true
   }
 ]

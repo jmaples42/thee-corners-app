@@ -103,14 +103,14 @@ export default function MusicSearchModal(props: Props) {
     if (!term) {
       if (!catalog.length) return [{ key: 'hint', type: 'note', text: 'Search for an album or an artist. Tap a result to add it to your collection; add as many as you like.' }];
       return [
-        { key: 'h-classics', type: 'header', label: "CLASSIC RECORDS · ROLLING STONE'S 500" },
+        { key: 'h-classics', type: 'header', label: 'CORNERS CATALOG' },
         ...catalog.map(a => hit(fromCatalog(a))),
       ];
     }
     const out: Row[] = [];
     const classics = searchCatalog(catalog, term);
     if (classics.length) {
-      out.push({ key: 'h-classics', type: 'header', label: 'CLASSIC RECORDS' });
+      out.push({ key: 'h-classics', type: 'header', label: 'CORNERS CATALOG' });
       classics.forEach(a => out.push(hit(fromCatalog(a))));
     }
     const have = new Set(classics.map(a => albumKey(a.title, a.artist)));

@@ -15,7 +15,8 @@
     "catalog:build": "node scripts/catalog/build.js",
     "catalog:publish": "node scripts/catalog/publish.js",
     "catalog:edit": "node scripts/catalog/editor.js",
-    "test:search": "node --test tests/catalogSearch.test.js"
+    "test:search": "node --test tests/catalogSearch.test.js",
+    "test:import": "node --test tests/importParse.test.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter-tight": "^0.4.2",

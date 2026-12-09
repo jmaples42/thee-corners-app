@@ -17,13 +17,17 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
-const { FILES, readJson, writeJson, EDITABLE, mergeOverrides, missingReport } = require('./lib');
+const importer = require('./importer');
+const { FILES, readJson, writeJson, EDITABLE, baseRows, mergeOverrides, missingReport } = require('./lib');
 
 const PORT = Number(process.env.PORT) || 4747;
 const UA = 'CornersCatalogEditor/0.1 (local catalog tool)';
 const BUCKET = 'thee-corners.firebasestorage.app';
 
 const auto = () => readJson(FILES.auto, null);
+const additions = () => readJson(FILES.additions, []);
+// Every album before hand fixes: the 500 plus anything added in the editor.
+const base = () => baseRows();
 const overrides = () => readJson(FILES.overrides, {});
 
 // A row as the page sees it: the merged album plus which fields are hand-fixed.
@@ -33,7 +37,7 @@ const dirtyIds = () => readJson(FILES.state, { dirty: [] }).dirty;
 // ── Saving ──────────────────────────────────────────────────────────────────────────────────
 function rebuildFiles(ov) {
   writeJson(FILES.overrides, ov);
-  const rows = mergeOverrides(auto(), ov);
+  const rows = mergeOverrides(base(), ov);
   writeJson(FILES.albums, rows);
   fs.writeFileSync(FILES.missing, missingReport(rows));
   return rows;
@@ -68,14 +72,14 @@ function clean(patch) {
 }
 
 function saveOverride(id, patch) {
-  const base = auto().find(r => r.id === id);
-  if (!base) throw new Error('Unknown album');
+  const orig = base().find(r => r.id === id);
+  if (!orig) throw new Error('Unknown album');
   const ov = overrides();
   const next = { ...(ov[id] || {}) };
   for (const [k, v] of Object.entries(clean(patch))) {
     // A value equal to what the build found isn't a fix, so it isn't kept as one (otherwise saving
     // an untouched panel would pin every field and a better rebuild couldn't improve it).
-    if (v === null || (k === 'hidden' && v === false) || (k !== 'hidden' && v === base[k])) delete next[k]; else next[k] = v;
+    if (v === null || (k === 'hidden' && v === false) || (k !== 'hidden' && v === orig[k])) delete next[k]; else next[k] = v;
   }
   if (Object.keys(next).length) ov[id] = next; else delete ov[id];
   markDirty(id);
@@ -83,9 +87,25 @@ function saveOverride(id, patch) {
 }
 
 // ── Suggestions ─────────────────────────────────────────────────────────────────────────────
+// MusicBrainz asks for at most one request a second; every call to it waits its turn.
+let mbLast = 0, mbQueue = Promise.resolve();
+const mbTurn = () => (mbQueue = mbQueue.then(async () => {
+  const wait = mbLast + 1300 - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  mbLast = Date.now();
+}));
+
 async function getJson(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`${res.status} from ${new URL(url).host}`);
+  const host = new URL(url).host;
+  let res;
+  // MusicBrainz and friends sometimes answer 503/429 under load: wait and try again.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (host === 'musicbrainz.org') await mbTurn();
+    res = await fetch(url, { headers: { 'User-Agent': UA } });
+    if (res.status !== 503 && res.status !== 429) break;
+    await new Promise(r => setTimeout(r, 3000 * (attempt + 1)));
+  }
+  if (!res.ok) throw new Error(`${res.status} from ${host}`);
   return res.json();
 }
 
@@ -94,7 +114,7 @@ async function exists(url) {
 }
 
 async function candidates(id, q) {
-  const row = auto().find(r => r.id === id);
+  const row = base().find(r => r.id === id);
   if (!row) throw new Error('Unknown album');
   const out = [];
   const search = async term => (await getJson('https://api.deezer.com/search/album?limit=12&q=' + encodeURIComponent(term))).data || [];
@@ -124,6 +144,154 @@ async function candidates(id, q) {
   return out;
 }
 
+// ── Adding albums that aren't in the Rolling Stone 500 ──────────────────────────────────────
+// MusicBrainz release-group search (exact IDs, same source the build uses). One request per search,
+// then a quick check of which results have a Cover Art Archive cover.
+async function searchMusicBrainz(title, artist) {
+  const esc = s => s.replace(/([+\-&|!(){}\[\]^"~*?:\\/])/g, '\\$1');
+  const parts = [];
+  if (title && title.trim()) parts.push(`releasegroup:(${esc(title.trim())})`);
+  if (artist && artist.trim()) parts.push(`artist:(${esc(artist.trim())})`);
+  if (!parts.length) throw new Error('Type an album title or an artist');
+  const j = await getJson('https://musicbrainz.org/ws/2/release-group?fmt=json&limit=15&query=' + encodeURIComponent(parts.join(' AND ')));
+  const results = (j['release-groups'] || []).map(g => ({
+    mbid: g.id,
+    title: g.title,
+    artist: (g['artist-credit'] || []).map(c => (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || '')).join('').trim(),
+    year: g['first-release-date'] ? Number(String(g['first-release-date']).slice(0, 4)) || null : null,
+    type: [g['primary-type'], ...(g['secondary-types'] || [])].filter(Boolean).join(' + '),
+  }));
+  const known = new Set(base().map(r => r.id));
+  await Promise.all(results.map(async r => {
+    r.cover = `https://coverartarchive.org/release-group/${r.mbid}/front-500`;
+    r.hasCover = await exists(r.cover);
+    r.inCatalog = known.has(r.mbid);
+  }));
+  return results;
+}
+
+// Checks one album the way the add form does, and returns the catalog row for it.
+function makeRow(a, rank, known) {
+  const title = String(a.title || '').trim();
+  const artist = String(a.artist || '').trim();
+  const year = Number(a.year);
+  if (!title || title.length > 200) throw new Error('Title must be 1–200 characters');
+  if (!artist || artist.length > 200) throw new Error('Artist must be 1–200 characters');
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Error('Year must be a 4-digit year');
+  const mbid = a.mbid && /^[0-9a-f-]{36}$/.test(a.mbid) ? a.mbid : null;
+  // Same ids as the build: the MusicBrainz release group, else a slug.
+  const slug = `${artist}-${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const id = mbid || `add-${slug}`.slice(0, 40).replace(/-+$/, '');
+  const existing = known.get(id);
+  if (existing) throw new Error(`Already in the catalog: ${existing.title} by ${existing.artist}`);
+  if (a.cover && !/^https:\/\/\S+$/.test(a.cover)) throw new Error('cover must be an https:// image URL');
+  const row = {
+    id, rank, title, artist, year, mbid,
+    wikipedia: null,
+    cover: a.cover || null,
+    coverSource: a.cover ? (a.coverSource === 'deezer' ? 'deezer' : 'caa') : null,
+    added: true,
+  };
+  if (Array.isArray(a.lists) && a.lists.length) row.lists = a.lists;
+  return row;
+}
+
+function addAlbum(a) {
+  const known = new Map(base().map(r => [r.id, r]));
+  // Rolling Stone ranks are 1-500; additions follow in the order they were added.
+  const row = makeRow(a, Math.max(500, ...base().map(r => r.rank || 0)) + 1, known);
+  writeJson(FILES.additions, [...additions(), row]);
+  markDirty(row.id);
+  return view(rebuildFiles(overrides()).find(r => r.id === row.id));
+}
+
+// Many at once (a year's list). Duplicates and bad rows are skipped and reported, not fatal.
+function addMany(items, list) {
+  const known = new Map(base().map(r => [r.id, r]));
+  let rank = Math.max(500, ...base().map(r => r.rank || 0));
+  const list0 = additions();
+  const added = [], skipped = [];
+  for (const it of items) {
+    try {
+      const row = makeRow({ ...it, lists: list ? [{ name: list.name, year: list.year, rank: it.rank || null }] : undefined }, rank + 1, known);
+      rank += 1;
+      known.set(row.id, row);
+      list0.push(row);
+      added.push(row.id);
+      markDirty(row.id);
+    } catch (e) {
+      skipped.push(`${it.artist} — ${it.title}: ${e.message}`);
+    }
+  }
+  writeJson(FILES.additions, list0);
+  rebuildFiles(overrides());
+  return { added: added.length, skipped };
+}
+
+// ── Importing a "best of the year" list ─────────────────────────────────────────────────────
+// Fetch/parse a page (or pasted text) into entries, then match each entry to MusicBrainz one at a
+// time (the page calls /api/import/match per entry, so it can show progress).
+async function importEntries({ url, text, artistFirst }) {
+  if (url) {
+    const html = await importer.fetchPage(url);
+    const { pageTitle, entries } = importer.parsePage(html);
+    if (!entries.length) throw new Error("Couldn't find a list of albums on that page. Paste the list instead.");
+    return { pageTitle, entries };
+  }
+  const entries = importer.parseText(String(text || ''), artistFirst !== false);
+  if (!entries.length) throw new Error('No albums found. Use one per line, like "Artist – Album".');
+  return { pageTitle: '', entries };
+}
+
+const esc = s => s.replace(/([+\-&|!(){}\[\]^"~*?:\\/])/g, '\\$1');
+
+async function matchEntry(entry, year) {
+  const known = new Set(base().map(r => r.id));
+  const q = (withDate) => `releasegroup:(${esc(entry.title)}) AND artist:(${esc(entry.artist)})`
+    + (withDate ? ` AND firstreleasedate:[${year - 1} TO ${year}]` : '');
+  let groups = [];
+  for (const withDate of [true, false]) {
+    const j = await getJson('https://musicbrainz.org/ws/2/release-group?fmt=json&limit=6&query=' + encodeURIComponent(q(withDate)));
+    groups = j['release-groups'] || [];
+    if (groups.length) break;
+  }
+  const candidates = groups.map(g => {
+    const c = {
+      mbid: g.id,
+      title: g.title,
+      artist: (g['artist-credit'] || []).map(x => (x.name || (x.artist && x.artist.name) || '') + (x.joinphrase || '')).join('').trim(),
+      year: g['first-release-date'] ? Number(String(g['first-release-date']).slice(0, 4)) || null : null,
+      type: [g['primary-type'], ...(g['secondary-types'] || [])].filter(Boolean).join(' + '),
+      cover: `https://coverartarchive.org/release-group/${g.id}/front-500`,
+    };
+    c.inCatalog = known.has(c.mbid);
+    c.confident = importer.sameAlbum(c, entry) && (g.score || 0) >= 80;
+    return c;
+  });
+  await Promise.all(candidates.map(async c => { c.hasCover = await exists(c.cover); }));
+
+  // A cover from Deezer when the Cover Art Archive has none (new releases often don't yet).
+  let deezer = null;
+  if (!candidates.some(c => c.hasCover && c.confident)) {
+    try {
+      const d = await getJson('https://api.deezer.com/search/album?limit=10&q=' + encodeURIComponent(`artist:"${entry.artist}" album:"${entry.title}"`));
+      const hit = (d.data || []).find(x => importer.sameAlbum({ title: x.title, artist: (x.artist && x.artist.name) || '' }, entry) && x.cover_big && !x.cover_big.includes('/cover//'));
+      if (hit) deezer = hit.cover_big;
+    } catch { /* best effort */ }
+  }
+  return { entry, candidates, deezer };
+}
+
+function removeAddition(id) {
+  const list = additions();
+  if (!list.some(r => r.id === id)) throw new Error('Only albums added in the editor can be deleted (hide the others)');
+  writeJson(FILES.additions, list.filter(r => r.id !== id));
+  const ov = overrides();
+  delete ov[id];
+  markDirty(id);
+  rebuildFiles(ov);
+}
+
 // ── Uploading a file you drop in ────────────────────────────────────────────────────────────
 let adminApp;
 function bucket() {
@@ -141,7 +309,7 @@ const run = (cmd, args) => new Promise((resolve, reject) =>
   execFile(cmd, args, (err, stdout, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve(stdout))));
 
 async function uploadCover(id, base64) {
-  if (!auto().some(r => r.id === id)) throw new Error('Unknown album');
+  if (!base().some(r => r.id === id)) throw new Error('Unknown album');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'corners-cover-'));
   const src = path.join(tmp, 'in');
   const dst = path.join(tmp, 'out.jpg');
@@ -204,14 +372,20 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/state') {
       if (!auto()) return send(res, 500, { error: 'No catalog yet. Run: npm run catalog:build' });
       const ov = overrides();
-      const rows = mergeOverrides(auto(), ov).map(r => ({ ...r, overridden: Object.keys(ov[r.id] || {}) }));
+      const rows = mergeOverrides(base(), ov).map(r => ({ ...r, overridden: Object.keys(ov[r.id] || {}) }));
       return send(res, 200, { albums: rows, dirty: dirtyIds() });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/mb-search') {
+      return send(res, 200, { results: await searchMusicBrainz(url.searchParams.get('title'), url.searchParams.get('artist')) });
     }
     if (req.method === 'GET' && url.pathname === '/api/candidates') {
       return send(res, 200, { candidates: await candidates(url.searchParams.get('id'), url.searchParams.get('q')) });
     }
     if (req.method === 'POST') {
       const body = await readBody(req);
+      if (url.pathname === '/api/import/fetch') return send(res, 200, await importEntries(body));
+      if (url.pathname === '/api/import/match') return send(res, 200, await matchEntry(body.entry, Number(body.year) || new Date().getFullYear()));
+      if (url.pathname === '/api/import/commit') return send(res, 200, { ...addMany(body.items || [], body.list), dirty: dirtyIds() });
       if (url.pathname === '/api/save') return send(res, 200, { album: saveOverride(body.id, body.patch || {}), dirty: dirtyIds() });
       if (url.pathname === '/api/reset') {
         const ov = overrides();
@@ -219,6 +393,8 @@ const server = http.createServer(async (req, res) => {
         markDirty(body.id);
         return send(res, 200, { album: view(rebuildFiles(ov).find(r => r.id === body.id)), dirty: dirtyIds() });
       }
+      if (url.pathname === '/api/add') return send(res, 200, { album: addAlbum(body), dirty: dirtyIds() });
+      if (url.pathname === '/api/remove') { removeAddition(body.id); return send(res, 200, { dirty: dirtyIds() }); }
       if (url.pathname === '/api/upload') return send(res, 200, { album: await uploadCover(body.id, body.data), dirty: dirtyIds() });
       if (url.pathname === '/api/publish') return send(res, 200, await publish());
     }

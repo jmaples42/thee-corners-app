@@ -203,9 +203,10 @@ async function main() {
   // What was found goes in albums.auto.json untouched; hand fixes (overrides.json) are laid over it
   // to make albums.json, which is what gets published. Rebuilding never loses a hand fix.
   const overrides = readJson(FILES.overrides, {});
-  const unknown = Object.keys(overrides).filter(id => !out.some(r => r.id === id));
+  const additions = readJson(FILES.additions, []).filter(r => !out.some(o => o.id === r.id));
+  const unknown = Object.keys(overrides).filter(id => !out.some(r => r.id === id) && !additions.some(r => r.id === id));
   if (unknown.length) console.log(`  Note: overrides for ids not in the list (kept, ignored): ${unknown.join(', ')}`);
-  const final = mergeOverrides(out, overrides);
+  const final = mergeOverrides([...out, ...additions], overrides);
   writeJson(FILES.auto, out);
   writeJson(FILES.albums, final);
   fs.writeFileSync(FILES.missing, missingReport(final));

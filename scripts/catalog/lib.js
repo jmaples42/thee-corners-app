@@ -5,6 +5,7 @@ const path = require('path');
 const DIR = __dirname;
 const FILES = {
   auto: path.join(DIR, 'albums.auto.json'),     // what the build found, before any hand fix
+  additions: path.join(DIR, 'additions.json'),  // albums added by hand in the editor (never overwritten)
   albums: path.join(DIR, 'albums.json'),        // auto + overrides: what gets published
   overrides: path.join(DIR, 'overrides.json'),  // hand fixes, keyed by album id
   missing: path.join(DIR, 'missing-covers.txt'),
@@ -16,6 +17,9 @@ const writeJson = (file, data) => fs.writeFileSync(file, JSON.stringify(data, nu
 
 // The fields a person may fix by hand.
 const EDITABLE = ['title', 'artist', 'year', 'cover', 'hidden'];
+
+// Every album before overrides: the Rolling Stone 500 the build found, then the ones added by hand.
+const baseRows = () => [...readJson(FILES.auto, []), ...readJson(FILES.additions, [])];
 
 // auto rows + overrides -> the catalog. Hidden albums stay in the file (so the editor can show and
 // restore them) but are marked, and publish leaves them out.
@@ -37,4 +41,4 @@ function missingReport(rows) {
     + missing.map(r => `${String(r.rank).padStart(3)}  ${r.id}  ${r.artist} — ${r.title} (${r.year})`).join('\n') + '\n';
 }
 
-module.exports = { DIR, FILES, readJson, writeJson, EDITABLE, mergeOverrides, missingReport };
+module.exports = { DIR, FILES, readJson, writeJson, EDITABLE, baseRows, mergeOverrides, missingReport };

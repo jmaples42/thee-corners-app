@@ -15,7 +15,8 @@ npm run catalog:publish -- --prune # ...and delete docs no longer in albums.json
 | File | What it is |
 | --- | --- |
 | `albums.auto.json` | What the build found, before any hand fix. Generated and committed. |
-| `albums.json` | `albums.auto.json` with `overrides.json` laid over it: what gets published. Generated; don't hand-edit. |
+| `additions.json` | Albums added by hand in the editor (one at a time or imported from a list). Never overwritten by a build. Committed. |
+| `albums.json` | `albums.auto.json` plus `additions.json`, with `overrides.json` laid over it: what gets published. Generated; don't hand-edit. |
 | `overrides.json` | **Hand fixes.** Never overwritten by a build. Keyed by album id. The editor writes it. |
 | `missing-covers.txt` | Albums with no cover after every fallback. Regenerated each build. |
 | `.cache.json` | API answers, so rebuilds take seconds. Gitignored; `--fresh` ignores it. |
@@ -31,6 +32,17 @@ npm run catalog:publish -- --prune # ...and delete docs no longer in albums.json
   results and other pressings from the Cover Art Archive; the search box is editable); or drop an
   image file, which is shrunk to 600px and uploaded to Firebase Storage. **Hide album** takes it out
   of the catalog; **Reset to automatic** removes your fixes for it.
+- **+ Add album** searches MusicBrainz (exact IDs) and adds the one you pick, with its Cover Art Archive
+  cover when there is one; "Add it by hand" covers anything MusicBrainz doesn't have. Additions get a rank
+  after the 500, an **Added** badge and filter, and a **Delete album** button (hiding works on the 500 only).
+- **Import a list** reads a year's best-of list into the catalog: paste a page address (e.g.
+  `https://pitchfork.com/story/best-albums-2026/`) or paste one `Artist – Album` per line, give the year and a
+  list name, then **Match** them to MusicBrainz (a few seconds each; it retries when MusicBrainz says it's busy).
+  Rows that matched cleanly are ticked; **Check this match** / **Not on MusicBrainz** / **No cover** rows need
+  a look (use the dropdown to pick another edition, or "Use as typed"). Importing adds them as additions
+  tagged with the list name and their rank in it (`lists` on the album). From a page it reads only rank, artist
+  and album title (no review text or images), makes one request, identifies itself, and refuses pages the
+  site's `robots.txt` disallows; the paste box is the fallback for any site.
 - A field you leave equal to the automatic value isn't saved as a fix.
 - **Publish** writes the catalog to Firestore (with `--prune`, so hidden albums disappear). Saving only
   changes the local files; nothing reaches the app until you publish.
