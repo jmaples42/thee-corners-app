@@ -64,6 +64,9 @@ function clean(patch) {
     } else if (k === 'cover') {
       if (typeof v !== 'string' || !/^https:\/\/\S+$/.test(v.trim()) || v.length > 400) throw new Error('cover must be an https:// image URL (under 400 characters)');
       out[k] = v.trim();
+    } else if (k === 'label') {
+      if (typeof v !== 'string' || !v.trim() || v.length > 120) throw new Error('label must be 1–120 characters');
+      out[k] = v.trim();
     } else if (k === 'hidden') {
       out[k] = !!v;
     }

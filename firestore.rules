@@ -163,6 +163,12 @@ service cloud.firestore {
     match /catalog/{albumId} {
       allow read: if isSignedIn();
       allow write: if false;
+
+      // Reviews of the album. Readable now; writing opens up when the review composer is built.
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+        allow write: if false;
+      }
     }
 
     // One doc per published weekly issue (id = weekOf); written by the publish script.

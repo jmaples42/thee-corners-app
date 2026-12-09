@@ -16,6 +16,7 @@ npm run catalog:publish -- --prune # ...and delete docs no longer in albums.json
 | --- | --- |
 | `albums.auto.json` | What the build found, before any hand fix. Generated and committed. |
 | `additions.json` | Albums added by hand in the editor (one at a time or imported from a list). Never overwritten by a build. Committed. |
+| `labels.json` | Record labels from MusicBrainz (`npm run catalog:labels`, ~1.3 s per new album, resumable). Merged into every album as `label`; a label fixed by hand in the editor wins. Committed. |
 | `albums.json` | `albums.auto.json` plus `additions.json`, with `overrides.json` laid over it: what gets published. Generated; don't hand-edit. |
 | `overrides.json` | **Hand fixes.** Never overwritten by a build. Keyed by album id. The editor writes it. |
 | `missing-covers.txt` | Albums with no cover after every fallback. Regenerated each build. |
@@ -72,3 +73,11 @@ to remove it from Firestore).
 `caa` exact cover from the Cover Art Archive by MusicBrainz ID. `caa-release` a specific pressing's
 cover when the album itself has none. `deezer` Deezer match accepted only on an exact title and artist
 match; the build prints these so they can be eyeballed. `manual` an override.
+
+## Album pages
+
+Every catalog album opens a release page in the app (`src/screens/CatalogAlbumScreen.tsx`): cover, title,
+artist, year, label, any best-of lists it came from, an add/remove-from-collection button, and a REVIEWS
+section (empty until reviews can be written; they will live at `catalog/{id}/reviews`). Opened from a
+collection cover (yours or someone else's) or from Discover's search ("From the Corners catalog").
+After adding albums: `npm run catalog:labels`, `npm run catalog:build`, then Publish in the editor.

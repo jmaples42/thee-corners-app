@@ -190,6 +190,7 @@ function panel(a) {
     artist: h('input', { type: 'text', value: a.artist }),
     year: h('input', { type: 'number', value: a.year, min: 1900, max: 2100 }),
     cover: h('input', { type: 'text', value: a.cover || '', placeholder: 'https://… image URL' }),
+    label: h('input', { type: 'text', value: a.label || '', placeholder: 'Record label (blank = automatic)' }),
   };
   const cands = h('div', { class: 'cands' });
   const term = h('input', { type: 'text', value: `${a.artist} ${a.title}`, title: 'What to search for', style: 'width:230px' });
@@ -198,7 +199,7 @@ function panel(a) {
     try { const r = await fn(); update(r); say(ok); } catch (e) { say(e.message, true); }
   };
   const save = () => apply(() => api('/api/save', { id: a.id, patch: {
-    title: f.title.value, artist: f.artist.value, year: f.year.value, cover: f.cover.value.trim() || null,
+    title: f.title.value, artist: f.artist.value, year: f.year.value, cover: f.cover.value.trim() || null, label: f.label.value.trim() || null,
   } }), 'Saved. Not published yet.');
   const useCover = url => { f.cover.value = url; save(); };
 
@@ -230,6 +231,7 @@ function panel(a) {
         h('div', {}, h('label', {}, 'Title'), f.title),
         h('div', {}, h('label', {}, 'Artist'), f.artist),
         h('div', {}, h('label', {}, 'Year'), f.year)),
+      h('div', { style: 'margin:10px 0' }, h('label', {}, 'Label'), f.label),
       h('div', { class: 'cover' }, h('label', {}, 'Cover URL'), h('div', { class: 'line' }, f.cover), h('div', { class: 'line', style: 'margin-top:8px' }, term, find), drop),
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', onclick: save }, 'Save'),

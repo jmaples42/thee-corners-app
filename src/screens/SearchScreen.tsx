@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, Keyboard,
+  View, Text, Image, FlatList, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { Release, getAllReleases } from '../firebase/firestore';
+import { db } from '../firebase/config';
+import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
+import { searchCatalog } from '../utils/catalogSearch';
+import type { AlbumSeed } from './CatalogAlbumScreen';
 import ReleaseCard from '../components/ReleaseCard';
 import { issueLabel, shortDate } from '../utils/issues';
 
@@ -14,6 +18,7 @@ interface Props {
   query: string;
   onChangeQuery: (query: string) => void;
   onOpenRelease: (release: Release) => void;
+  onOpenAlbum: (album: AlbumSeed) => void;
   onBack: () => void;
 }
 
@@ -34,18 +39,27 @@ function matches(release: Release, tokens: string[]): boolean {
   return tokens.every(t => haystack.includes(t));
 }
 
+type Row =
+  | { type: 'release'; key: string; release: Release }
+  | { type: 'header'; key: string }
+  | { type: 'album'; key: string; album: CatalogAlbum };
+
 function contextLabel(release: Release): string {
   if (release.bestOf) return `BEST OF ${release.bestOf.year} · #${release.bestOf.rank}`;
   return `ISSUE №${issueLabel(release.weekOf).number} · ${shortDate(release.weekOf).toUpperCase()}`;
 }
 
-export default function SearchScreen({ query, onChangeQuery, onOpenRelease, onBack }: Props) {
+export default function SearchScreen({ query, onChangeQuery, onOpenRelease, onOpenAlbum, onBack }: Props) {
   const [all, setAll] = useState<Release[] | null>(null);
   const [failed, setFailed] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
+  // Corners' catalog of albums. Optional: if it can't be loaded the weekly releases still search.
+  const [catalog, setCatalog] = useState<CatalogAlbum[]>([]);
+
   useEffect(() => {
     getAllReleases().then(setAll).catch(() => setFailed(true));
+    loadCatalog(db).then(setCatalog).catch(() => {});
   }, []);
 
   const tokens = useMemo(() => normalize(query).split(' ').filter(Boolean), [query]);
@@ -57,10 +71,17 @@ export default function SearchScreen({ query, onChangeQuery, onOpenRelease, onBa
       .sort((a, b) => b.weekOf.localeCompare(a.weekOf) || a.artist.localeCompare(b.artist));
   }, [all, tokens]);
 
+  const albums = useMemo(() => (tokens.length ? searchCatalog(catalog, query, 20) : []), [catalog, query, tokens]);
+  const rows = useMemo<Row[]>(() => [
+    ...results.map(r => ({ type: 'release' as const, key: r.id, release: r })),
+    ...(albums.length ? [{ type: 'header' as const, key: 'h-albums' }] : []),
+    ...albums.map(a => ({ type: 'album' as const, key: `a-${a.id}`, album: a })),
+  ], [results, albums]);
+
   let emptyText: string | null = null;
   if (failed) emptyText = "Couldn't load releases. Check your connection and try again.";
   else if (tokens.length === 0) emptyText = 'Search by artist, title, or label.';
-  else if (all && results.length === 0) emptyText = `No releases match “${query.trim()}”.`;
+  else if (all && results.length === 0 && albums.length === 0) emptyText = `No releases match “${query.trim()}”.`;
 
   return (
     <SafeAreaView style={s.container}>
@@ -92,20 +113,35 @@ export default function SearchScreen({ query, onChangeQuery, onOpenRelease, onBa
       </View>
 
       <FlatList
-        data={results}
-        keyExtractor={r => r.id}
+        data={rows}
+        keyExtractor={r => r.key}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        renderItem={({ item }) => (
-          <View>
-            <Text style={s.context}>{contextLabel(item)}</Text>
-            <ReleaseCard release={item} onPress={() => onOpenRelease(item)} />
-          </View>
-        )}
+        renderItem={({ item }) => {
+          if (item.type === 'header') return <Text style={s.count}>FROM THE CORNERS CATALOG</Text>;
+          if (item.type === 'album') {
+            const a = item.album;
+            return (
+              <TouchableOpacity style={s.albumRow} onPress={() => onOpenAlbum({ id: a.id, title: a.title, artist: a.artist, cover: a.cover })} accessibilityRole="button">
+                {a.cover ? <Image source={{ uri: a.cover }} style={s.albumCover} /> : <View style={s.albumCover} />}
+                <View style={{ flex: 1 }}>
+                  <Text style={s.albumTitle} numberOfLines={1}>{a.title}</Text>
+                  <Text style={s.albumArtist} numberOfLines={1}>{a.artist} · {a.year}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          }
+          return (
+            <View>
+              <Text style={s.context}>{contextLabel(item.release)}</Text>
+              <ReleaseCard release={item.release} onPress={() => onOpenRelease(item.release)} />
+            </View>
+          );
+        }}
         contentContainerStyle={{ paddingBottom: 100 }}
         ListHeaderComponent={
           results.length > 0 ? (
-            <Text style={s.count}>{results.length} {results.length === 1 ? 'RESULT' : 'RESULTS'}</Text>
+            <Text style={s.count}>{results.length} {results.length === 1 ? 'RELEASE' : 'RELEASES'}</Text>
           ) : null
         }
         ListEmptyComponent={emptyText ? <Text style={s.empty}>{emptyText}</Text> : null}
@@ -136,6 +172,10 @@ const s = StyleSheet.create({
     fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1,
     paddingHorizontal: 20, paddingTop: 12,
   },
+  albumRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 10 },
+  albumCover: { width: 56, height: 56, backgroundColor: Colors.darkBrown },
+  albumTitle: { fontFamily: Font.display, fontSize: 16, color: Colors.cream },
+  albumArtist: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 2 },
   empty: {
     fontFamily: Font.body, fontSize: 16, color: Colors.mutedText, textAlign: 'center',
     paddingHorizontal: 40, paddingTop: 60,

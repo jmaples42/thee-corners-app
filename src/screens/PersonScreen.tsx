@@ -14,6 +14,7 @@ import { useCollection } from '../hooks/useCollection';
 import SectionHeader from '../components/SectionHeader';
 import FavoriteArtists from '../components/FavoriteArtists';
 import CollectionGrid from '../components/CollectionGrid';
+import type { AlbumSeed } from './CatalogAlbumScreen';
 
 const RECENT_DROPS = 5;
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -21,11 +22,12 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', '
 // Someone else's profile. The profile record (avatar, handle, bio, sounds) and their reviews are
 // visible to every signed-in person; their drops only show for corners you are both in.
 export default function PersonScreen({
-  uid, fallbackName, onBack,
+  uid, fallbackName, onBack, onOpenAlbum,
 }: {
   uid: string;
   fallbackName?: string;
   onBack: () => void;
+  onOpenAlbum: (album: AlbumSeed) => void;
 }) {
   const profile = useProfile(uid);
   const handle = profile?.username ?? fallbackName ?? '';
@@ -100,7 +102,7 @@ export default function PersonScreen({
           {collection && collection.length > 0 ? (
             <View style={s.section}>
               <SectionHeader label="COLLECTION" />
-              <CollectionGrid albums={collection} />
+              <CollectionGrid albums={collection} onPressAlbum={onOpenAlbum} />
             </View>
           ) : null}
 

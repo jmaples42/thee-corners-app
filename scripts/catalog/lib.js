@@ -8,6 +8,7 @@ const FILES = {
   additions: path.join(DIR, 'additions.json'),  // albums added by hand in the editor (never overwritten)
   albums: path.join(DIR, 'albums.json'),        // auto + overrides: what gets published
   overrides: path.join(DIR, 'overrides.json'),  // hand fixes, keyed by album id
+  labels: path.join(DIR, 'labels.json'),        // record labels looked up by labels.js ({ id: label|null })
   missing: path.join(DIR, 'missing-covers.txt'),
   state: path.join(DIR, '.editor-state.json'),  // gitignored: edits not yet published
 };
@@ -16,7 +17,7 @@ const readJson = (file, fallback) => (fs.existsSync(file) ? JSON.parse(fs.readFi
 const writeJson = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 
 // The fields a person may fix by hand.
-const EDITABLE = ['title', 'artist', 'year', 'cover', 'hidden'];
+const EDITABLE = ['title', 'artist', 'year', 'cover', 'label', 'hidden'];
 
 // Every album before overrides: the Rolling Stone 500 the build found, then the ones added by hand.
 const baseRows = () => [...readJson(FILES.auto, []), ...readJson(FILES.additions, [])];
@@ -24,10 +25,12 @@ const baseRows = () => [...readJson(FILES.auto, []), ...readJson(FILES.additions
 // auto rows + overrides -> the catalog. Hidden albums stay in the file (so the editor can show and
 // restore them) but are marked, and publish leaves them out.
 function mergeOverrides(auto, overrides) {
+  const labels = readJson(FILES.labels, {});
   return auto.map(row => {
     const o = overrides[row.id];
-    if (!o) return { ...row };
-    const out = { ...row, ...o };
+    const withLabel = labels[row.id] ? { ...row, label: labels[row.id] } : { ...row };
+    if (!o) return withLabel;
+    const out = { ...withLabel, ...o };
     if (o.cover) out.coverSource = 'manual';
     if (!o.hidden) delete out.hidden;
     return out;

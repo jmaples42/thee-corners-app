@@ -14,6 +14,7 @@ import CreateCornerScreen from '../screens/CreateCornerScreen';
 import ComposerScreen from '../screens/ComposerScreen';
 import BrowseScreen from '../screens/BrowseScreen';
 import ReleaseDetailScreen from '../screens/ReleaseDetailScreen';
+import CatalogAlbumScreen, { AlbumSeed } from '../screens/CatalogAlbumScreen';
 import MethodologyScreen from '../screens/MethodologyScreen';
 import SavedReleasesScreen from '../screens/SavedReleasesScreen';
 import SearchScreen from '../screens/SearchScreen';
@@ -131,6 +132,8 @@ export default function AppNavigator() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [viewing, setViewing] = useState<{ uid: string; fallbackName?: string } | null>(null);
   const [finishSheet, setFinishSheet] = useState(false);
+  // An album page open on top of whatever you were looking at (a profile, a search); back returns there.
+  const [album, setAlbum] = useState<AlbumSeed | null>(null);
 
   // An invitation link (universal link or custom scheme) sends you to Connect, where the
   // INVITATIONS card is. A cold start already lands there; this covers the app being open.
@@ -246,8 +249,12 @@ export default function AppNavigator() {
 
   // ── Corners stack (modal-style full screens, no tab bar) ──────────────────
 
+  if (album) {
+    return <CatalogAlbumScreen album={album} uid={uid} onBack={() => setAlbum(null)} />;
+  }
+
   if (viewing && !profileOpen) {
-    return <PersonScreen uid={viewing.uid} fallbackName={viewing.fallbackName} onBack={() => setViewing(null)} />;
+    return <PersonScreen uid={viewing.uid} fallbackName={viewing.fallbackName} onBack={() => setViewing(null)} onOpenAlbum={setAlbum} />;
   }
 
   if (profileOpen && profile) {
@@ -257,6 +264,7 @@ export default function AppNavigator() {
         onBack={() => setProfileOpen(false)}
         onSaved={setProfile}
         onSignOut={() => { signOut(auth).catch(e => console.warn('sign out failed', e)); }}
+        onOpenAlbum={setAlbum}
       />
     );
   }
@@ -353,6 +361,7 @@ export default function AppNavigator() {
         <SearchScreen
           query={searchQuery}
           onChangeQuery={setSearchQuery}
+          onOpenAlbum={setAlbum}
           onOpenRelease={(release) => {
             setSelectedRelease(release);
             setReleaseBackTo('search');

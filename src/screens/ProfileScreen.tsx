@@ -6,13 +6,13 @@ import {
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor, avatarSymbol } from '../theme/avatar';
-import { UserProfile, FavoriteArtist, CollectionAlbum } from '../firebase/firestore';
+import { UserProfile, FavoriteArtist } from '../firebase/firestore';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
 import PostCard from '../components/PostCard';
 import { db } from '../firebase/config';
 import {
-  updateProfile, ProfilePatch, setFavoriteArtists, addToCollection, removeFromCollection,
+  updateProfile, ProfilePatch, setFavoriteArtists, addToCollection,
 } from '../firebase/profiles';
 import { primeProfile } from '../hooks/useProfile';
 import { GENRES, genreLabel } from '../config/genres';
@@ -21,6 +21,7 @@ import CommentCard from '../components/CommentCard';
 import SectionHeader from '../components/SectionHeader';
 import FavoriteArtists from '../components/FavoriteArtists';
 import CollectionGrid from '../components/CollectionGrid';
+import type { AlbumSeed } from './CatalogAlbumScreen';
 import MusicSearchModal from '../components/MusicSearchModal';
 import { useCollection } from '../hooks/useCollection';
 import type { AlbumHit, ArtistHit } from '../utils/musicSearch';
@@ -35,9 +36,11 @@ interface Props {
   onBack: () => void;
   onSaved: (p: UserProfile) => void;
   onSignOut: () => void;
+  // Open an album's page (cover, label, reviews, add/remove from your collection).
+  onOpenAlbum: (album: AlbumSeed) => void;
 }
 
-export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: Props) {
+export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum }: Props) {
   // 'handle' opens from view or edit and returns there, so an edit in progress is kept.
   const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
   const handleFrom = useRef<'view' | 'edit'>('view');
@@ -105,16 +108,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
       throw e;
     }
   };
-
-  const confirmRemoveAlbum = (a: CollectionAlbum) =>
-    Alert.alert(a.title, `${a.artist}\n\nRemove it from your collection?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove', style: 'destructive',
-        onPress: () => removeFromCollection(db, uid, a.id).catch(() =>
-          Alert.alert('Could not remove it', 'Check your connection and try again.')),
-      },
-    ]);
 
   // ── Edit draft ────────────────────────────────────────────────────────────
   const [bio, setBio] = useState('');
@@ -344,7 +337,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut }: P
         {collection === undefined ? null : collection.length === 0 ? (
           <Text style={s.empty}>Albums you own, love or keep coming back to. Add as many as you like.</Text>
         ) : (
-          <CollectionGrid albums={collection} onPressAlbum={confirmRemoveAlbum} />
+          <CollectionGrid albums={collection} onPressAlbum={onOpenAlbum} />
         )}
 
         <Text style={[s.sectionLabel, s.sectionGap]}>YOUR REVIEWS</Text>

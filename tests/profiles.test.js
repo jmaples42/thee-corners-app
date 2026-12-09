@@ -269,4 +269,11 @@ test('the album catalog is readable by signed-in people and writable by no one',
   await assertFails(setDoc(doc(as(A), 'catalog', 'new'), { title: 'New' }));
   await assertFails(deleteDoc(doc(as(A), 'catalog', 'abc')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog', 'abc')));
+  // Reviews under an album: readable by signed-in people, not yet writable by anyone.
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'catalog', 'abc', 'reviews', 'r1'), { uid: B.uid, username: 'b', text: 'Great', createdAt: 1 });
+  });
+  await assertSucceeds(getDoc(doc(as(A), 'catalog', 'abc', 'reviews', 'r1')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog', 'abc', 'reviews', 'r1')));
+  await assertFails(setDoc(doc(as(A), 'catalog', 'abc', 'reviews', 'r2'), { uid: A.uid, username: 'a', text: 'Mine', createdAt: 2 }));
 });

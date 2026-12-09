@@ -9,8 +9,8 @@ const GAP = 10;
 const COLUMNS = 3;
 const FIRST_SHOWN = 9;   // three rows; the rest is behind SEE ALL
 
-// A wall of album covers with the title and artist under each. Newest first. Tapping a cover on
-// your own profile offers to remove it.
+// A wall of album covers with the title and artist under each. Newest first. Tapping a cover opens
+// that album's page.
 export default function CollectionGrid({
   albums, onPressAlbum,
 }: {
