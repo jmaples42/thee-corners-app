@@ -64,6 +64,18 @@ service cloud.firestore {
         allow delete: if isSignedIn() && request.auth.uid == uid;
       }
 
+      // The "This or that" game's ranking of albums: one doc, 'picks', private to its owner (the
+      // app reads and writes it with their own sign-in; nobody else can see it). Deleting it starts over.
+      match /taste/{docId} {
+        allow read, delete: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid
+                              && docId == 'picks'
+                              && request.resource.data.keys().hasOnly(['picks', 'updatedAt'])
+                              && request.resource.data.picks is map
+                              && request.resource.data.picks.size() <= 1500
+                              && request.resource.data.updatedAt is number;
+      }
+
       // People this person has blocked, one doc per person (the id is their uid). Private to the
       // blocker: the app uses it to leave that person's drops, messages and reviews out of what the
       // blocker sees. The blocked person isn't told and can't read it.
@@ -103,7 +115,8 @@ service cloud.firestore {
                           ? exists(/databases/$(database)/documents/releases/$(request.resource.data.parentId)/comments/$(request.resource.data.targetId))
                           : request.resource.data.kind == 'post'
                           ? (exists(/databases/$(database)/documents/corners/$(request.resource.data.parentId)/posts/$(request.resource.data.targetId))
-                             && request.auth.uid in get(/databases/$(database)/documents/corners/$(request.resource.data.parentId)).data.memberUids)
+                             && (request.auth.uid in get(/databases/$(database)/documents/corners/$(request.resource.data.parentId)).data.memberUids
+                                 || get(/databases/$(database)/documents/corners/$(request.resource.data.parentId)).data.get('isPublic', false) == true))
                           : (request.resource.data.parentId == request.resource.data.targetId
                              && request.resource.data.authorUid == request.resource.data.targetId
                              && exists(/databases/$(database)/documents/profiles/$(request.resource.data.targetId))));
@@ -166,26 +179,73 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/invites/$(request.auth.token.phone_number + '_' + cornerId));
     }
 
+    // Public corners can be read by any signed-in person; only members post. Legacy corners
+    // have no isPublic field, which counts as private.
+    function cornerIsPublic(cornerId) {
+      return get(/databases/$(database)/documents/corners/$(cornerId)).data.get('isPublic', false) == true;
+    }
+    function inCorner(cornerId) {
+      return request.auth.uid in get(/databases/$(database)/documents/corners/$(cornerId)).data.memberUids;
+    }
+    function ownsCorner(cornerId) {
+      return get(/databases/$(database)/documents/corners/$(cornerId)).data.ownerUid == request.auth.uid;
+    }
+
     match /corners/{cornerId} {
-      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
-      // Creator starts alone; everyone else joins by accepting an invite.
-      allow create: if isSignedIn() && request.resource.data.memberUids == [request.auth.uid];
+      allow read: if isSignedIn() && (request.auth.uid in resource.data.memberUids
+                                      || resource.data.get('isPublic', false) == true);
+      // Creator starts alone and chooses public or private; everyone else joins by accepting an
+      // invite or being approved from a request.
+      allow create: if isSignedIn()
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.isPublic is bool
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40;
       allow update: if isSignedIn() && (
-        // Members can update the corner (e.g. lastActivityAt) but not change who is in it.
+        // Members can bump lastActivityAt, and nothing else.
         (request.auth.uid in resource.data.memberUids
-          && request.resource.data.memberUids == resource.data.memberUids)
-        // An invitee can add exactly themselves, up to the free 5-person limit.
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastActivityAt']))
+        // An invitee can add exactly themselves: private corners hold 20, public ones any number.
         || (hasInvite(cornerId)
+          && !(request.auth.uid in resource.data.memberUids)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
           && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
           && request.resource.data.memberUids.hasAll(resource.data.memberUids)
           && request.auth.uid in request.resource.data.memberUids
-          && request.resource.data.memberUids.size() <= 5)
+          && (resource.data.get('isPublic', false) == true || request.resource.data.memberUids.size() <= 20))
+        // The owner can switch the corner between public and private (private holds at most 20).
+        || (resource.data.ownerUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isPublic'])
+          && request.resource.data.isPublic is bool
+          && (request.resource.data.isPublic || resource.data.memberUids.size() <= 20))
+        // The owner can approve one person who asked to join, appended to the end of the list.
+        || (resource.data.ownerUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
+          && request.resource.data.memberUids[0:resource.data.memberUids.size()] == resource.data.memberUids
+          && exists(/databases/$(database)/documents/corners/$(cornerId)/joinRequests/$(request.resource.data.memberUids[resource.data.memberUids.size()]))
+          && (resource.data.get('isPublic', false) == true || request.resource.data.memberUids.size() <= 20))
       );
 
+      // Someone asking to join a public corner: one doc per person, keyed by their uid.
+      match /joinRequests/{requesterUid} {
+        allow read: if isSignedIn() && (requesterUid == request.auth.uid || ownsCorner(cornerId));
+        allow create: if isSignedIn() && requesterUid == request.auth.uid
+                      && cornerIsPublic(cornerId)
+                      && !inCorner(cornerId)
+                      && request.resource.data.keys().hasOnly(['uid', 'username', 'createdAt'])
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.username is string
+                      && request.resource.data.username.size() <= 40
+                      && request.resource.data.createdAt is number;
+        allow update: if false;
+        allow delete: if isSignedIn() && (requesterUid == request.auth.uid || ownsCorner(cornerId));
+      }
+
       match /posts/{postId} {
-        allow read: if isSignedIn()
-                    && request.auth.uid in get(/databases/$(database)/documents/corners/$(cornerId)).data.memberUids;
+        allow read: if isSignedIn() && (inCorner(cornerId) || cornerIsPublic(cornerId));
         allow create: if isSignedIn()
                       && request.resource.data.uid == request.auth.uid
                       && request.resource.data.text.size() <= 500
@@ -239,7 +299,7 @@ service cloud.firestore {
         && request.resource.data.phone.matches('^\\+[1-9][0-9]{7,14}$')
         && request.resource.data.cornerName.size() <= 40
         && inviteId == request.resource.data.phone + '_' + request.resource.data.cornerId
-        && request.auth.uid in get(/databases/$(database)/documents/corners/$(request.resource.data.cornerId)).data.memberUids;
+        && get(/databases/$(database)/documents/corners/$(request.resource.data.cornerId)).data.ownerUid == request.auth.uid;
       allow delete: if isSignedIn() && (
         resource.data.phone == request.auth.token.phone_number
         || resource.data.invitedByUid == request.auth.uid);

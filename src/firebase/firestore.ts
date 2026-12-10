@@ -135,6 +135,9 @@ export const createCorner = async (corner: Omit<Corner, 'id'>): Promise<string> 
   return ref.id;
 };
 
+// Older corners have no isPublic field: they are private.
+const toCorner = (id: string, data: any): Corner => ({ id, ...data, isPublic: data.isPublic === true } as Corner);
+
 export const subscribeToUserCorners = (
   uid: string,
   onCorners: (corners: Corner[]) => void
@@ -145,9 +148,86 @@ export const subscribeToUserCorners = (
     orderBy('lastActivityAt', 'desc')
   );
   return onSnapshot(q, snap => {
-    onCorners(snap.docs.map(d => ({ id: d.id, ...d.data() } as Corner)));
+    onCorners(snap.docs.map(d => toCorner(d.id, d.data())));
   });
 };
+
+// The newest-active public corners, for anyone to browse.
+export const subscribeToPublicCorners = (
+  onCorners: (corners: Corner[]) => void,
+  onError?: (e: Error) => void
+): (() => void) => {
+  const q = query(
+    collection(db, COLLECTIONS.CORNERS),
+    where('isPublic', '==', true),
+    orderBy('lastActivityAt', 'desc'),
+    limit(60)
+  );
+  return onSnapshot(q, snap => onCorners(snap.docs.map(d => toCorner(d.id, d.data()))), onError);
+};
+
+// One corner, live (people join, the owner flips it public). Null if it can no longer be read.
+export const subscribeToCorner = (
+  cornerId: string,
+  onCorner: (corner: Corner | null) => void
+): (() => void) =>
+  onSnapshot(
+    doc(db, COLLECTIONS.CORNERS, cornerId),
+    snap => onCorner(snap.exists() ? toCorner(snap.id, snap.data()) : null),
+    () => onCorner(null)
+  );
+
+// Owner only (the rules check it): private corners must have 20 people or fewer.
+export const setCornerPublic = async (cornerId: string, isPublic: boolean): Promise<void> => {
+  await updateDoc(doc(db, COLLECTIONS.CORNERS, cornerId), { isPublic });
+};
+
+// ─── Asking to join a public corner ──────────────────────────────────────────
+// One request per person at corners/{id}/joinRequests/{uid}. Only the owner can approve:
+// that adds them to the corner and clears the request in one batch.
+
+export interface JoinRequest {
+  uid: string;
+  username: string;
+  createdAt: number;
+}
+
+const requestRef = (cornerId: string, uid: string) => doc(db, COLLECTIONS.CORNERS, cornerId, 'joinRequests', uid);
+
+export const requestToJoin = async (cornerId: string, uid: string, username: string): Promise<void> => {
+  await setDoc(requestRef(cornerId, uid), { uid, username, createdAt: Date.now() });
+};
+
+// Withdraw your own request, or (as the owner) turn someone's down.
+export const removeJoinRequest = async (cornerId: string, uid: string): Promise<void> => {
+  await deleteDoc(requestRef(cornerId, uid));
+};
+
+export const approveJoinRequest = async (cornerId: string, uid: string): Promise<void> => {
+  const batch = writeBatch(db);
+  batch.update(doc(db, COLLECTIONS.CORNERS, cornerId), { memberUids: arrayUnion(uid) });
+  batch.delete(requestRef(cornerId, uid));
+  await batch.commit();
+};
+
+// Whether you have asked to join this corner and are waiting.
+export const subscribeToMyJoinRequest = (
+  cornerId: string,
+  uid: string,
+  onPending: (pending: boolean) => void
+): (() => void) =>
+  onSnapshot(requestRef(cornerId, uid), snap => onPending(snap.exists()), () => onPending(false));
+
+// The owner's view: everyone waiting to get in, oldest first.
+export const subscribeToJoinRequests = (
+  cornerId: string,
+  onRequests: (requests: JoinRequest[]) => void
+): (() => void) =>
+  onSnapshot(
+    query(collection(db, COLLECTIONS.CORNERS, cornerId, 'joinRequests'), orderBy('createdAt', 'asc')),
+    snap => onRequests(snap.docs.map(d => d.data() as JoinRequest)),
+    () => onRequests([])
+  );
 
 // ─── Corner invites ──────────────────────────────────────────────────────────
 // An invite is keyed by the invitee's phone number (E.164), not a uid, so it works
@@ -210,6 +290,22 @@ export const acceptInvite = async (invite: Invite, uid: string): Promise<void> =
 export const declineInvite = async (invite: Invite): Promise<void> => {
   await deleteDoc(doc(db, COLLECTIONS.INVITES, invite.id));
 };
+
+// Invites the owner has sent for a corner that nobody has accepted yet.
+export const subscribeToSentInvites = (
+  cornerId: string,
+  inviterUid: string,
+  onInvites: (invites: Invite[]) => void
+): (() => void) =>
+  onSnapshot(
+    query(
+      collection(db, COLLECTIONS.INVITES),
+      where('invitedByUid', '==', inviterUid),
+      where('cornerId', '==', cornerId)
+    ),
+    snap => onInvites(snap.docs.map(d => ({ id: d.id, ...d.data() } as Invite)).sort((a, b) => a.createdAt - b.createdAt)),
+    () => onInvites([])
+  );
 
 // ─── Corner Posts (subcollection) ────────────────────────────────────────────
 

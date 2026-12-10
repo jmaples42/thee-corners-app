@@ -6,7 +6,7 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import AppHeader from '../components/AppHeader';
 import {
-  Corner, Invite, subscribeToUserCorners, subscribeToMyInvites, acceptInvite, declineInvite,
+  Corner, Invite, subscribeToUserCorners, subscribeToPublicCorners, subscribeToMyInvites, acceptInvite, declineInvite,
 } from '../firebase/firestore';
 
 function timeAgo(ts: number) {
@@ -31,6 +31,10 @@ export default function CornersListScreen({
   const [invites, setInvites] = useState<Invite[]>([]);
   const [busyInvite, setBusyInvite] = useState<string | null>(null);
   const [headerH, setHeaderH] = useState(48);
+  // 'mine' = corners you're in; 'public' = every public corner anyone can read and ask to join.
+  const [seg, setSeg] = useState<'mine' | 'public'>('mine');
+  const [publicCorners, setPublicCorners] = useState<Corner[] | null>(null);
+  const [publicError, setPublicError] = useState(false);
 
   useEffect(() => {
     if (!currentPhone) return;
@@ -68,14 +72,22 @@ export default function CornersListScreen({
     return unsub;
   }, [currentUid]);
 
+  useEffect(() => {
+    if (seg !== 'public') return;
+    setPublicError(false);
+    return subscribeToPublicCorners(setPublicCorners, () => { setPublicError(true); setPublicCorners([]); });
+  }, [seg]);
+
+  const mineIds = new Set(corners.map(c => c.id));
+
   return (
     <SafeAreaView style={s.container}>
       <View style={{ flex: 1 }}>
       <FlatList
-        data={corners}
+        data={seg === 'mine' ? corners : (publicCorners ?? [])}
         ListHeaderComponent={
           <View style={{ paddingTop: headerH }}>
-          {invites.length > 0 && (
+          {seg === 'mine' && invites.length > 0 && (
             <View style={s.invitesSection}>
               <Text style={s.sectionLabel}>INVITATIONS</Text>
               {invites.map(inv => (
@@ -100,7 +112,13 @@ export default function CornersListScreen({
               ))}
             </View>
           )}
-          <Text style={s.listLabel}>MY CORNERS</Text>
+          <View style={s.segRow}>
+            {(['mine', 'public'] as const).map(k => (
+              <TouchableOpacity key={k} style={[s.segBtn, seg === k && s.segBtnOn]} onPress={() => setSeg(k)} accessibilityRole="button" accessibilityState={{ selected: seg === k }}>
+                <Text style={[s.segText, seg === k && s.segTextOn]}>{k === 'mine' ? 'MY CORNERS' : 'PUBLIC CORNERS'}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           </View>
         }
         keyExtractor={c => c.id}
@@ -117,12 +135,26 @@ export default function CornersListScreen({
               <Text style={s.cornerMeta}>
                 {item.memberUids.length} {item.memberUids.length === 1 ? 'member' : 'members'}
                 {item.ownerUid === currentUid ? '  ·  yours' : ''}
+                {item.isPublic ? '  ·  public' : ''}
+                {seg === 'public' && mineIds.has(item.id) && item.ownerUid !== currentUid ? '  ·  joined' : ''}
               </Text>
             </View>
             <Text style={s.lastActive}>{timeAgo(item.lastActivityAt)}</Text>
           </TouchableOpacity>
         )}
         ListEmptyComponent={
+          seg === 'public' ? (
+            publicCorners === null ? (
+              <ActivityIndicator color={Colors.rust} style={{ marginTop: 48 }} />
+            ) : (
+              <View style={s.empty}>
+                <Text style={s.emptyTitle}>{publicError ? "Couldn't load them." : 'No public corners yet.'}</Text>
+                <Text style={s.emptyBody}>
+                  {publicError ? 'Check your connection and try again.' : 'Make one of yours public, and it shows up here for everyone.'}
+                </Text>
+              </View>
+            )
+          ) : (
           <View style={s.empty}>
             <Text style={s.emptyTitle}>No corners yet.</Text>
             <Text style={s.emptyBody}>Create one and invite your people.</Text>
@@ -130,6 +162,7 @@ export default function CornersListScreen({
               <Text style={s.emptyBtnText}>CREATE A CORNER</Text>
             </TouchableOpacity>
           </View>
+          )
         }
       />
       <AppHeader
@@ -147,10 +180,11 @@ export default function CornersListScreen({
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  listLabel: {
-    fontFamily: Font.label, fontSize: 12, color: Colors.amberText,
-    letterSpacing: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10,
-  },
+  segRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
+  segBtn: { borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 12, paddingVertical: 8 },
+  segBtnOn: { borderColor: Colors.rust },
+  segText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
+  segTextOn: { color: Colors.rust },
   sectionLabel: {
     fontFamily: Font.label, fontSize: 12, color: Colors.amberText,
     letterSpacing: 1,

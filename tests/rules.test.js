@@ -6,7 +6,7 @@ const {
   initializeTestEnvironment, assertSucceeds, assertFails,
 } = require('@firebase/rules-unit-testing');
 const {
-  doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where, arrayUnion,
+  doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, collection, query, where, orderBy, arrayUnion,
 } = require('firebase/firestore');
 
 const A = { uid: 'alice', phone: '+15550000001' };
@@ -36,20 +36,30 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'corners', CORNER), {
-      name: 'Test Corner', ownerUid: A.uid, memberUids: [A.uid], lastActivityAt: 1,
+      name: 'Test Corner', ownerUid: A.uid, isPublic: false, memberUids: [A.uid], lastActivityAt: 1,
     });
     await setDoc(doc(db, 'invites', inviteId(B.phone)), invite(B.phone));
   });
 });
 
 test('creator can create a corner alone, but not with other members pre-added', async () => {
-  await assertSucceeds(setDoc(doc(as(C), 'corners', 'new1'), { name: 'x', memberUids: [C.uid] }));
-  await assertFails(setDoc(doc(as(C), 'corners', 'new2'), { name: 'x', memberUids: [C.uid, A.uid] }));
+  const mk = (extra) => ({ name: 'x', ownerUid: C.uid, isPublic: false, memberUids: [C.uid], ...extra });
+  await assertSucceeds(setDoc(doc(as(C), 'corners', 'new1'), mk()));
+  await assertSucceeds(setDoc(doc(as(C), 'corners', 'new1b'), mk({ isPublic: true })));
+  await assertFails(setDoc(doc(as(C), 'corners', 'new2'), mk({ memberUids: [C.uid, A.uid] })));
+  await assertFails(setDoc(doc(as(C), 'corners', 'new3'), mk({ ownerUid: A.uid })));   // not your corner to name
+  await assertFails(setDoc(doc(as(C), 'corners', 'new4'), mk({ isPublic: 'yes' })));   // must be a boolean
+  await assertFails(setDoc(doc(as(C), 'corners', 'new5'), mk({ name: '' })));
 });
 
-test('a member can invite by phone; a non-member cannot', async () => {
+test('only the owner can invite by phone; other members and strangers cannot', async () => {
   await assertSucceeds(setDoc(doc(as(A), 'invites', inviteId(C.phone)), invite(C.phone)));
   await assertFails(setDoc(doc(as(C), 'invites', inviteId(C.phone)), invite(C.phone, { invitedByUid: C.uid })));
+  // A plain member (not the owner) can't add people.
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { memberUids: [A.uid, B.uid] });
+  });
+  await assertFails(setDoc(doc(as(B), 'invites', inviteId(C.phone)), invite(C.phone, { invitedByUid: B.uid, invitedByUsername: 'bob' })));
 });
 
 test('invites must be well formed', async () => {
@@ -94,11 +104,25 @@ test('an invite for another number does not let you in', async () => {
   await assertFails(updateDoc(doc(as(C), 'corners', CORNER), { memberUids: arrayUnion(C.uid) }));
 });
 
-test('a full corner (5) cannot take a 6th member', async () => {
+const crowd = (n) => [A.uid, ...Array.from({ length: n - 1 }, (_, i) => `u${i + 2}`)];
+
+test('a private corner holds 20: the 20th can join, the 21st cannot', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
-    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { memberUids: [A.uid, 'u2', 'u3', 'u4', 'u5'] });
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { memberUids: crowd(19) });
   });
-  await assertFails(updateDoc(doc(as(B), 'corners', CORNER), { memberUids: arrayUnion(B.uid) }));
+  await assertSucceeds(updateDoc(doc(as(B), 'corners', CORNER), { memberUids: arrayUnion(B.uid) }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { memberUids: crowd(20) });
+    await setDoc(doc(ctx.firestore(), 'invites', inviteId(C.phone)), invite(C.phone));
+  });
+  await assertFails(updateDoc(doc(as(C), 'corners', CORNER), { memberUids: arrayUnion(C.uid) }));
+});
+
+test('a public corner has no member limit', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { isPublic: true, memberUids: crowd(40) });
+  });
+  await assertSucceeds(updateDoc(doc(as(B), 'corners', CORNER), { memberUids: arrayUnion(B.uid) }));
 });
 
 test('members cannot add people directly (consent), but can still bump activity', async () => {
@@ -115,7 +139,7 @@ test('inviter can cancel an invite', async () => {
   await assertSucceeds(deleteDoc(doc(as(A), 'invites', inviteId(B.phone))));
 });
 
-test('existing behavior: only members can read a corner', async () => {
+test('a private corner can be read by its members only', async () => {
   await assertSucceeds(getDoc(doc(as(A), 'corners', CORNER)));
   await assertFails(getDoc(doc(as(C), 'corners', CORNER)));
 });
@@ -141,4 +165,134 @@ test('@mentions: a message or drop can tag corner members, nobody else, at most 
   const ref = doc(posts(A));
   await assertSucceeds(setDoc(ref, base()));
   await assertFails(updateDoc(ref, { mentions: [B.uid] }));
+});
+
+// ── Public corners, join requests, owner controls ─────────────────────────────
+
+const makePublic = (members = [A.uid]) => env.withSecurityRulesDisabled(async (ctx) => {
+  const f = ctx.firestore();
+  await updateDoc(doc(f, 'corners', CORNER), { isPublic: true, memberUids: members });
+  await setDoc(doc(f, 'corners', CORNER, 'posts', 'p1'), { cornerId: CORNER, uid: A.uid, username: 'alice', text: 'hi', kind: 'text', reactions: {}, createdAt: 1 });
+});
+
+test('public corners: anyone signed in can read the thread, only members can write to it', async () => {
+  await makePublic();
+  await assertSucceeds(getDoc(doc(as(C), 'corners', CORNER)));
+  await assertSucceeds(getDoc(doc(as(C), 'corners', CORNER, 'posts', 'p1')));
+  await assertSucceeds(getDocs(collection(as(C), 'corners', CORNER, 'posts')));
+  const msg = { cornerId: CORNER, uid: C.uid, username: 'carol', text: 'hello', kind: 'text', reactions: {}, createdAt: 2 };
+  await assertFails(setDoc(doc(collection(as(C), 'corners', CORNER, 'posts')), msg));
+  await assertFails(updateDoc(doc(as(C), 'corners', CORNER, 'posts', 'p1'), { reactions: { '🔥': [C.uid] } }));
+  // Signed-out visitors see nothing.
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'corners', CORNER)));
+});
+
+test('a private corner (or an old one with no isPublic field) stays hidden from outsiders', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', 'legacy'), { name: 'Old', ownerUid: A.uid, memberUids: [A.uid], lastActivityAt: 1 });
+    await setDoc(doc(ctx.firestore(), 'corners', 'legacy', 'posts', 'p'), { cornerId: 'legacy', uid: A.uid, text: 'x', kind: 'text', reactions: {}, createdAt: 1 });
+  });
+  await assertFails(getDoc(doc(as(C), 'corners', 'legacy')));
+  await assertFails(getDoc(doc(as(C), 'corners', 'legacy', 'posts', 'p')));
+  await assertSucceeds(getDoc(doc(as(A), 'corners', 'legacy')));
+});
+
+test('listing: public corners by activity, and my own corners, both work', async () => {
+  await makePublic();
+  const pub = await assertSucceeds(getDocs(query(collection(as(C), 'corners'), where('isPublic', '==', true), orderBy('lastActivityAt', 'desc'))));
+  if (pub.size !== 1) throw new Error(`expected 1 public corner, got ${pub.size}`);
+  await assertSucceeds(getDocs(query(collection(as(A), 'corners'), where('memberUids', 'array-contains', A.uid), orderBy('lastActivityAt', 'desc'))));
+  // Browsing every corner without the public filter is not allowed.
+  await assertFails(getDocs(collection(as(C), 'corners')));
+});
+
+test('members can bump activity but not rename, re-own or flip visibility', async () => {
+  await assertSucceeds(updateDoc(doc(as(A), 'corners', CORNER), { lastActivityAt: 5 }));
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { name: 'x' }));
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { ownerUid: B.uid }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { memberUids: [A.uid, B.uid] });
+  });
+  await assertFails(updateDoc(doc(as(B), 'corners', CORNER), { isPublic: true }));
+  await assertFails(updateDoc(doc(as(B), 'corners', CORNER), { ownerUid: B.uid }));
+});
+
+test('the owner can switch a corner public and back; going private needs 20 or fewer', async () => {
+  await assertSucceeds(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: true }));
+  await assertSucceeds(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: false }));
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: 'yes' }));
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: true, name: 'x' }));
+  await makePublic(crowd(21));
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: false }));
+});
+
+test('join requests: anyone can ask to join a public corner as themselves, not a private one', async () => {
+  const req = (u) => ({ uid: u.uid, username: u.uid, createdAt: 1 });
+  await assertFails(setDoc(doc(as(C), 'corners', CORNER, 'joinRequests', C.uid), req(C)));      // private
+  await makePublic();
+  await assertSucceeds(setDoc(doc(as(C), 'corners', CORNER, 'joinRequests', C.uid), req(C)));
+  await assertFails(setDoc(doc(as(C), 'corners', CORNER, 'joinRequests', B.uid), req(B)));      // as someone else
+  await assertFails(setDoc(doc(as(C), 'corners', CORNER, 'joinRequests', C.uid), { ...req(C), uid: B.uid }));
+  await assertFails(setDoc(doc(as(B), 'corners', CORNER, 'joinRequests', B.uid), { ...req(B), extra: 1 }));
+  await assertFails(setDoc(doc(as(A), 'corners', CORNER, 'joinRequests', A.uid), req(A)));      // already a member
+});
+
+test('join requests: the owner and the requester can see them, nobody else', async () => {
+  await makePublic([A.uid, B.uid]);
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'joinRequests', C.uid), { uid: C.uid, username: 'carol', createdAt: 1 });
+  });
+  await assertSucceeds(getDocs(collection(as(A), 'corners', CORNER, 'joinRequests')));
+  await assertSucceeds(getDoc(doc(as(C), 'corners', CORNER, 'joinRequests', C.uid)));
+  await assertFails(getDocs(collection(as(B), 'corners', CORNER, 'joinRequests')));           // member, not owner
+  await assertFails(getDoc(doc(as(B), 'corners', CORNER, 'joinRequests', C.uid)));
+});
+
+test('approving: the owner adds exactly the person who asked, and clears the request', async () => {
+  await makePublic();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'joinRequests', C.uid), { uid: C.uid, username: 'carol', createdAt: 1 });
+  });
+  // Nobody who hasn't asked, two at once, or by anyone but the owner.
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { memberUids: arrayUnion(B.uid) }));
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { memberUids: arrayUnion(C.uid, B.uid) }));
+  await assertFails(updateDoc(doc(as(C), 'corners', CORNER), { memberUids: arrayUnion(C.uid) }));
+  const db = as(A);
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'corners', CORNER), { memberUids: arrayUnion(C.uid) });
+  batch.delete(doc(db, 'corners', CORNER, 'joinRequests', C.uid));
+  await assertSucceeds(batch.commit());
+  // Now a member, so they can post.
+  await assertSucceeds(setDoc(doc(collection(as(C), 'corners', CORNER, 'posts')), { cornerId: CORNER, uid: C.uid, username: 'carol', text: 'hi all', kind: 'text', reactions: {}, createdAt: 3 }));
+});
+
+test('approving: a plain member cannot approve, and a private corner still stops at 20', async () => {
+  await makePublic([A.uid, B.uid]);
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'joinRequests', C.uid), { uid: C.uid, username: 'carol', createdAt: 1 });
+  });
+  await assertFails(updateDoc(doc(as(B), 'corners', CORNER), { memberUids: arrayUnion(C.uid) }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { isPublic: false, memberUids: crowd(20) });
+  });
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { memberUids: arrayUnion(C.uid) }));
+});
+
+test('join requests can be cancelled by the requester or declined by the owner, not by others', async () => {
+  await makePublic([A.uid, B.uid]);
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'joinRequests', C.uid), { uid: C.uid, username: 'carol', createdAt: 1 });
+  });
+  await assertFails(deleteDoc(doc(as(B), 'corners', CORNER, 'joinRequests', C.uid)));
+  await assertSucceeds(deleteDoc(doc(as(C), 'corners', CORNER, 'joinRequests', C.uid)));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'joinRequests', C.uid), { uid: C.uid, username: 'carol', createdAt: 1 });
+  });
+  await assertSucceeds(deleteDoc(doc(as(A), 'corners', CORNER, 'joinRequests', C.uid)));
+});
+
+test('reports: someone reading a public corner can report a message in it', async () => {
+  await makePublic();
+  const rep = { kind: 'post', parentId: CORNER, targetId: 'p1', authorUid: A.uid, text: 'hi', reason: 'spam', createdAt: 1 };
+  await assertSucceeds(setDoc(doc(as(C), 'profiles', C.uid, 'reports', `post_${CORNER}_p1`), rep));
 });

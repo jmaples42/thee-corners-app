@@ -11,6 +11,8 @@ import GenrePickerScreen from '../screens/GenrePickerScreen';
 import CornersListScreen from '../screens/CornersListScreen';
 import CornerDetailScreen from '../screens/CornerDetailScreen';
 import CreateCornerScreen from '../screens/CreateCornerScreen';
+import CornerManageScreen from '../screens/CornerManageScreen';
+import { useLiveCorner } from '../hooks/useLiveCorner';
 import ComposerScreen from '../screens/ComposerScreen';
 import CornerPickerSheet from '../components/CornerPickerSheet';
 import BrowseScreen from '../screens/BrowseScreen';
@@ -32,7 +34,7 @@ import { isInviteLink } from '../utils/invite';
 
 type Tab = 'connect' | 'discover';
 type Stage = 'loading' | 'auth' | 'username' | 'taste' | 'app';
-type CornersView = 'list' | 'detail' | 'create' | 'compose';
+type CornersView = 'list' | 'detail' | 'create' | 'compose' | 'manage';
 type BrowseView = 'list' | 'detail' | 'methodology' | 'saved' | 'search';
 
 const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap }[] = [
@@ -124,7 +126,9 @@ export default function AppNavigator() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('connect');
   const [cornersView, setCornersView] = useState<CornersView>('list');
-  const [selectedCorner, setSelectedCorner] = useState<Corner | null>(null);
+  const [openedCorner, setSelectedCorner] = useState<Corner | null>(null);
+  // The open corner, kept live so new members and visibility changes show up as they happen.
+  const selectedCorner = useLiveCorner(openedCorner);
   const [browseView, setBrowseView] = useState<BrowseView>('list');
   const [selectedRelease, setSelectedRelease] = useState<Release | null>(null);
   const [releaseBackTo, setReleaseBackTo] = useState<BrowseView>('list');
@@ -315,14 +319,14 @@ export default function AppNavigator() {
         currentUid={uid}
         currentPhone={profile.phoneNumber}
         username={profile.username}
-        onCreated={(cornerId, cornerName) => {
+        onCreated={(cornerId, cornerName, isPublic) => {
           setSelectedCorner({
             id: cornerId,
             name: cornerName,
             ownerUid: uid,
             memberUids: [uid],
             createdAt: Date.now(),
-            isPublic: false,
+            isPublic,
             lastActivityAt: Date.now(),
           });
           setCornersView('detail');
@@ -351,6 +355,18 @@ export default function AppNavigator() {
     );
   }
 
+  if (cornersView === 'manage' && selectedCorner && selectedCorner.ownerUid === uid) {
+    return (
+      <CornerManageScreen
+        corner={selectedCorner}
+        currentUid={uid}
+        currentPhone={profile.phoneNumber}
+        username={profile.username}
+        onBack={() => setCornersView('detail')}
+      />
+    );
+  }
+
   // ── Main app (tabbed) ─────────────────────────────────────────────────────
 
   const renderConnectTab = () => {
@@ -362,6 +378,7 @@ export default function AppNavigator() {
           username={profile.username}
           onBack={() => setCornersView('list')}
           onCompose={() => setCornersView('compose')}
+          onManage={selectedCorner.ownerUid === uid ? () => setCornersView('manage') : undefined}
         />
       );
     }

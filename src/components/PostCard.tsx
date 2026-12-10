@@ -37,7 +37,7 @@ function timeAgo(ts: number) {
 }
 
 export default function PostCard({
-  post, currentUid, cornerId, inCorner, hideAuthor,
+  post, currentUid, cornerId, inCorner, hideAuthor, readOnly,
 }: {
   post: Post;
   currentUid: string;
@@ -46,6 +46,8 @@ export default function PostCard({
   inCorner?: string;
   // In a thread, a drop straight after the same person's previous message goes without a header.
   hideAuthor?: boolean;
+  // Reading a public corner you haven't joined: you can see the reactions but not add yours.
+  readOnly?: boolean;
 }) {
   const reactions = post.reactions;
   const author = useProfile(post.uid);
@@ -157,6 +159,7 @@ export default function PostCard({
               key={emoji}
               style={[pc.reactionBtn, active && pc.reactionBtnActive]}
               onPress={() => handleToggleReaction(emoji)}
+              disabled={readOnly}
             >
               <Text style={pc.reactionEmoji}>{emoji}</Text>
               {uids.length > 0 && (

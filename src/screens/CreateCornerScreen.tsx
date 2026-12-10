@@ -1,101 +1,36 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Linking,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, Alert,
   SafeAreaView, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator,
 } from 'react-native';
-import * as Contacts from 'expo-contacts';
-import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { createCorner, createInvites } from '../firebase/firestore';
-import { normalizePhone, formatPhone, phoneOptions } from '../utils/phone';
-import { APP_INVITE_URL } from '../config/invite';
-
-// Free corners hold 5 people including the creator.
-const MAX_INVITEES = 4;
-
-interface Invitee {
-  phone: string; // E.164
-  name?: string; // from the contact, if picked from contacts
-}
+import { PRIVATE_CORNER_LIMIT, MAX_INVITES_AT_ONCE } from '../config/corners';
+import InvitePicker, { Invitee, sendInviteText } from '../components/InvitePicker';
+import VisibilityChoice from '../components/VisibilityChoice';
 
 interface Props {
   currentUid: string;
   currentPhone: string;
   username: string;
-  onCreated: (cornerId: string, cornerName: string) => void;
+  onCreated: (cornerId: string, cornerName: string, isPublic: boolean) => void;
   onCancel: () => void;
 }
 
 export default function CreateCornerScreen({ currentUid, currentPhone, username, onCreated, onCancel }: Props) {
   const [name, setName] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
   const [invitees, setInvitees] = useState<Invitee[]>([]);
-  const [numberInput, setNumberInput] = useState('');
-  const [numberError, setNumberError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const atLimit = invitees.length >= MAX_INVITEES;
+  // A private corner holds 20 including you; public ones have no limit, but invites go out in batches.
+  const maxInvitees = isPublic ? MAX_INVITES_AT_ONCE : PRIVATE_CORNER_LIMIT - 1;
 
-  const addInvitee = (invitee: Invitee) => {
-    if (invitee.phone === currentPhone) {
-      Alert.alert("That's you", "You're already in the corner.");
-      return;
-    }
-    if (invitees.some(i => i.phone === invitee.phone)) return;
-    if (invitees.length >= MAX_INVITEES) return;
-    setInvitees(prev => [...prev, invitee]);
-  };
-
-  const removeInvitee = (phone: string) => setInvitees(prev => prev.filter(i => i.phone !== phone));
-
-  const addTypedNumber = () => {
-    const phone = normalizePhone(numberInput);
-    if (!phone) {
-      setNumberError('Enter a valid US or Canadian phone number.');
-      return;
-    }
-    setNumberError('');
-    addInvitee({ phone });
-    setNumberInput('');
-  };
-
-  // The iOS system picker needs no contacts permission: the app only receives
-  // the one contact the user taps.
-  const addFromContacts = async () => {
-    try {
-      const contact = await Contacts.presentContactPickerAsync();
-      if (!contact) return;
-      const contactName =
-        contact.name || [contact.firstName, contact.lastName].filter(Boolean).join(' ') || 'Contact';
-
-      const options = phoneOptions(contact.phoneNumbers);
-
-      if (options.length === 0) {
-        Alert.alert('No usable number', `${contactName} doesn't have a US or Canadian phone number saved.`);
-      } else if (options.length === 1) {
-        addInvitee({ phone: options[0].phone, name: contactName });
-      } else {
-        Alert.alert(
-          `Which number for ${contactName}?`,
-          'Use the one they sign in to Corners with.',
-          [
-            ...options.slice(0, 4).map(o => ({
-              text: `${o.label} · ${formatPhone(o.phone)}`,
-              onPress: () => addInvitee({ phone: o.phone, name: contactName }),
-            })),
-            { text: 'Cancel', style: 'cancel' as const },
-          ]
-        );
-      }
-    } catch (e) {
-      console.error(e);
-      Alert.alert("Couldn't open contacts", 'You can still enter a phone number below.');
-    }
-  };
-
-  const sendInviteText = (cornerName: string, phones: string[]) => {
-    const body = `${username} invited you to "${cornerName}" on Corners. Tap to join: ${APP_INVITE_URL}`;
-    Linking.openURL(`sms:${phones.join(',')}&body=${encodeURIComponent(body)}`).catch(console.error);
+  // Switching to private can leave more people picked than fit.
+  const changeVisibility = (value: boolean) => {
+    setIsPublic(value);
+    if (!value) setInvitees(prev => prev.slice(0, PRIVATE_CORNER_LIMIT - 1));
   };
 
   const handleCreate = async () => {
@@ -106,13 +41,13 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
       const cornerId = await createCorner({
         name: trimmed,
         ownerUid: currentUid,
-        memberUids: [currentUid], // everyone else joins by accepting an invite
+        memberUids: [currentUid], // everyone else joins by accepting an invite, or by being approved
         createdAt: Date.now(),
-        isPublic: false,
+        isPublic,
         lastActivityAt: Date.now(),
       });
 
-      const finish = () => onCreated(cornerId, trimmed);
+      const finish = () => onCreated(cornerId, trimmed, isPublic);
       if (invitees.length === 0) {
         finish();
         return;
@@ -123,7 +58,7 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
         await createInvites({ id: cornerId, name: trimmed }, { uid: currentUid, username }, phones);
       } catch (e) {
         console.error(e);
-        Alert.alert('Corner created', "We couldn't send the invites. Check your connection and try again later.", [
+        Alert.alert('Corner created', "We couldn't send the invites. You can add people again from the corner.", [
           { text: 'OK', onPress: finish },
         ]);
         return;
@@ -133,11 +68,12 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
         'They can join from their Connect tab. Want to text them too, so they know to look?',
         [
           { text: 'Not now', style: 'cancel', onPress: finish },
-          { text: 'Send text', onPress: () => { sendInviteText(trimmed, phones); finish(); } },
+          { text: 'Send text', onPress: () => { sendInviteText(username, trimmed, phones); finish(); } },
         ]
       );
     } catch (e) {
       console.error(e);
+      Alert.alert("Couldn't create the corner", 'Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -156,7 +92,7 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
           <View style={{ width: 50 }} />
         </View>
 
-        <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView style={s.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={s.section}>
             <Text style={s.label}>CORNER NAME</Text>
             <TextInput
@@ -171,59 +107,21 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
           </View>
 
           <View style={s.section}>
+            <Text style={s.label}>WHO CAN SEE IT</Text>
+            <VisibilityChoice isPublic={isPublic} onChange={changeVisibility} />
+          </View>
+
+          <View style={s.section}>
             <Text style={s.label}>INVITE PEOPLE</Text>
             <Text style={s.hint}>
-              Free corners hold up to 5 people including you. Invitees tap to accept — nobody is added without saying yes.
+              Invitees tap to accept, so nobody is added without saying yes. You can add more people any time.
             </Text>
-
-            {invitees.map(i => (
-              <View key={i.phone} style={s.chip}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.chipName}>{i.name ?? formatPhone(i.phone)}</Text>
-                  {i.name ? <Text style={s.chipPhone}>{formatPhone(i.phone)}</Text> : null}
-                </View>
-                <TouchableOpacity onPress={() => removeInvitee(i.phone)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                  <Ionicons name="close" size={18} color={Colors.mutedText} />
-                </TouchableOpacity>
-              </View>
-            ))}
-
-            <TouchableOpacity
-              style={[s.contactsBtn, atLimit && s.contactsBtnDisabled]}
-              onPress={addFromContacts}
-              disabled={atLimit}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="person-add-outline" size={16} color={atLimit ? Colors.mutedText : Colors.rust} />
-              <Text style={[s.contactsBtnText, atLimit && { color: Colors.mutedText }]}>
-                {atLimit ? 'CORNER IS FULL' : 'ADD FROM CONTACTS'}
-              </Text>
-            </TouchableOpacity>
-
-            {!atLimit && (
-              <>
-                <Text style={s.orText}>or enter a number</Text>
-                <View style={s.numberRow}>
-                  <TextInput
-                    style={s.phoneInput}
-                    value={numberInput}
-                    onChangeText={t => { setNumberInput(t); if (numberError) setNumberError(''); }}
-                    placeholder="(555) 123-4567"
-                    placeholderTextColor={Colors.mutedText}
-                    keyboardType="phone-pad"
-                    onSubmitEditing={addTypedNumber}
-                  />
-                  <TouchableOpacity
-                    style={[s.addBtn, !numberInput.trim() && s.addBtnDisabled]}
-                    onPress={addTypedNumber}
-                    disabled={!numberInput.trim()}
-                  >
-                    <Text style={s.addBtnText}>ADD</Text>
-                  </TouchableOpacity>
-                </View>
-                {numberError ? <Text style={s.errorText}>{numberError}</Text> : null}
-              </>
-            )}
+            <InvitePicker
+              invitees={invitees}
+              onChange={setInvitees}
+              max={maxInvitees}
+              blockedPhones={[currentPhone]}
+            />
           </View>
 
           <TouchableOpacity
@@ -261,30 +159,6 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg,
     padding: 16, fontFamily: Font.body, fontSize: 19, color: Colors.cream,
   },
-  phoneInput: {
-    flex: 1,
-    borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg,
-    padding: 14, fontFamily: Font.body, fontSize: 16, color: Colors.cream,
-  },
-  chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg,
-    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8,
-  },
-  chipName: { fontFamily: Font.strong, fontSize: 16, color: Colors.cream },
-  chipPhone: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, marginTop: 2, letterSpacing: 0.5 },
-  contactsBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    borderWidth: 1, borderColor: Colors.rust, paddingVertical: 14, marginTop: 4,
-  },
-  contactsBtnDisabled: { borderColor: Colors.border },
-  contactsBtnText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
-  orText: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, textAlign: 'center', marginVertical: 14 },
-  numberRow: { flexDirection: 'row', gap: 8 },
-  addBtn: { backgroundColor: Colors.rust, paddingHorizontal: 18, justifyContent: 'center' },
-  addBtnDisabled: { opacity: 0.4 },
-  addBtnText: { fontFamily: Font.label, fontSize: 12, color: Colors.onRust, letterSpacing: 1 },
-  errorText: { fontFamily: Font.body, fontSize: 14, color: Colors.rust, marginTop: 8 },
   createBtn: {
     backgroundColor: Colors.rust, paddingVertical: 18,
     marginHorizontal: 20, alignItems: 'center', marginTop: 36,

@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, FlatList, TextInput, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ScrollView,
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform, Alert,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import {
   Corner, Message, TextMessage, isTextMessage, subscribeToCornerMessages, createCornerMessage,
+  requestToJoin, removeJoinRequest, subscribeToMyJoinRequest,
 } from '../firebase/firestore';
 import PostCard from '../components/PostCard';
 import MentionText from '../components/MentionText';
@@ -96,9 +97,36 @@ interface Props {
   username: string;
   onBack: () => void;
   onCompose: () => void;
+  // Only the owner gets this: opens the page for visibility, requests and adding people.
+  onManage?: () => void;
 }
 
-export default function CornerDetailScreen({ corner, currentUid, username, onBack, onCompose }: Props) {
+// A public corner shows its first people; the rest are a count (there's no limit on size).
+const MEMBER_CHIPS = 30;
+
+export default function CornerDetailScreen({ corner, currentUid, username, onBack, onCompose, onManage }: Props) {
+  const isMember = corner.memberUids.includes(currentUid);
+  // Someone reading a public corner asks to join; the owner approves.
+  const [requested, setRequested] = useState(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (isMember || !currentUid) return;
+    return subscribeToMyJoinRequest(corner.id, currentUid, setRequested);
+  }, [corner.id, currentUid, isMember]);
+
+  const toggleRequest = async () => {
+    setAsking(true);
+    try {
+      if (requested) await removeJoinRequest(corner.id, currentUid);
+      else await requestToJoin(corner.id, currentUid, username);
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Couldn't do that", 'Check your connection and try again.');
+    } finally {
+      setAsking(false);
+    }
+  };
+
   const [allMessages, setMessages] = useState<Message[]>([]);
   // Drops and messages you reported are left out (and so don't break up a person's run of messages).
   const reported = useReported(currentUid);
@@ -132,14 +160,24 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
           <Text style={s.cornerName}>{corner.name}</Text>
           <Text style={s.memberCount}>
             {corner.memberUids.length} {corner.memberUids.length === 1 ? 'member' : 'members'}
+            {corner.isPublic ? '  ·  public' : ''}
           </Text>
         </View>
-        <View style={{ width: 40 }} />
+        {onManage ? (
+          <TouchableOpacity onPress={onManage} hitSlop={{ top: 12, bottom: 12, left: 12, right: 8 }} accessibilityRole="button" accessibilityLabel="Manage this corner">
+            <Text style={s.manageText}>MANAGE</Text>
+          </TouchableOpacity>
+        ) : <View style={{ width: 40 }} />}
       </View>
 
       <View style={s.members}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.membersInner}>
-          {corner.memberUids.map(id => <MemberChip key={id} uid={id} />)}
+          {corner.memberUids.slice(0, MEMBER_CHIPS).map(id => <MemberChip key={id} uid={id} />)}
+          {corner.memberUids.length > MEMBER_CHIPS && (
+            <View style={s.moreMembers}>
+              <Text style={s.moreMembersText}>+{corner.memberUids.length - MEMBER_CHIPS}</Text>
+            </View>
+          )}
         </ScrollView>
       </View>
 
@@ -157,40 +195,58 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
             const grouped = continuesGroup(item, messages[index + 1]);
             return isTextMessage(item)
               ? <TextRow message={item} showHeader={!grouped} currentUid={currentUid} cornerId={corner.id} />
-              : <PostCard post={item} currentUid={currentUid} cornerId={corner.id} hideAuthor={grouped} />;
+              : <PostCard post={item} currentUid={currentUid} cornerId={corner.id} hideAuthor={grouped} readOnly={!isMember} />;
           }}
           ListEmptyComponent={
             <View style={[s.empty, { transform: [{ scaleY: -1 }] }]}>
               <Text style={s.emptyTitle}>Nothing here yet.</Text>
-              <Text style={s.emptyBody}>Say hello, or drop a link.</Text>
+              <Text style={s.emptyBody}>{isMember ? 'Say hello, or drop a link.' : 'Ask to join to start it off.'}</Text>
             </View>
           }
         />
 
-        <MentionSuggestions
-          text={draft}
-          memberUids={corner.memberUids}
-          selfUid={currentUid}
-          onChangeText={setDraft}
-          onPick={p => setPicked(list => (list.some(x => x.uid === p.uid) ? list : [...list, p]))}
-        />
-        <View style={s.inputBar}>
-          <TouchableOpacity style={s.dropBtn} onPress={onCompose} accessibilityLabel="Drop a link" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={s.dropBtnText}>+</Text>
-          </TouchableOpacity>
-          <TextInput
-            style={s.input}
-            value={draft}
+        {isMember ? (
+          <>
+          <MentionSuggestions
+            text={draft}
+            memberUids={corner.memberUids}
+            selfUid={currentUid}
             onChangeText={setDraft}
-            placeholder="Message"
-            placeholderTextColor={Colors.mutedText}
-            multiline
-            maxLength={500}
+            onPick={p => setPicked(list => (list.some(x => x.uid === p.uid) ? list : [...list, p]))}
           />
-          <TouchableOpacity onPress={send} disabled={!draft.trim()} accessibilityLabel="Send" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={[s.sendText, !draft.trim() && s.sendOff]}>SEND</Text>
-          </TouchableOpacity>
-        </View>
+          <View style={s.inputBar}>
+            <TouchableOpacity style={s.dropBtn} onPress={onCompose} accessibilityLabel="Drop a link" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={s.dropBtnText}>+</Text>
+            </TouchableOpacity>
+            <TextInput
+              style={s.input}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Message"
+              placeholderTextColor={Colors.mutedText}
+              multiline
+              maxLength={500}
+            />
+            <TouchableOpacity onPress={send} disabled={!draft.trim()} accessibilityLabel="Send" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={[s.sendText, !draft.trim() && s.sendOff]}>SEND</Text>
+            </TouchableOpacity>
+          </View>
+          </>
+        ) : (
+          <View style={s.joinBar}>
+            <Text style={s.joinText}>
+              {requested ? 'Asked to join. The owner will see your request.' : 'This corner is public. Ask to join to post and drop.'}
+            </Text>
+            <TouchableOpacity
+              style={[s.joinBtn, requested && s.joinBtnOff]}
+              onPress={toggleRequest}
+              disabled={asking}
+              accessibilityRole="button"
+            >
+              <Text style={[s.joinBtnText, requested && s.joinBtnTextOff]}>{requested ? 'CANCEL REQUEST' : 'ASK TO JOIN'}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -211,6 +267,15 @@ const s = StyleSheet.create({
     fontFamily: Font.label, fontSize: 12,
     color: Colors.mutedText, letterSpacing: 1, marginTop: 2,
   },
+  manageText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
+  moreMembers: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
+  moreMembersText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText },
+  joinBar: { padding: 16, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.background, gap: 12 },
+  joinText: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, lineHeight: 22 },
+  joinBtn: { backgroundColor: Colors.rust, paddingVertical: 14, alignItems: 'center' },
+  joinBtnOff: { backgroundColor: 'transparent', borderWidth: 1, borderColor: Colors.border },
+  joinBtnText: { fontFamily: Font.label, fontSize: 13, color: Colors.onRust, letterSpacing: 1 },
+  joinBtnTextOff: { color: Colors.mutedText },
   members: { borderBottomWidth: 1, borderBottomColor: Colors.border },
   membersInner: { paddingHorizontal: 16, paddingVertical: 8, gap: 12 },
   member: { alignItems: 'center', width: 64 },

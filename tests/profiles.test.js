@@ -450,3 +450,20 @@ test('blocking: private list of people you blocked; not yourself; can unblock', 
   await assertSucceeds(deleteDoc(mine(A, B.uid)));
   await assertSucceeds(setDoc(mine(A, B.uid), { createdAt: 3 }));
 });
+
+test('taste game: your ranking is private; one doc; merges; can start over', async () => {
+  const picks = u => doc(as(u), 'profiles', A.uid, 'taste', 'picks');
+  await assertSucceeds(setDoc(picks(A), { picks: { x: [1016, 1, 0], y: [984, 0, 1] }, updatedAt: 1 }));
+  await assertSucceeds(setDoc(picks(A), { picks: { x: [1030, 2, 0] }, updatedAt: 2 }, { merge: true }));
+  const snap = await assertSucceeds(getDoc(picks(A)));
+  assert.deepEqual(snap.data().picks, { x: [1030, 2, 0], y: [984, 0, 1] });
+  // Nobody else can read or change it, signed in or not.
+  await assertFails(getDoc(picks(B)));
+  await assertFails(setDoc(picks(B), { picks: {}, updatedAt: 1 }));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'profiles', A.uid, 'taste', 'picks')));
+  // Only the one doc, only these fields, picks must be a map.
+  await assertFails(setDoc(doc(as(A), 'profiles', A.uid, 'taste', 'other'), { picks: {}, updatedAt: 1 }));
+  await assertFails(setDoc(picks(A), { picks: {}, updatedAt: 1, extra: true }));
+  await assertFails(setDoc(picks(A), { picks: 'lots', updatedAt: 1 }));
+  await assertSucceeds(deleteDoc(picks(A)));
+});
