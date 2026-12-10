@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const admin = require('firebase-admin');
+const { buildBundle } = require('./bundle');
 
 const DRY = process.argv.includes('--dry');
 const PRUNE = process.argv.includes('--prune');
@@ -47,6 +48,18 @@ async function main() {
       await batch.commit();
       console.log(`  wrote ${Math.min(i + 400, albums.length)}/${albums.length}`);
     }
+  }
+
+  // The whole catalog again as a few cached documents: what the app loads for search (see bundle.js).
+  const bundle = buildBundle(albums);
+  console.log(`Bundle: ${bundle.meta.count} albums in ${bundle.meta.chunks} documents, version ${bundle.meta.version}`);
+  if (!DRY) {
+    const col2 = db.collection('catalogBundle');
+    // Chunks first, then meta, so the app never sees a version whose chunks aren't there yet.
+    await Promise.all(bundle.chunks.map((json, i) => col2.doc(`c${i}`).set({ i, json })));
+    const old = (await col2.select().get()).docs.map(d => d.id).filter(id => /^c\d+$/.test(id) && Number(id.slice(1)) >= bundle.meta.chunks);
+    await col2.doc('meta').set({ ...bundle.meta, updatedAt: Date.now() });
+    await Promise.all(old.map(id => col2.doc(id).delete()));
   }
 
   const keep = new Set(albums.map(a => a.id));

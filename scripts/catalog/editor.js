@@ -196,6 +196,12 @@ function makeRow(a, rank, known) {
     added: true,
   };
   if (Array.isArray(a.lists) && a.lists.length) row.lists = a.lists;
+  // From a bulk import: genres (most important first) and the release date as given ("2015-03-15", "2015-03" or "2015").
+  if (Array.isArray(a.genres)) {
+    const g = a.genres.filter(x => typeof x === 'string' && x.trim() && x.length <= 60).map(x => x.trim()).slice(0, 12);
+    if (g.length) row.genres = g;
+  }
+  if (typeof a.releaseDate === 'string' && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(a.releaseDate)) row.releaseDate = a.releaseDate;
   return row;
 }
 
@@ -540,4 +546,4 @@ if (require.main === module) {
   server.listen(PORT, '127.0.0.1', () => console.log(`Catalog editor: http://localhost:${PORT}`));
 }
 
-module.exports = { matchEntry, addMany, rebuildFiles, overrides, base };
+module.exports = { matchEntry, addMany, rebuildFiles, overrides, base, getJson, exists };

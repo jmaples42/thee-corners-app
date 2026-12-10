@@ -1,5 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Firestore, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where,
+  Firestore, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 
 // One album in Corners' own catalog (catalog/{id}, built by scripts/catalog). Readable by any
@@ -12,6 +13,10 @@ export interface CatalogAlbum {
   year: number;
   cover?: string;
   label?: string;
+  // Genres, most important first (from the bulk import; older albums have none).
+  genres?: string[];
+  // The release date as known: "2015-03-15", "2015-03" or "2015".
+  releaseDate?: string;
   // Best-of lists the album was imported from, e.g. { name: 'Pitchfork: 50 Best Albums of 2026', year: 2026, rank: 4 }.
   lists?: { name: string; year: number; rank?: number | null }[];
 }
@@ -87,17 +92,56 @@ export function subscribeToCatalogReviews(
   );
 }
 
-// The whole catalog is a few hundred small docs, so it is fetched once per session and searched on
-// the phone: instant results, no search service. A failed fetch isn't remembered.
+// The catalog is searched on the phone (instant results, no search service), so the phone needs all of
+// it. It is published twice: one doc per album (album pages, reviews) and as a few big documents
+// (catalogBundle, see scripts/catalog/bundle.js). The app reads the bundle's small meta doc, keeps its
+// saved copy while the version matches, and downloads the chunks only when the catalog has changed:
+// a few reads a launch instead of one per album. Until a bundle is published (or if it can't be read)
+// it falls back to reading every album doc. Either way it is fetched once per session; a failed
+// fetch isn't remembered.
 let cached: Promise<CatalogAlbum[]> | null = null;
+
+const META_KEY = 'catalog:meta';
+const chunkKey = (i: number) => `catalog:c${i}`;
+
+const tidy = (albums: (CatalogAlbum & { hidden?: boolean })[]): CatalogAlbum[] => {
+  const byId = new Map<string, CatalogAlbum>();
+  for (const a of albums) if (!a.hidden && a.title && a.artist) byId.set(a.id, a);   // a repeat can only come from a publish in progress
+  return [...byId.values()].sort((a, b) => a.rank - b.rank);
+};
+
+async function loadBundle(db: Firestore): Promise<CatalogAlbum[]> {
+  const metaSnap = await getDoc(doc(db, 'catalogBundle', 'meta'));
+  if (!metaSnap.exists()) throw new Error('no catalog bundle yet');
+  const meta = metaSnap.data() as { version: string; chunks: number };
+  try {
+    const saved = await AsyncStorage.getItem(META_KEY);
+    if (saved && JSON.parse(saved).version === meta.version) {
+      const parts = await AsyncStorage.multiGet(Array.from({ length: meta.chunks }, (_, i) => chunkKey(i)));
+      if (parts.every(([, v]) => !!v)) return parts.flatMap(([, v]) => JSON.parse(v as string) as CatalogAlbum[]);
+    }
+  } catch {
+    // A damaged saved copy is just downloaded again.
+  }
+  const snaps = await Promise.all(Array.from({ length: meta.chunks }, (_, i) => getDoc(doc(db, 'catalogBundle', `c${i}`))));
+  const jsons = snaps.map(sn => {
+    const j = sn.data()?.json;
+    if (typeof j !== 'string') throw new Error('catalog bundle is incomplete');
+    return j;
+  });
+  const albums = jsons.flatMap(j => JSON.parse(j) as CatalogAlbum[]);
+  // Chunks first, the version last: a half-saved copy is never mistaken for a whole one.
+  AsyncStorage.multiSet(jsons.map((j, i) => [chunkKey(i), j] as [string, string]))
+    .then(() => AsyncStorage.setItem(META_KEY, JSON.stringify({ version: meta.version })))
+    .catch(() => {});
+  return albums;
+}
 
 export function loadCatalog(db: Firestore): Promise<CatalogAlbum[]> {
   if (!cached) {
-    cached = getDocs(collection(db, 'catalog'))
-      .then(snap => snap.docs
-        .map(d => ({ id: d.id, ...d.data() } as CatalogAlbum & { hidden?: boolean }))
-        .filter(a => !a.hidden && a.title && a.artist)
-        .sort((a, b) => a.rank - b.rank))
+    cached = loadBundle(db)
+      .catch(() => getDocs(collection(db, 'catalog')).then(snap => snap.docs.map(d => ({ id: d.id, ...d.data() } as CatalogAlbum & { hidden?: boolean }))))
+      .then(tidy)
       .catch(e => { cached = null; throw e; });
   }
   return cached;

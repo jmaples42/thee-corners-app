@@ -63,3 +63,5 @@ scripts/catalog/.cache.json
 scripts/catalog/.editor-state.json
 tests/.build-search/
 tests/.build-mentions/
+scripts/catalog/.bulk-cache.json
+scripts/catalog/bulk-review.csv

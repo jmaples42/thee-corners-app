@@ -294,3 +294,13 @@ test('reports: someone reading a public corner can report a message in it', asyn
   const rep = { kind: 'post', parentId: CORNER, targetId: 'p1', authorUid: A.uid, text: 'hi', reason: 'spam', createdAt: 1 };
   await assertSucceeds(setDoc(doc(as(C), 'profiles', C.uid, 'reports', `post_${CORNER}_p1`), rep));
 });
+
+test('catalog bundle: any signed-in person can read it, nobody can write it', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'catalogBundle', 'meta'), { version: 'abc', chunks: 1, count: 1 });
+  });
+  await assertSucceeds(getDoc(doc(as(C), 'catalogBundle', 'meta')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalogBundle', 'meta')));
+  await assertFails(setDoc(doc(as(A), 'catalogBundle', 'meta'), { version: 'x', chunks: 1, count: 1 }));
+  await assertFails(setDoc(doc(as(A), 'catalogBundle', 'c0'), { i: 0, json: '[]' }));
+});

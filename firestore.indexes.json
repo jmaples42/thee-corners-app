@@ -113,5 +113,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "catalogBundle",
+      "fieldPath": "json",
+      "indexes": []
+    }
+  ]
 }

@@ -303,6 +303,13 @@ service cloud.firestore {
 
     // Corners' own album catalog (the Rolling Stone 500 to start): one doc per album, id = its
     // MusicBrainz release-group id. Built by scripts/catalog and written only with the admin key.
+    // The same catalog as a few big documents (scripts/catalog/bundle.js) so the app can load and cache
+    // it cheaply. Admin key only.
+    match /catalogBundle/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
     match /catalog/{albumId} {
       allow read: if isSignedIn();
       allow write: if false;
