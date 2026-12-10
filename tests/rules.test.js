@@ -217,13 +217,11 @@ test('members can bump activity but not rename, re-own or flip visibility', asyn
   await assertFails(updateDoc(doc(as(B), 'corners', CORNER), { ownerUid: B.uid }));
 });
 
-test('the owner can switch a corner public and back; going private needs 20 or fewer', async () => {
-  await assertSucceeds(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: true }));
-  await assertSucceeds(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: false }));
-  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: 'yes' }));
-  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: true, name: 'x' }));
-  await makePublic(crowd(21));
+test('visibility is fixed at creation: not even the owner can switch a corner public or private', async () => {
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: true }));
+  await makePublic();
   await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: false }));
+  await assertFails(updateDoc(doc(as(A), 'corners', CORNER), { isPublic: true, name: 'x' }));
 });
 
 test('join requests: anyone can ask to join a public corner as themselves, not a private one', async () => {

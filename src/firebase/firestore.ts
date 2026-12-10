@@ -177,11 +177,6 @@ export const subscribeToCorner = (
     () => onCorner(null)
   );
 
-// Owner only (the rules check it): private corners must have 20 people or fewer.
-export const setCornerPublic = async (cornerId: string, isPublic: boolean): Promise<void> => {
-  await updateDoc(doc(db, COLLECTIONS.CORNERS, cornerId), { isPublic });
-};
-
 // ─── Asking to join a public corner ──────────────────────────────────────────
 // One request per person at corners/{id}/joinRequests/{uid}. Only the owner can approve:
 // that adds them to the corner and clears the request in one batch.

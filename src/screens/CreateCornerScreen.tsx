@@ -108,6 +108,7 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
 
           <View style={s.section}>
             <Text style={s.label}>WHO CAN SEE IT</Text>
+            <Text style={s.hint}>Choose carefully: this can't be changed after the corner is made.</Text>
             <VisibilityChoice isPublic={isPublic} onChange={changeVisibility} />
           </View>
 

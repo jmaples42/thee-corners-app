@@ -6,13 +6,12 @@ import {
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import {
-  Corner, Invite, JoinRequest, createInvites, declineInvite, setCornerPublic, approveJoinRequest,
+  Corner, Invite, JoinRequest, createInvites, declineInvite, approveJoinRequest,
   removeJoinRequest, subscribeToJoinRequests, subscribeToSentInvites,
 } from '../firebase/firestore';
 import { PRIVATE_CORNER_LIMIT, MAX_INVITES_AT_ONCE } from '../config/corners';
 import { formatPhone } from '../utils/phone';
 import InvitePicker, { Invitee, sendInviteText } from '../components/InvitePicker';
-import VisibilityChoice from '../components/VisibilityChoice';
 
 interface Props {
   corner: Corner;
@@ -37,34 +36,6 @@ export default function CornerManageScreen({ corner, currentUid, currentPhone, u
   // Private corners hold 20 including people who've been invited and haven't answered yet.
   const room = corner.isPublic ? MAX_INVITES_AT_ONCE : Math.max(0, PRIVATE_CORNER_LIMIT - members - sent.length);
   const invitePhones = sent.map(i => i.phone);
-
-  const changeVisibility = (toPublic: boolean) => {
-    if (!toPublic && members > PRIVATE_CORNER_LIMIT) {
-      Alert.alert(
-        "Can't make it private yet",
-        `Private corners hold ${PRIVATE_CORNER_LIMIT} people and this one has ${members}.`
-      );
-      return;
-    }
-    Alert.alert(
-      toPublic ? 'Make this corner public?' : 'Make this corner private?',
-      toPublic
-        ? 'Anyone in Corners will be able to find it, read its messages and drops, and ask to join. You approve who gets in.'
-        : `It leaves the public list and only members can read it. People already in stay in, and you can add up to ${PRIVATE_CORNER_LIMIT} in all.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: toPublic ? 'Make public' : 'Make private',
-          onPress: () => {
-            setCornerPublic(corner.id, toPublic).catch(e => {
-              console.error(e);
-              Alert.alert("Couldn't change it", 'Check your connection and try again.');
-            });
-          },
-        },
-      ]
-    );
-  };
 
   const decide = async (r: JoinRequest, approve: boolean) => {
     setBusy(r.uid);
@@ -128,7 +99,15 @@ export default function CornerManageScreen({ corner, currentUid, currentPhone, u
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={s.section}>
             <Text style={s.label}>WHO CAN SEE IT</Text>
-            <VisibilityChoice isPublic={corner.isPublic} onChange={changeVisibility} />
+            <View style={s.visCard}>
+              <Text style={s.visTitle}>{corner.isPublic ? 'PUBLIC' : 'PRIVATE'}</Text>
+              <Text style={s.visBody}>
+                {corner.isPublic
+                  ? 'Anyone in Corners can read it and ask to join. You approve who gets in.'
+                  : `Only people in it can see it. Up to ${PRIVATE_CORNER_LIMIT} people, you included.`}
+                {' '}This was chosen when the corner was made and can't be changed, so everyone in it knows what they signed up for.
+              </Text>
+            </View>
           </View>
 
           {(corner.isPublic || requests.length > 0) && (
@@ -213,6 +192,9 @@ const s = StyleSheet.create({
   sub: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1, marginTop: 2 },
   section: { paddingHorizontal: 20, marginTop: 28 },
   label: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 8 },
+  visCard: { borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg, padding: 14 },
+  visTitle: { fontFamily: Font.label, fontSize: 12, color: Colors.cream, letterSpacing: 1, marginBottom: 6 },
+  visBody: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, lineHeight: 21 },
   hint: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginBottom: 14, lineHeight: 21 },
   row: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,

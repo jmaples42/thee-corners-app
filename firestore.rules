@@ -194,8 +194,9 @@ service cloud.firestore {
     match /corners/{cornerId} {
       allow read: if isSignedIn() && (request.auth.uid in resource.data.memberUids
                                       || resource.data.get('isPublic', false) == true);
-      // Creator starts alone and chooses public or private; everyone else joins by accepting an
-      // invite or being approved from a request.
+      // Creator starts alone and chooses public or private, for good: nothing ever changes isPublic
+      // afterwards, so people who joined a private corner can't have it opened up. Everyone else
+      // joins by accepting an invite or being approved from a request.
       allow create: if isSignedIn()
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.ownerUid == request.auth.uid
@@ -215,11 +216,6 @@ service cloud.firestore {
           && request.resource.data.memberUids.hasAll(resource.data.memberUids)
           && request.auth.uid in request.resource.data.memberUids
           && (resource.data.get('isPublic', false) == true || request.resource.data.memberUids.size() <= 20))
-        // The owner can switch the corner between public and private (private holds at most 20).
-        || (resource.data.ownerUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isPublic'])
-          && request.resource.data.isPublic is bool
-          && (request.resource.data.isPublic || resource.data.memberUids.size() <= 20))
         // The owner can approve one person who asked to join, appended to the end of the list.
         || (resource.data.ownerUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
