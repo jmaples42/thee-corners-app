@@ -29,6 +29,8 @@ interface Props {
   // Your handle, shown on a review you write.
   username: string;
   onBack: () => void;
+  // "Drop to a corner": hands the album to the app, which asks which corner and opens the composer.
+  onDrop?: (album: AlbumSeed) => void;
 }
 
 const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -36,7 +38,7 @@ const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: 
 // A release page for an album in the catalog: cover, title, artist, label, and what Corners
 // people have said about it (one review each, which you can write, edit or delete). Also where
 // you add it to (or take it out of) your collection.
-export default function CatalogAlbumScreen({ album, uid, username, onBack }: Props) {
+export default function CatalogAlbumScreen({ album, uid, username, onBack, onDrop }: Props) {
   const [full, setFull] = useState<CatalogAlbum | null>(null);
   const [reviews, setReviews] = useState<CatalogReview[] | undefined>(undefined);
   const [pending, setPending] = useState(false);
@@ -165,6 +167,16 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack }: Pro
           <Text style={[s.collectText, owned && s.collectTextOn]}>{owned ? '✓ IN YOUR COLLECTION' : '+ ADD TO MY COLLECTION'}</Text>
         </TouchableOpacity>
 
+        {onDrop ? (
+          <TouchableOpacity
+            style={s.dropBtn}
+            onPress={() => onDrop({ id: album.id, title, artist, cover })}
+            accessibilityRole="button"
+          >
+            <Text style={s.collectText}>DROP TO A CORNER</Text>
+          </TouchableOpacity>
+        ) : null}
+
         <View style={s.divider} />
         <Text style={s.sectionLabel}>REVIEWS</Text>
 
@@ -272,6 +284,7 @@ const s = StyleSheet.create({
   tag: { borderWidth: 1, borderColor: Colors.olive, paddingHorizontal: 6, paddingVertical: 2, maxWidth: '100%' },
   tagText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
   collectBtn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: Colors.rust, paddingHorizontal: 14, paddingVertical: 10, marginTop: 18 },
+  dropBtn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 14, paddingVertical: 10, marginTop: 10 },
   collectBtnOn: { backgroundColor: Colors.rust },
   collectText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   collectTextOn: { color: Colors.onRust },

@@ -12,6 +12,7 @@ import CornersListScreen from '../screens/CornersListScreen';
 import CornerDetailScreen from '../screens/CornerDetailScreen';
 import CreateCornerScreen from '../screens/CreateCornerScreen';
 import ComposerScreen from '../screens/ComposerScreen';
+import CornerPickerSheet from '../components/CornerPickerSheet';
 import BrowseScreen from '../screens/BrowseScreen';
 import ReleaseDetailScreen from '../screens/ReleaseDetailScreen';
 import CatalogAlbumScreen, { AlbumSeed } from '../screens/CatalogAlbumScreen';
@@ -134,6 +135,10 @@ export default function AppNavigator() {
   const [finishSheet, setFinishSheet] = useState(false);
   // An album page open on top of whatever you were looking at (a profile, a search); back returns there.
   const [album, setAlbum] = useState<AlbumSeed | null>(null);
+  // Dropping an album from its page: the album waiting for a corner to be chosen, then the one the
+  // composer opens with.
+  const [pickCornerFor, setPickCornerFor] = useState<AlbumSeed | null>(null);
+  const [dropAlbum, setDropAlbum] = useState<AlbumSeed | null>(null);
 
   // An invitation link (universal link or custom scheme) sends you to Connect, where the
   // INVITATIONS card is. A cold start already lands there; this covers the app being open.
@@ -161,6 +166,9 @@ export default function AppNavigator() {
         setCornersView('list');
         setBrowseView('list');
         setSelectedCorner(null);
+        setAlbum(null);
+        setPickCornerFor(null);
+        setDropAlbum(null);
         setPendingUsername('');
         setStage('auth');
         return;
@@ -250,7 +258,33 @@ export default function AppNavigator() {
   // ── Corners stack (modal-style full screens, no tab bar) ──────────────────
 
   if (album) {
-    return <CatalogAlbumScreen album={album} uid={uid} username={profile.username} onBack={() => setAlbum(null)} />;
+    return (
+      <>
+        <CatalogAlbumScreen
+          album={album}
+          uid={uid}
+          username={profile.username}
+          onBack={() => setAlbum(null)}
+          onDrop={setPickCornerFor}
+        />
+        <CornerPickerSheet
+          visible={!!pickCornerFor}
+          uid={uid}
+          onDismiss={() => setPickCornerFor(null)}
+          onPick={corner => {
+            setDropAlbum(pickCornerFor);
+            setPickCornerFor(null);
+            setAlbum(null);
+            // The album may have been opened from a profile; the composer sits behind those.
+            setProfileOpen(false);
+            setViewing(null);
+            setSelectedCorner(corner);
+            setActiveTab('connect');
+            setCornersView('compose');
+          }}
+        />
+      </>
+    );
   }
 
   if (viewing && !profileOpen) {
@@ -299,11 +333,13 @@ export default function AppNavigator() {
         username={profile.username}
         cornerId={selectedCorner.id}
         cornerName={selectedCorner.name}
+        initialAlbum={dropAlbum}
         onPosted={() => {
+          setDropAlbum(null);
           setCornersView('detail');
           shouldOfferFinishProfile(profile).then(offer => { if (offer) setFinishSheet(true); });
         }}
-        onCancel={() => setCornersView('detail')}
+        onCancel={() => { setDropAlbum(null); setCornersView('detail'); }}
       />
     );
   }
@@ -415,6 +451,7 @@ export default function AppNavigator() {
       uid,
       openProfile: () => setProfileOpen(true),
       openPerson: (otherUid, fallbackName) => (otherUid === uid ? setProfileOpen(true) : setViewing({ uid: otherUid, fallbackName })),
+      openAlbum: setAlbum,
     }}>
       <View style={{ flex: 1, backgroundColor: Colors.background }}>
         <View style={{ flex: 1 }}>

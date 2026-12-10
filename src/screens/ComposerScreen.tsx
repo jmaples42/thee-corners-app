@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Image, TextInput, TouchableOpacity, StyleSheet,
   SafeAreaView, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator,
@@ -7,6 +7,11 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { createCornerPost, LinkMeta } from '../firebase/firestore';
 import { YOUTUBE_API_KEY } from '../config/youtube';
+import { db } from '../firebase/config';
+import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
+import { searchCatalog } from '../utils/catalogSearch';
+import { catalogDrop } from '../utils/catalogDrop';
+import type { AlbumSeed } from './CatalogAlbumScreen';
 import { fetchLinkMeta } from '../utils/linkMeta';
 import {
   YouTubeResult, YouTubeSearchError, searchYouTube, parseYouTubeId, youtubeThumbnail, fetchYouTubeOEmbed,
@@ -40,15 +45,18 @@ interface Props {
   username: string;
   cornerId: string;
   cornerName: string;
+  // Arriving from an album's page ("Drop to a corner"): that album is already picked.
+  initialAlbum?: AlbumSeed | null;
   onPosted: () => void;
   onCancel: () => void;
 }
 
 export default function ComposerScreen({
-  currentUid, username, cornerId, cornerName, onPosted, onCancel,
+  currentUid, username, cornerId, cornerName, initialAlbum, onPosted, onCancel,
 }: Props) {
-  const [link, setLink] = useState('');
-  const [linkMeta, setLinkMeta] = useState<LinkMeta | null>(null);
+  const start = initialAlbum ? catalogDrop(initialAlbum) : null;
+  const [link, setLink] = useState(start?.link ?? '');
+  const [linkMeta, setLinkMeta] = useState<LinkMeta | null>(start?.linkMeta ?? null);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [posted, setPosted] = useState(false);
@@ -58,6 +66,27 @@ export default function ComposerScreen({
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const linkSeq = useRef(0);
+
+  // Corners' own catalog: loaded once (the screens that use it share the cached copy) and searched
+  // on the phone as you type, so it costs nothing per keystroke.
+  const [catalog, setCatalog] = useState<CatalogAlbum[]>([]);
+  const [catQuery, setCatQuery] = useState('');
+  useEffect(() => {
+    let live = true;
+    loadCatalog(db).then(c => { if (live) setCatalog(c); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const catResults = useMemo(() => searchCatalog(catalog, catQuery, 5), [catalog, catQuery]);
+
+  const pickAlbum = (a: CatalogAlbum) => {
+    ++linkSeq.current;
+    const d = catalogDrop({ id: a.id, title: a.title, artist: a.artist, cover: a.cover });
+    setLink(d.link);
+    setLinkMeta(d.linkMeta);
+    setCatQuery('');
+    setResults(null);
+    setQuery('');
+  };
 
   const handleLinkChange = (val: string) => {
     setLink(val);
@@ -167,6 +196,34 @@ export default function ComposerScreen({
         </View>
 
         <ScrollView style={s.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <View style={s.section}>
+            <Text style={s.label}>FROM THE CORNERS CATALOG</Text>
+            <Text style={s.hint}>Drop a classic: it opens its page in the app.</Text>
+            <TextInput
+              style={s.linkInput}
+              value={catQuery}
+              onChangeText={setCatQuery}
+              placeholder="Album or artist..."
+              placeholderTextColor={Colors.mutedText}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+            {catQuery.trim() !== '' && catResults.length === 0 && (
+              <Text style={s.searchError}>Not in the catalog. Try a link or a YouTube search below.</Text>
+            )}
+            {catResults.map(a => (
+              <TouchableOpacity key={a.id} style={s.result} onPress={() => pickAlbum(a)} activeOpacity={0.75}>
+                {a.cover
+                  ? <Image source={{ uri: a.cover }} style={s.albumThumb} />
+                  : <View style={s.albumThumb} />}
+                <View style={s.resultMeta}>
+                  <Text style={s.resultTitle} numberOfLines={2}>{a.title}</Text>
+                  <Text style={s.resultChannel} numberOfLines={1}>{a.artist.toUpperCase()}{a.year ? `  ·  ${a.year}` : ''}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           {!!YOUTUBE_API_KEY && (
             <View style={s.section}>
               <Text style={s.label}>SEARCH YOUTUBE</Text>
@@ -213,7 +270,7 @@ export default function ComposerScreen({
             <Text style={s.hint}>Spotify · Bandcamp · YouTube · SoundCloud</Text>
             <TextInput
               style={s.linkInput}
-              value={link}
+              value={linkMeta?.source === 'corners' ? '' : link}
               onChangeText={handleLinkChange}
               placeholder="Paste a link..."
               placeholderTextColor={Colors.mutedText}
@@ -226,7 +283,7 @@ export default function ComposerScreen({
           {linkMeta && (
             <View style={s.preview}>
               {linkMeta.thumbnail ? (
-                <Image source={{ uri: linkMeta.thumbnail }} style={s.previewThumb} />
+                <Image source={{ uri: linkMeta.thumbnail }} style={linkMeta.source === 'corners' ? s.previewCover : s.previewThumb} />
               ) : (
                 <View style={s.previewArt}>
                   <Text style={s.previewArtText}>{linkMeta.source[0].toUpperCase()}</Text>
@@ -235,7 +292,7 @@ export default function ComposerScreen({
               <View style={s.previewMeta}>
                 <Text style={s.previewTitle} numberOfLines={2}>{linkMeta.title}</Text>
                 <Text style={s.previewSource}>
-                  {linkMeta.source.toUpperCase()}{linkMeta.channel ? `  ·  ${linkMeta.channel.toUpperCase()}` : ''}
+                  {linkMeta.source === 'corners' ? 'CORNERS CATALOG' : linkMeta.source.toUpperCase()}{linkMeta.channel ? `  ·  ${linkMeta.channel.toUpperCase()}` : ''}
                 </Text>
               </View>
             </View>
@@ -307,6 +364,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginRight: 12,
   },
   previewArtText: { fontFamily: Font.display, fontSize: 20, color: Colors.olive },
+  previewCover: { width: 48, height: 48, marginRight: 12, backgroundColor: Colors.cardBg },
   previewThumb: { width: 85, height: 48, marginRight: 12, backgroundColor: Colors.cardBg },
   previewMeta: { flex: 1 },
   searchRow: { flexDirection: 'row', gap: 8 },
@@ -318,6 +376,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10,
     borderBottomWidth: 1, borderBottomColor: Colors.border,
   },
+  albumThumb: { width: 63, height: 63, backgroundColor: Colors.cardBg },
   resultThumb: { width: 112, height: 63, backgroundColor: Colors.cardBg },
   resultMeta: { flex: 1 },
   resultTitle: { fontFamily: Font.body, fontSize: 15, color: Colors.cream, lineHeight: 21 },

@@ -64,8 +64,11 @@ export interface LinkMeta {
   title: string;
   thumbnail?: string;
   channel?: string;
-  source: 'spotify' | 'bandcamp' | 'youtube' | 'soundcloud' | 'other';
+  // 'corners' is an album from Corners' own catalog: no outside link, tapping it opens the album's
+  // page in the app (albumId is its catalog id, and channel carries the artist).
+  source: 'spotify' | 'bandcamp' | 'youtube' | 'soundcloud' | 'corners' | 'other';
   url: string;
+  albumId?: string;
 }
 
 export type PostTag = 'On Rotation' | 'Digging This Week' | 'Recent Discovery';

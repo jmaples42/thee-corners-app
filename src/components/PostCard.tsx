@@ -19,6 +19,7 @@ const SOURCE_COLORS: Record<string, string> = {
   bandcamp: '#1da0c3',
   youtube: '#FF0000',
   soundcloud: '#FF5500',
+  corners: Colors.rust,
   other: Colors.mutedText,
 };
 
@@ -47,6 +48,7 @@ export default function PostCard({
   const handle = author?.username ?? post.username;
   const meta = post.linkMeta;
   const videoId = meta.source === 'youtube' ? parseYouTubeId(post.link) : null;
+  const isAlbum = meta.source === 'corners' && !!meta.albumId;
 
   // Older Spotify/SoundCloud/Bandcamp posts were saved with the URL's last segment as the title
   // and no art; look both up now instead of rewriting other people's posts.
@@ -101,9 +103,11 @@ export default function PostCard({
         <TouchableOpacity
           style={pc.linkCard}
           activeOpacity={0.75}
-          onPress={() => Linking.openURL(post.link)}
-          accessibilityRole="link"
-          accessibilityLabel={`Open ${title} in ${meta.source}`}
+          onPress={() => (isAlbum
+            ? me?.openAlbum({ id: meta.albumId!, title: meta.title, artist: meta.channel ?? '', cover: meta.thumbnail })
+            : Linking.openURL(post.link))}
+          accessibilityRole={isAlbum ? 'button' : 'link'}
+          accessibilityLabel={isAlbum ? `Open ${title} by ${meta.channel ?? 'unknown artist'}` : `Open ${title} in ${meta.source}`}
         >
           {thumbnail ? (
             <Image source={{ uri: thumbnail }} style={pc.linkArt} />
@@ -114,11 +118,12 @@ export default function PostCard({
           )}
           <View style={pc.linkMeta}>
             <Text style={pc.linkTitle} numberOfLines={2}>{title}</Text>
+            {isAlbum && !!meta.channel && <Text style={pc.linkArtist} numberOfLines={1}>{meta.channel}</Text>}
             <View style={[pc.sourceBadge, { borderColor: SOURCE_COLORS[meta.source] }]}>
-              <Text style={pc.sourceText}>{meta.source.toUpperCase()}</Text>
+              <Text style={pc.sourceText}>{isAlbum ? 'CORNERS CATALOG' : meta.source.toUpperCase()}</Text>
             </View>
           </View>
-          <Ionicons name="open-outline" size={18} color={Colors.mutedText} style={pc.openIcon} />
+          {!isAlbum && <Ionicons name="open-outline" size={18} color={Colors.mutedText} style={pc.openIcon} />}
         </TouchableOpacity>
       )}
 
@@ -170,6 +175,7 @@ const pc = StyleSheet.create({
   linkArtText: { fontFamily: Font.display, fontSize: 22, color: Colors.olive },
   linkMeta: { flex: 1, justifyContent: 'space-between' },
   linkTitle: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 23 },
+  linkArtist: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 2 },
   sourceBadge: { borderWidth: 1.5, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start', marginTop: 6 },
   sourceText: { fontFamily: Font.label, fontSize: 12, letterSpacing: 1, color: Colors.cream },
   openIcon: { marginLeft: 10 },
