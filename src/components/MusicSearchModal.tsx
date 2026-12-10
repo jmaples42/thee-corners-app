@@ -151,7 +151,7 @@ export default function MusicSearchModal(props: Props) {
     }
   };
 
-  const pick = async (h: Hit) => {
+  const pick = async (h: Hit, inCatalog: boolean) => {
     if (isTaken(h.id) || busy) return;
     if (props.mode === 'artist') {
       props.onPick(h as ArtistHit);
@@ -161,6 +161,14 @@ export default function MusicSearchModal(props: Props) {
     try {
       await props.onPick(h as AlbumHit);
       setAdded(a => [...a, h.id]);
+      // An album the catalog doesn't have is quietly suggested for it too (the same private note the
+      // SUGGEST link sends), so what people collect reaches the catalog editor without another tap.
+      const album = h as AlbumHit;
+      if (uid && !inCatalog && album.kind !== 'single') {
+        suggestAlbum(db, uid, album)
+          .then(key => setSuggested(set => new Set(set).add(key)))
+          .catch(() => {});   // best effort: adding to the collection already worked
+      }
     } catch {
       // The caller says why; the row just stays tappable.
     } finally {
@@ -226,7 +234,7 @@ export default function MusicSearchModal(props: Props) {
               return (
                 <TouchableOpacity
                   style={[s.row, taken && s.rowTaken]}
-                  onPress={() => pick(item)}
+                  onPress={() => pick(item, r.inCatalog)}
                   disabled={taken}
                   accessibilityRole="button"
                   accessibilityLabel={taken ? `${name}, already ${mode === 'artist' ? 'pinned' : 'added'}` : `${mode === 'artist' ? 'Pick' : 'Add'} ${name}`}
