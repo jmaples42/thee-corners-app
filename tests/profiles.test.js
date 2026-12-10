@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, collectionGroup, query, where, orderBy } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collectionGroup, query, where, orderBy, arrayUnion, arrayRemove } = require('firebase/firestore');
 
 const out = path.join(__dirname, '.build');
 try {
@@ -353,4 +353,53 @@ test('catalog suggestions: private to the person, one per album, well formed', a
   await assertFails(setDoc(col('missing_time'), { title: 'T', artist: 'A' }));
   // You can take one back.
   await assertSucceeds(deleteDoc(mine));
+});
+
+test('album review reactions: anyone signed in can add or remove only their own', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, 'catalog', 'abc'), { title: 'Blue', artist: 'Joni Mitchell', year: 1971, rank: 3 });
+    await setDoc(doc(f, 'catalog', 'abc', 'reviews', A.uid), { uid: A.uid, username: 'alice_b', text: 'One', createdAt: 1 });
+  });
+  const ref = u => doc(as(u), 'catalog', 'abc', 'reviews', A.uid);
+  // B reacts (the doc had no reactions yet).
+  await assertSucceeds(updateDoc(ref(B), { 'reactions.🔥': arrayUnion(B.uid) }));
+  // B cannot add someone else's uid, or remove someone else's reaction, or use another emoji.
+  await assertFails(updateDoc(ref(B), { 'reactions.🌙': arrayUnion(A.uid) }));
+  await assertFails(updateDoc(ref(B), { 'reactions.💩': arrayUnion(B.uid) }));
+  await assertSucceeds(updateDoc(ref(A), { 'reactions.🔥': arrayUnion(A.uid) }));
+  await assertFails(updateDoc(ref(B), { 'reactions.🔥': arrayRemove(A.uid) }));
+  // B takes their own back; reactions can't ride along with other fields.
+  await assertSucceeds(updateDoc(ref(B), { 'reactions.🔥': arrayRemove(B.uid) }));
+  await assertFails(updateDoc(ref(B), { 'reactions.🔥': arrayUnion(B.uid), text: 'hijack' }));
+  // Only the author can still change the text.
+  await assertFails(updateDoc(ref(B), { text: 'hijack' }));
+  await assertSucceeds(updateDoc(ref(A), { text: 'edited', editedAt: 5 }));
+  assert.equal((await getDoc(ref(A))).data().reactions['🔥'].includes(A.uid), true);
+});
+
+test('reports: private, one per item, only for things that exist', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, 'catalog', 'abc'), { title: 'Blue', artist: 'Joni Mitchell', year: 1971, rank: 3 });
+    await setDoc(doc(f, 'catalog', 'abc', 'reviews', A.uid), { uid: A.uid, username: 'alice_b', text: 'One', createdAt: 1 });
+    await setDoc(doc(f, 'releases', 'r1', 'comments', 'c1'), { releaseId: 'r1', uid: A.uid, username: 'alice_b', text: 'Hi', createdAt: 4 });
+  });
+  const mine = k => doc(as(B), 'profiles', B.uid, 'reports', k);
+  const album = { kind: 'album', parentId: 'abc', targetId: A.uid, authorUid: A.uid, text: 'One', reason: 'spam', createdAt: 9 };
+  await assertSucceeds(setDoc(mine('album_abc_' + A.uid), album));
+  await assertSucceeds(getDoc(mine('album_abc_' + A.uid)));
+  await assertSucceeds(setDoc(mine('release_r1_c1'), { kind: 'release', parentId: 'r1', targetId: 'c1', authorUid: A.uid, text: 'Hi', reason: 'abuse', createdAt: 9 }));
+  // Not other people's reports; not signed out.
+  await assertFails(getDoc(doc(as(A), 'profiles', B.uid, 'reports', 'album_abc_' + A.uid)));
+  await assertFails(setDoc(doc(as(A), 'profiles', B.uid, 'reports', 'x1'), album));
+  // Reporting twice, editing or withdrawing a report: refused.
+  await assertFails(setDoc(mine('album_abc_' + A.uid), { ...album, reason: 'other' }));
+  await assertFails(deleteDoc(mine('album_abc_' + A.uid)));
+  // Must be well formed and point at something real.
+  await assertFails(setDoc(mine('missing'), { ...album, targetId: 'nobody' }));
+  await assertFails(setDoc(mine('r2'), { ...album, reason: 'dislike' }));
+  await assertFails(setDoc(mine('r3'), { ...album, kind: 'post' }));
+  await assertFails(setDoc(mine('r4'), { ...album, extra: 1 }));
+  await assertFails(setDoc(mine('r5'), { ...album, text: 'x'.repeat(1001) }));
 });

@@ -333,6 +333,77 @@ function dismissSuggestions(keys) {
   return { ok: true };
 }
 
+// ── Reports from the app ────────────────────────────────────────────────────────────────────
+// People report reviews (of catalog albums) and comments (on weekly releases) from the app; each is
+// saved at profiles/{uid}/reports/{key}. This gathers them per item with the item as it reads now,
+// so you can remove it or leave it. Items that are already gone drop out on their own.
+const reportTarget = (db, r) => (r.kind === 'album'
+  ? db.doc(`catalog/${r.parentId}/reviews/${r.targetId}`)
+  : db.doc(`releases/${r.parentId}/comments/${r.targetId}`));
+const groupKey = r => `${r.kind}/${r.parentId}/${r.targetId}`;
+const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+async function loadReports() {
+  bucket();
+  const db = require('firebase-admin').firestore();
+  const dismissed = new Set(readJson(FILES.reportsDismissed, []));
+  const snap = await db.collectionGroup('reports').get();
+  const groups = new Map();
+  for (const d of snap.docs) {
+    const r = d.data();
+    if (!['album', 'release'].includes(r.kind) || !SAFE_ID.test(r.parentId || '') || !SAFE_ID.test(r.targetId || '')) continue;
+    const k = groupKey(r);
+    if (dismissed.has(k)) continue;
+    const g = groups.get(k) || { key: k, kind: r.kind, parentId: r.parentId, targetId: r.targetId, authorUid: r.authorUid, snapshot: r.text, reasons: {}, count: 0, latest: 0 };
+    g.count += 1;
+    g.reasons[r.reason] = (g.reasons[r.reason] || 0) + 1;
+    g.latest = Math.max(g.latest, Number(r.createdAt) || 0);
+    groups.set(k, g);
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    const live = await reportTarget(db, g).get();
+    if (!live.exists) continue;   // already removed (by you, or by its author)
+    const author = await db.doc(`profiles/${g.authorUid}`).get().catch(() => null);
+    let about = '';
+    if (g.kind === 'album') {
+      const a = base().find(x => x.id === g.parentId);
+      about = a ? `${a.artist} — ${a.title}` : g.parentId;
+    } else {
+      const rel = await db.doc(`releases/${g.parentId}`).get().catch(() => null);
+      about = rel && rel.exists ? `${rel.data().artist || ''} — ${rel.data().title || g.parentId}` : g.parentId;
+    }
+    out.push({ ...g, text: String(live.data().text || ''), edited: String(live.data().text || '') !== g.snapshot,
+      author: author && author.exists ? author.data().username : g.authorUid, about });
+  }
+  out.sort((a, b) => b.count - a.count || b.latest - a.latest);
+  return { reports: out };
+}
+
+// Removes the reported item and the reports about it.
+async function removeReported(body) {
+  const r = { kind: body.kind, parentId: body.parentId, targetId: body.targetId };
+  if (!['album', 'release'].includes(r.kind) || !SAFE_ID.test(r.parentId || '') || !SAFE_ID.test(r.targetId || '')) throw new Error('Bad report');
+  bucket();
+  const admin = require('firebase-admin');
+  const db = admin.firestore();
+  const ref = reportTarget(db, r);
+  if ((await ref.get()).exists) {
+    await ref.delete();
+    if (r.kind === 'release') await db.doc(`releases/${r.parentId}`).update({ commentCount: admin.firestore.FieldValue.increment(-1) });
+  }
+  const snap = await db.collectionGroup('reports').get();
+  await Promise.all(snap.docs.filter(d => groupKey(d.data()) === groupKey(r)).map(d => d.ref.delete()));
+  return { ok: true };
+}
+
+function dismissReport(key) {
+  const set = new Set(readJson(FILES.reportsDismissed, []));
+  if (typeof key === 'string') set.add(key);
+  writeJson(FILES.reportsDismissed, [...set]);
+  return { ok: true };
+}
+
 // ── Uploading a file you drop in ────────────────────────────────────────────────────────────
 let adminApp;
 function bucket() {
@@ -416,6 +487,7 @@ const server = http.createServer(async (req, res) => {
       const rows = mergeOverrides(base(), ov).map(r => ({ ...r, overridden: Object.keys(ov[r.id] || {}) }));
       return send(res, 200, { albums: rows, dirty: dirtyIds() });
     }
+    if (req.method === 'GET' && url.pathname === '/api/reports') return send(res, 200, await loadReports());
     if (req.method === 'GET' && url.pathname === '/api/suggestions') return send(res, 200, await loadSuggestions());
     if (req.method === 'GET' && url.pathname === '/api/mb-search') {
       return send(res, 200, { results: await searchMusicBrainz(url.searchParams.get('title'), url.searchParams.get('artist')) });
@@ -427,6 +499,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (url.pathname === '/api/import/fetch') return send(res, 200, await importEntries(body));
       if (url.pathname === '/api/import/match') return send(res, 200, await matchEntry(body.entry, Number(body.year) || (body.anyYear ? 0 : new Date().getFullYear())));
+      if (url.pathname === '/api/reports/remove') return send(res, 200, await removeReported(body));
+      if (url.pathname === '/api/reports/dismiss') return send(res, 200, dismissReport(body.key));
       if (url.pathname === '/api/suggestions/dismiss') return send(res, 200, dismissSuggestions(body.keys || []));
       if (url.pathname === '/api/import/commit') return send(res, 200, { ...addMany(body.items || [], body.list), dirty: dirtyIds() });
       if (url.pathname === '/api/save') return send(res, 200, { album: saveOverride(body.id, body.patch || {}), dirty: dirtyIds() });

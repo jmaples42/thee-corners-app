@@ -333,6 +333,7 @@ export default function AppNavigator() {
         username={profile.username}
         cornerId={selectedCorner.id}
         cornerName={selectedCorner.name}
+        memberUids={selectedCorner.memberUids}
         initialAlbum={dropAlbum}
         onPosted={() => {
           setDropAlbum(null);

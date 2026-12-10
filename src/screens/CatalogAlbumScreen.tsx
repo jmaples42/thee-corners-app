@@ -8,8 +8,12 @@ import { Font } from '../theme/typography';
 import { db } from '../firebase/config';
 import {
   CatalogAlbum, CatalogReview, REVIEW_MAX, cleanReview, loadCatalog, subscribeToCatalogReviews,
-  createCatalogReview, updateCatalogReview, deleteCatalogReview,
+  createCatalogReview, updateCatalogReview, deleteCatalogReview, toggleCatalogReviewReaction,
 } from '../firebase/catalog';
+import { reportContent, reportKey } from '../firebase/reports';
+import { useReported } from '../hooks/useReported';
+import { promptReport } from '../utils/reportPrompt';
+import ReactionStrip from '../components/ReactionStrip';
 import { addToCollection, removeFromCollection } from '../firebase/profiles';
 import { useCollection } from '../hooks/useCollection';
 import { useProfile } from '../hooks/useProfile';
@@ -51,6 +55,8 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack, onDro
   const wantScroll = useRef(false);
   const collection = useCollection(uid);
   const owned = (collection ?? []).some(a => a.id === album.id);
+  // Reviews you reported stay out of sight.
+  const reported = useReported(uid);
 
   useEffect(() => {
     let live = true;
@@ -223,14 +229,14 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack, onDro
           </View>
         ) : null}
 
-        {mine && !writing ? <ReviewRow review={mine} you onEdit={startWriting} onDelete={removeMine} /> : null}
+        {mine && !writing ? <ReviewRow review={mine} albumId={album.id} uid={uid} you onEdit={startWriting} onDelete={removeMine} /> : null}
 
         {reviews === undefined ? (
           <ActivityIndicator color={Colors.amber} style={{ marginTop: 16 }} />
         ) : reviews.length === 0 && !writing ? (
           <Text style={s.empty}>No reviews yet.</Text>
         ) : (
-          others.map(r => <ReviewRow key={r.id} review={r} />)
+          others.filter(r => !reported.has(reportKey('album', album.id, r.id))).map(r => <ReviewRow key={r.id} review={r} albumId={album.id} uid={uid} />)
         )}
       </ScrollView>
       </KeyboardAvoidingView>
@@ -239,9 +245,14 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack, onDro
 }
 
 // One review. The handle is read live, so a changed handle shows up here too.
-function ReviewRow({ review, you, onEdit, onDelete }: { review: CatalogReview; you?: boolean; onEdit?: () => void; onDelete?: () => void }) {
+function ReviewRow({ review, albumId, uid, you, onEdit, onDelete }: {
+  review: CatalogReview; albumId: string; uid: string; you?: boolean; onEdit?: () => void; onDelete?: () => void;
+}) {
   const profile = useProfile(review.uid);
   const name = profile?.username ?? review.username;
+  const report = () => promptReport(async reason => {
+    await reportContent(db, uid, { kind: 'album', parentId: albumId, targetId: review.id, authorUid: review.uid, text: review.text, reason });
+  });
   return (
     <View style={s.review}>
       <Text style={s.reviewUser}>
@@ -249,12 +260,23 @@ function ReviewRow({ review, you, onEdit, onDelete }: { review: CatalogReview; y
         <Text style={s.reviewDate}>  ·  {when(review.createdAt)}{review.editedAt ? '  ·  edited' : ''}</Text>
       </Text>
       <Text style={s.reviewText}>{review.text}</Text>
+      <ReactionStrip
+        reactions={review.reactions ?? {}}
+        currentUid={uid}
+        onToggle={(emoji, has) => { toggleCatalogReviewReaction(db, albumId, review.id, emoji, uid, has).catch(() => {}); }}
+      />
       {you ? (
         <View style={s.reviewActions}>
           <TouchableOpacity onPress={onEdit} hitSlop={hit} accessibilityRole="button"><Text style={s.actionText}>EDIT</Text></TouchableOpacity>
           <TouchableOpacity onPress={onDelete} hitSlop={hit} accessibilityRole="button"><Text style={s.actionText}>DELETE</Text></TouchableOpacity>
         </View>
-      ) : null}
+      ) : (
+        <View style={s.reviewActions}>
+          <TouchableOpacity onPress={report} hitSlop={hit} accessibilityRole="button" accessibilityLabel={`Report ${name}'s review`}>
+            <Text style={s.reportText}>REPORT</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
@@ -285,6 +307,7 @@ const s = StyleSheet.create({
   tagText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
   collectBtn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: Colors.rust, paddingHorizontal: 14, paddingVertical: 10, marginTop: 18 },
   dropBtn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 14, paddingVertical: 10, marginTop: 10 },
+  reportText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   collectBtnOn: { backgroundColor: Colors.rust },
   collectText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   collectTextOn: { color: Colors.onRust },

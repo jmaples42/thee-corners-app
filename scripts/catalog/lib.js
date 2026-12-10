@@ -11,6 +11,7 @@ const FILES = {
   labels: path.join(DIR, 'labels.json'),        // record labels looked up by labels.js ({ id: label|null })
   missing: path.join(DIR, 'missing-covers.txt'),
   dismissed: path.join(DIR, 'suggestions-dismissed.json'),  // suggestion keys you chose to ignore
+  reportsDismissed: path.join(DIR, 'reports-dismissed.json'),  // reports you looked at and left alone
   state: path.join(DIR, '.editor-state.json'),  // gitignored: edits not yet published
 };
 

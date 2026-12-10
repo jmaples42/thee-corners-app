@@ -17,6 +17,7 @@
     "catalog:edit": "node scripts/catalog/editor.js",
     "test:search": "node --test tests/catalogSearch.test.js",
     "test:import": "node --test tests/importParse.test.js",
+    "test:mentions": "node --test tests/mentions.test.js",
     "catalog:labels": "node scripts/catalog/labels.js"
   },
   "dependencies": {

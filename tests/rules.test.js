@@ -119,3 +119,26 @@ test('existing behavior: only members can read a corner', async () => {
   await assertSucceeds(getDoc(doc(as(A), 'corners', CORNER)));
   await assertFails(getDoc(doc(as(C), 'corners', CORNER)));
 });
+
+test('@mentions: a message or drop can tag corner members, nobody else, at most five', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { memberUids: [A.uid, B.uid] });
+  });
+  const posts = (u) => collection(as(u), 'corners', CORNER, 'posts');
+  const base = (extra = {}) => ({ cornerId: CORNER, uid: A.uid, username: 'alice', text: 'hey @bob', kind: 'text', reactions: {}, createdAt: 1, ...extra });
+  const add = (u, data) => setDoc(doc(posts(u)), data);
+  // Tagging a member, tagging no one, and a drop that tags a member all work.
+  await assertSucceeds(add(A, base({ mentions: [B.uid] })));
+  await assertSucceeds(add(A, base()));
+  await assertSucceeds(add(A, { ...base({ mentions: [B.uid], link: 'https://x.test', linkMeta: { title: 't', source: 'other', url: 'https://x.test' } }), kind: 'drop' }));
+  // Someone outside the corner can't be tagged (that would be a way to ping strangers).
+  await assertFails(add(A, base({ mentions: [C.uid] })));
+  await assertFails(add(A, base({ mentions: [B.uid, C.uid] })));
+  // Not a list, or too many.
+  await assertFails(add(A, base({ mentions: B.uid })));
+  await assertFails(add(A, base({ mentions: [A.uid, B.uid, A.uid, B.uid, A.uid, B.uid] })));
+  // Tags can't be added to a message afterwards (only reactions change).
+  const ref = doc(posts(A));
+  await assertSucceeds(setDoc(ref, base()));
+  await assertFails(updateDoc(ref, { mentions: [B.uid] }));
+});

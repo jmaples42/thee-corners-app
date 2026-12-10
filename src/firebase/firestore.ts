@@ -88,6 +88,8 @@ export interface Post {
   createdAt: number;
   // Posts made before the chat rebuild have no kind; they are all drops.
   kind?: 'drop';
+  // Members of the corner tagged with @handle in the note.
+  mentions?: string[];
 }
 
 // A plain chat message. It lives in the same `posts` subcollection as drops (so the same
@@ -101,6 +103,8 @@ export interface TextMessage {
   kind: 'text';
   reactions: Record<string, string[]>;
   createdAt: number;
+  // Members of the corner tagged with @handle in the text.
+  mentions?: string[];
 }
 
 export type Message = Post | TextMessage;
@@ -248,13 +252,14 @@ export const subscribeToCornerPosts = (
 
 export const createCornerMessage = async (
   cornerId: string,
-  message: Pick<TextMessage, 'uid' | 'username' | 'text'>
+  message: Pick<TextMessage, 'uid' | 'username' | 'text' | 'mentions'>
 ): Promise<void> => {
   await addDoc(collection(db, COLLECTIONS.CORNERS, cornerId, 'posts'), {
     cornerId,
     uid: message.uid,
     username: message.username,
     text: message.text,
+    ...(message.mentions?.length ? { mentions: message.mentions } : {}),
     kind: 'text',
     reactions: {},
     createdAt: Date.now(),

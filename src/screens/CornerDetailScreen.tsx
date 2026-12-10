@@ -9,6 +9,9 @@ import {
   Corner, Message, TextMessage, isTextMessage, subscribeToCornerMessages, createCornerMessage,
 } from '../firebase/firestore';
 import PostCard from '../components/PostCard';
+import MentionText from '../components/MentionText';
+import MentionSuggestions from '../components/MentionSuggestions';
+import { Person, mentionedUids } from '../utils/mentions';
 import Avatar from '../components/Avatar';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
@@ -68,7 +71,7 @@ function TextRow({ message, showHeader }: { message: TextMessage; showHeader: bo
             <Text style={s.msgTime}>{timeAgo(message.createdAt)}</Text>
           </TouchableOpacity>
         ) : null}
-        <Text style={s.msgText}>{message.text}</Text>
+        <MentionText text={message.text} mentions={message.mentions} style={s.msgText} />
       </View>
     </View>
   );
@@ -85,6 +88,8 @@ interface Props {
 export default function CornerDetailScreen({ corner, currentUid, username, onBack, onCompose }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
+  // People picked from the @ suggestions while typing (only the ones still in the text are tagged).
+  const [picked, setPicked] = useState<Person[]>([]);
 
   useEffect(() => {
     const unsub = subscribeToCornerMessages(corner.id, setMessages);
@@ -94,8 +99,10 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
   const send = () => {
     const text = draft.trim();
     if (!text) return;
+    const mentions = mentionedUids(text, picked);
     setDraft('');
-    createCornerMessage(corner.id, { uid: currentUid, username, text }).catch(() => setDraft(d => d || text));
+    setPicked([]);
+    createCornerMessage(corner.id, { uid: currentUid, username, text, mentions }).catch(() => setDraft(d => d || text));
   };
 
   return (
@@ -143,6 +150,13 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
           }
         />
 
+        <MentionSuggestions
+          text={draft}
+          memberUids={corner.memberUids}
+          selfUid={currentUid}
+          onChangeText={setDraft}
+          onPick={p => setPicked(list => (list.some(x => x.uid === p.uid) ? list : [...list, p]))}
+        />
         <View style={s.inputBar}>
           <TouchableOpacity style={s.dropBtn} onPress={onCompose} accessibilityLabel="Drop a link" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Text style={s.dropBtnText}>+</Text>

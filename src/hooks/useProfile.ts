@@ -45,3 +45,26 @@ export function useProfile(uid: string): PublicProfile | null | undefined {
   }, [uid]);
   return profile;
 }
+
+// Several people at once (a corner's members, the people a message tags): same cache and updates as
+// useProfile, for a list whose length isn't fixed. Missing profiles are simply left out.
+export function useProfiles(uids: string[]): PublicProfile[] {
+  const key = uids.join(',');
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const onPrimed = (p: PublicProfile) => { if (uids.includes(p.uid)) bump(n => n + 1); };
+    listeners.add(onPrimed);
+    let live = true;
+    uids.filter(u => !cache.has(u)).forEach(u => {
+      let p = inflight.get(u);
+      if (!p) { p = getProfile(db, u).catch(() => null); inflight.set(u, p); }
+      p.then(r => {
+        inflight.delete(u);
+        if (r) cache.set(u, r);
+        if (live) bump(n => n + 1);
+      });
+    });
+    return () => { live = false; listeners.delete(onPrimed); };
+  }, [key]);
+  return uids.map(u => cache.get(u)).filter((p): p is PublicProfile => !!p);
+}

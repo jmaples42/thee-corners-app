@@ -1,5 +1,5 @@
 import {
-  Firestore, collection, collectionGroup, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where,
+  Firestore, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 
 // One album in Corners' own catalog (catalog/{id}, built by scripts/catalog). Readable by any
@@ -27,6 +27,8 @@ export interface CatalogReview {
   text: string;
   createdAt: number;
   editedAt?: number;
+  // emoji -> uids of the people who chose it
+  reactions?: Record<string, string[]>;
 }
 
 // A review plus the album it is about (the id of the catalog doc it sits under).
@@ -56,6 +58,15 @@ export async function createCatalogReview(db: Firestore, albumId: string, uid: s
 
 export async function updateCatalogReview(db: Firestore, albumId: string, uid: string, text: string): Promise<void> {
   await updateDoc(doc(db, 'catalog', albumId, 'reviews', uid), { text: cleanReview(text), editedAt: Date.now() });
+}
+
+// Add or take back your own reaction on someone's review (the rules allow only your own uid).
+export async function toggleCatalogReviewReaction(
+  db: Firestore, albumId: string, reviewId: string, emoji: string, uid: string, hasReacted: boolean,
+): Promise<void> {
+  await updateDoc(doc(db, 'catalog', albumId, 'reviews', reviewId), {
+    [`reactions.${emoji}`]: hasReacted ? arrayRemove(uid) : arrayUnion(uid),
+  });
 }
 
 export async function deleteCatalogReview(db: Firestore, albumId: string, uid: string): Promise<void> {

@@ -20,6 +20,7 @@ import Avatar from '../components/Avatar';
 import CommentCard from '../components/CommentCard';
 import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
 import { reviewTimeline } from '../utils/reviewTimeline';
+import { useReported } from '../hooks/useReported';
 import SectionHeader from '../components/SectionHeader';
 import FavoriteArtists from '../components/FavoriteArtists';
 import CollectionGrid from '../components/CollectionGrid';
@@ -51,7 +52,8 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
   // ── What you've done: your drops and your reviews ─────────────────────────
   const uid = profile.uid;
   const { reviews, releases, loading, catalogReviews, albums } = useReviewsBy(uid);
-  const timeline = reviewTimeline(reviews, catalogReviews);
+  const reported = useReported(uid);
+  const timeline = reviewTimeline(reviews, catalogReviews, reported);
   const { shared: myCorners, drops } = usePersonDrops(uid);
   const cornerName = (id: string) => myCorners?.find(c => c.id === id)?.name ?? '';
   const [allDrops, setAllDrops] = useState(false);

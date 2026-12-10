@@ -9,6 +9,7 @@ import PostCard from '../components/PostCard';
 import CommentCard from '../components/CommentCard';
 import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
 import { reviewTimeline } from '../utils/reviewTimeline';
+import { useReported } from '../hooks/useReported';
 import { useMe } from '../hooks/useMe';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
@@ -37,7 +38,8 @@ export default function PersonScreen({
   const me = useMe();
   const { shared, drops } = usePersonDrops(uid);
   const { reviews, releases, catalogReviews, albums } = useReviewsBy(uid);
-  const timeline = reviewTimeline(reviews, catalogReviews);
+  const reported = useReported(me?.uid ?? '');
+  const timeline = reviewTimeline(reviews, catalogReviews, reported);
   const cornerName = (id: string) => shared?.find(c => c.id === id)?.name ?? '';
   const collection = useCollection(uid);
   const favorites = profile?.favoriteArtists ?? [];

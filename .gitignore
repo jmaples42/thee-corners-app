@@ -62,3 +62,4 @@ tests/.build-handles/
 scripts/catalog/.cache.json
 scripts/catalog/.editor-state.json
 tests/.build-search/
+tests/.build-mentions/

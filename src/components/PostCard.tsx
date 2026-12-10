@@ -6,6 +6,7 @@ import { Font } from '../theme/typography';
 import { Post, toggleReaction } from '../firebase/firestore';
 import YouTubeTile from './YouTubeTile';
 import Avatar from './Avatar';
+import MentionText from './MentionText';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
 import { parseYouTubeId } from '../utils/youtube';
@@ -127,7 +128,7 @@ export default function PostCard({
         </TouchableOpacity>
       )}
 
-      <Text style={pc.note}>{post.text}</Text>
+      <MentionText text={post.text} mentions={post.mentions} style={pc.note} />
 
       <View style={pc.reactionStrip}>
         {REACTIONS.map(emoji => {

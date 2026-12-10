@@ -8,6 +8,10 @@ import { useMe } from '../hooks/useMe';
 import {
   ReleaseComment, toggleCommentReaction, deleteReleaseComment, updateReleaseComment,
 } from '../firebase/firestore';
+import { db } from '../firebase/config';
+import { reportContent, reportKey } from '../firebase/reports';
+import { useReported } from '../hooks/useReported';
+import { promptReport } from '../utils/reportPrompt';
 
 const REACTIONS = ['🔥', '🫀', '🌙', '🐘'];
 
@@ -31,6 +35,7 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
   const [saving, setSaving] = useState(false);
   const author = useProfile(comment.uid);
   const me = useMe();
+  const reported = useReported(currentUid);
   // Always the person's current handle; the one stored on the comment is only a fallback.
   const handle = author?.username ?? comment.username;
 
@@ -62,6 +67,13 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
     setIsEditing(false);
   };
 
+  const report = () => promptReport(async reason => {
+    await reportContent(db, currentUid, { kind: 'release', parentId: releaseId, targetId: comment.id, authorUid: comment.uid, text: comment.text, reason });
+  });
+
+  // A comment you reported is gone from your view.
+  if (!isMine && reported.has(reportKey('release', releaseId, comment.id))) return null;
+
   return (
     <View style={cc.card}>
       {releaseLabel ? <Text style={cc.releaseLabel}>{releaseLabel}</Text> : null}
@@ -83,6 +95,11 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
             </Text>
           </View>
         </TouchableOpacity>
+        {!isMine && !!currentUid && (
+          <TouchableOpacity onPress={report} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={`Report ${handle}'s comment`}>
+            <Text style={cc.delete}>Report</Text>
+          </TouchableOpacity>
+        )}
         {isMine && !isEditing && (
           <View style={cc.ownerActions}>
             <TouchableOpacity onPress={() => setIsEditing(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>

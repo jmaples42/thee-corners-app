@@ -12,6 +12,8 @@ import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
 import { searchCatalog } from '../utils/catalogSearch';
 import { catalogDrop } from '../utils/catalogDrop';
 import type { AlbumSeed } from './CatalogAlbumScreen';
+import MentionSuggestions from '../components/MentionSuggestions';
+import { Person, mentionedUids } from '../utils/mentions';
 import { fetchLinkMeta } from '../utils/linkMeta';
 import {
   YouTubeResult, YouTubeSearchError, searchYouTube, parseYouTubeId, youtubeThumbnail, fetchYouTubeOEmbed,
@@ -45,6 +47,8 @@ interface Props {
   username: string;
   cornerId: string;
   cornerName: string;
+  // The corner's members, for tagging people in the note.
+  memberUids: string[];
   // Arriving from an album's page ("Drop to a corner"): that album is already picked.
   initialAlbum?: AlbumSeed | null;
   onPosted: () => void;
@@ -52,12 +56,13 @@ interface Props {
 }
 
 export default function ComposerScreen({
-  currentUid, username, cornerId, cornerName, initialAlbum, onPosted, onCancel,
+  currentUid, username, cornerId, cornerName, memberUids, initialAlbum, onPosted, onCancel,
 }: Props) {
   const start = initialAlbum ? catalogDrop(initialAlbum) : null;
   const [link, setLink] = useState(start?.link ?? '');
   const [linkMeta, setLinkMeta] = useState<LinkMeta | null>(start?.linkMeta ?? null);
   const [text, setText] = useState('');
+  const [picked, setPicked] = useState<Person[]>([]);
   const [loading, setLoading] = useState(false);
   const [posted, setPosted] = useState(false);
 
@@ -155,6 +160,7 @@ export default function ComposerScreen({
         username,
         genres: [], // TODO: pull from user profile
         text,
+        ...(mentionedUids(text, picked).length ? { mentions: mentionedUids(text, picked) } : {}),
         link,
         linkMeta,
         reactions: {},
@@ -309,6 +315,13 @@ export default function ComposerScreen({
               placeholderTextColor={Colors.mutedText}
               textAlignVertical="top"
               maxLength={280}
+            />
+            <MentionSuggestions
+              text={text}
+              memberUids={memberUids}
+              selfUid={currentUid}
+              onChangeText={setText}
+              onPick={p => setPicked(list => (list.some(x => x.uid === p.uid) ? list : [...list, p]))}
             />
             <Text style={s.charCount}>{text.length}/280</Text>
           </View>
