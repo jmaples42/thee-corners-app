@@ -6,10 +6,12 @@ import {
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor, avatarSymbol } from '../theme/avatar';
-import { UserProfile, FavoriteArtist } from '../firebase/firestore';
+import { UserProfile, FavoriteArtist, Corner } from '../firebase/firestore';
+import { reportKey } from '../firebase/reports';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
 import PostCard from '../components/PostCard';
+import MentionedInCard from '../components/MentionedInCard';
 import { db } from '../firebase/config';
 import {
   updateProfile, ProfilePatch, setFavoriteArtists, addToCollection,
@@ -41,9 +43,11 @@ interface Props {
   onSignOut: () => void;
   // Open an album's page (cover, label, reviews, add/remove from your collection).
   onOpenAlbum: (album: AlbumSeed) => void;
+  // Open a corner's chat (from a mention).
+  onOpenCorner: (corner: Corner) => void;
 }
 
-export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum }: Props) {
+export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum, onOpenCorner }: Props) {
   // 'handle' opens from view or edit and returns there, so an edit in progress is kept.
   const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
   const handleFrom = useRef<'view' | 'edit'>('view');
@@ -54,7 +58,9 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
   const { reviews, releases, loading, catalogReviews, albums } = useReviewsBy(uid);
   const reported = useReported(uid);
   const timeline = reviewTimeline(reviews, catalogReviews, reported);
-  const { shared: myCorners, drops } = usePersonDrops(uid);
+  const { shared: myCorners, drops, mentions: allMentions } = usePersonDrops(uid);
+  const mentions = allMentions?.filter(m => !reported.has(reportKey('post', m.cornerId, m.id)));
+  const [showAllMentions, setShowAllMentions] = useState(false);
   const cornerName = (id: string) => myCorners?.find(c => c.id === id)?.name ?? '';
   const [allDrops, setAllDrops] = useState(false);
 
@@ -361,6 +367,25 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
                 releaseLabel={releases[item.comment.releaseId] ? `${releases[item.comment.releaseId].artist} — ${releases[item.comment.releaseId].title}` : undefined}
               />
             ))}
+          </View>
+        )}
+
+        <Text style={[s.sectionLabel, s.sectionGap]}>YOUR MENTIONS</Text>
+        {mentions === undefined ? null : mentions.length === 0 ? (
+          <Text style={s.empty}>When someone tags you with @{profile.username} in a corner, it shows up here.</Text>
+        ) : (
+          <View style={s.reviewsList}>
+            {(showAllMentions ? mentions : mentions.slice(0, RECENT_DROPS)).map(m => {
+              const corner = myCorners?.find(c => c.id === m.cornerId);
+              return corner ? (
+                <MentionedInCard key={`${m.cornerId}-${m.id}`} message={m} cornerName={corner.name} onOpen={() => onOpenCorner(corner)} />
+              ) : null;
+            })}
+            {mentions.length > RECENT_DROPS ? (
+              <TouchableOpacity onPress={() => setShowAllMentions(v => !v)} hitSlop={hit} style={s.moreBtn} accessibilityRole="button">
+                <Text style={s.moreText}>{showAllMentions ? 'SHOW LESS' : `SEE ALL ${mentions.length}`}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 

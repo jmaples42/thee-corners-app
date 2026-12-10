@@ -299,6 +299,12 @@ export default function AppNavigator() {
         onSaved={setProfile}
         onSignOut={() => { signOut(auth).catch(e => console.warn('sign out failed', e)); }}
         onOpenAlbum={setAlbum}
+        onOpenCorner={corner => {
+          setProfileOpen(false);
+          setSelectedCorner(corner);
+          setActiveTab('connect');
+          setCornersView('detail');
+        }}
       />
     );
   }
