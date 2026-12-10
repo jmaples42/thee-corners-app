@@ -403,3 +403,30 @@ test('reports: private, one per item, only for things that exist', async () => {
   await assertFails(setDoc(mine('r4'), { ...album, extra: 1 }));
   await assertFails(setDoc(mine('r5'), { ...album, text: 'x'.repeat(1001) }));
 });
+
+test('reports: drops and messages in your corners, and people', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const f = ctx.firestore();
+    await setDoc(doc(f, 'corners', 'cn'), { name: 'The Basement', ownerUid: A.uid, memberUids: [A.uid, B.uid], lastActivityAt: 1 });
+    await setDoc(doc(f, 'corners', 'cn', 'posts', 'p1'), { cornerId: 'cn', uid: A.uid, username: 'alice_b', text: 'hi', kind: 'text', reactions: {}, createdAt: 1 });
+    await setDoc(doc(f, 'profiles', A.uid), { uid: A.uid, username: 'alice_b', genres: [], createdAt: 1 });
+  });
+  const C = { uid: 'carol', phone: '+15550000003' };
+  const mine = (u, k) => doc(as(u), 'profiles', u.uid, 'reports', k);
+  const post = { kind: 'post', parentId: 'cn', targetId: 'p1', authorUid: A.uid, text: 'hi', reason: 'abuse', createdAt: 9 };
+  const user = { kind: 'user', parentId: A.uid, targetId: A.uid, authorUid: A.uid, text: '@alice_b', reason: 'spam', createdAt: 9 };
+  // A member reports a message; a person outside the corner can't (they can't see it); nor can the author.
+  await assertSucceeds(setDoc(mine(B, 'post_cn_p1'), post));
+  await assertFails(setDoc(mine(C, 'post_cn_p1'), post));
+  await assertFails(setDoc(mine(A, 'post_cn_p1'), post));
+  await assertFails(setDoc(mine(B, 'post_cn_nope'), { ...post, targetId: 'nope' }));
+  // A person can be reported by anyone else, once, and not yourself.
+  await assertSucceeds(setDoc(mine(B, 'user_a'), user));
+  await assertSucceeds(setDoc(mine(C, 'user_a'), user));
+  await assertFails(setDoc(mine(A, 'user_a'), user));
+  await assertFails(setDoc(mine(B, 'user_a'), { ...user, reason: 'other' }));
+  // The ids have to describe the same person, and the person has to exist.
+  await assertFails(setDoc(mine(C, 'user_x1'), { ...user, parentId: B.uid }));
+  await assertFails(setDoc(mine(C, 'user_x2'), { ...user, authorUid: B.uid, targetId: A.uid }));
+  await assertFails(setDoc(mine(C, 'user_x3'), { ...user, parentId: 'ghost', targetId: 'ghost', authorUid: 'ghost' }));
+});

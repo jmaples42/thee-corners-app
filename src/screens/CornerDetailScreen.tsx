@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView,
+  View, Text, FlatList, TextInput, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ScrollView,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { Colors } from '../theme/colors';
@@ -10,6 +10,10 @@ import {
 } from '../firebase/firestore';
 import PostCard from '../components/PostCard';
 import MentionText from '../components/MentionText';
+import { db } from '../firebase/config';
+import { reportContent, reportKey } from '../firebase/reports';
+import { useReported } from '../hooks/useReported';
+import { promptReport } from '../utils/reportPrompt';
 import MentionSuggestions from '../components/MentionSuggestions';
 import { Person, mentionedUids } from '../utils/mentions';
 import Avatar from '../components/Avatar';
@@ -50,13 +54,21 @@ const continuesGroup = (m: Message, older?: Message) =>
   !!older && older.uid === m.uid && m.createdAt - older.createdAt < GROUP_GAP_MS;
 
 // A plain chat message: avatar and handle on the first of a group, then just the text.
-function TextRow({ message, showHeader }: { message: TextMessage; showHeader: boolean }) {
+function TextRow({ message, showHeader, currentUid, cornerId }: { message: TextMessage; showHeader: boolean; currentUid: string; cornerId: string }) {
   const author = useProfile(message.uid);
   const me = useMe();
   const handle = author?.username ?? message.username;
   const open = () => me?.openPerson(message.uid, message.username);
+  // Hold a message to report it (your own can't be).
+  const report = () => promptReport(async reason => {
+    await reportContent(db, currentUid, { kind: 'post', parentId: cornerId, targetId: message.id, authorUid: message.uid, text: message.text, reason });
+  }, { subject: 'message' });
   return (
-    <View style={[s.msgRow, showHeader && s.msgRowFirst]}>
+    <Pressable
+      style={[s.msgRow, showHeader && s.msgRowFirst]}
+      onLongPress={message.uid !== currentUid && currentUid ? report : undefined}
+      delayLongPress={450}
+    >
       <View style={s.msgGutter}>
         {showHeader ? (
           <TouchableOpacity onPress={open} disabled={!me} accessibilityRole="button" accessibilityLabel={`View @${handle}'s profile`}>
@@ -73,7 +85,7 @@ function TextRow({ message, showHeader }: { message: TextMessage; showHeader: bo
         ) : null}
         <MentionText text={message.text} mentions={message.mentions} style={s.msgText} />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -86,7 +98,10 @@ interface Props {
 }
 
 export default function CornerDetailScreen({ corner, currentUid, username, onBack, onCompose }: Props) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [allMessages, setMessages] = useState<Message[]>([]);
+  // Drops and messages you reported are left out (and so don't break up a person's run of messages).
+  const reported = useReported(currentUid);
+  const messages = allMessages.filter(m => m.uid === currentUid || !reported.has(reportKey('post', corner.id, m.id)));
   const [draft, setDraft] = useState('');
   // People picked from the @ suggestions while typing (only the ones still in the text are tagged).
   const [picked, setPicked] = useState<Person[]>([]);
@@ -139,7 +154,7 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
           renderItem={({ item, index }) => {
             const grouped = continuesGroup(item, messages[index + 1]);
             return isTextMessage(item)
-              ? <TextRow message={item} showHeader={!grouped} />
+              ? <TextRow message={item} showHeader={!grouped} currentUid={currentUid} cornerId={corner.id} />
               : <PostCard post={item} currentUid={currentUid} cornerId={corner.id} hideAuthor={grouped} />;
           }}
           ListEmptyComponent={

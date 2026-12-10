@@ -94,10 +94,10 @@ then Publish. Added albums carry no list tag.
 
 ## Reports from the app
 
-Reviews of catalog albums and comments on weekly releases have a REPORT link (Spam / Harassment or
-hate / Something else). A report is saved at `profiles/{uid}/reports/{key}`, private to the reporter,
+Reviews of catalog albums, comments on weekly releases and drops have a REPORT link, a message is reported
+by holding it, and a person's profile has REPORT @handle (Spam / Harassment or hate / Something else). A report is saved at `profiles/{uid}/reports/{key}`, private to the reporter,
 and hides the item for them straight away. In the editor, **Reports** lists each reported item as it
 reads now (and notes if it was edited after), with who wrote it and how many people reported it. **Remove**
-deletes it for everyone (and the reports about it); **Leave it** stops listing it (`reports-dismissed.json`)
+deletes it for everyone (and the reports about it; not offered for a person, whose account you'd disable in the Firebase console); **Leave it** stops listing it (`reports-dismissed.json`)
 but it stays hidden for the people who reported it. Check it now and then: App Review expects reports
 to be looked at promptly.

@@ -10,6 +10,9 @@ import CommentCard from '../components/CommentCard';
 import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
 import { reviewTimeline } from '../utils/reviewTimeline';
 import { useReported } from '../hooks/useReported';
+import { db } from '../firebase/config';
+import { reportContent, reportKey } from '../firebase/reports';
+import { promptReport } from '../utils/reportPrompt';
 import { useMe } from '../hooks/useMe';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
@@ -44,6 +47,13 @@ export default function PersonScreen({
   const collection = useCollection(uid);
   const favorites = profile?.favoriteArtists ?? [];
   const [allDrops, setAllDrops] = useState(false);
+  const reportedPerson = reported.has(reportKey('user', uid, uid));
+  const reportPerson = () => promptReport(async reason => {
+    await reportContent(db, me?.uid ?? '', {
+      kind: 'user', parentId: uid, targetId: uid, authorUid: uid,
+      text: `@${handle}${profile?.bio ? ` — ${profile.bio}` : ''}`, reason,
+    });
+  }, { subject: 'person', hides: false });
 
   return (
     <SafeAreaView style={s.container}>
@@ -129,6 +139,18 @@ export default function PersonScreen({
               </View>
             </View>
           ) : null}
+
+          {profile ? (
+            <TouchableOpacity
+              style={s.reportBtn}
+              onPress={reportPerson}
+              disabled={reportedPerson}
+              accessibilityRole="button"
+              accessibilityLabel={reportedPerson ? `You reported @${handle}` : `Report @${handle}`}
+            >
+              <Text style={s.reportText}>{reportedPerson ? `YOU REPORTED @${handle.toUpperCase()}` : `REPORT @${handle.toUpperCase()}`}</Text>
+            </TouchableOpacity>
+          ) : null}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -155,6 +177,8 @@ const s = StyleSheet.create({
   pillText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
   since: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1, marginTop: 24 },
   section: { marginTop: 40 },
+  reportBtn: { alignSelf: 'center', marginTop: 36, paddingVertical: 12, paddingHorizontal: 8 },
+  reportText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   sectionLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 16 },
   empty: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, lineHeight: 22 },
   bleed: { marginHorizontal: -20 },

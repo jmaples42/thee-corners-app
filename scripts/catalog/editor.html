@@ -492,20 +492,22 @@ document.getElementById('repbtn').addEventListener('click', async () => {
   importpanel.hidden = false;
   const msg = h('div', { class: 'msg' }, 'Loading reports…');
   const list = h('div');
-  importpanel.replaceChildren(h('div', { class: 'addbox' }, h('h2', {}, 'Reported reviews and comments'), msg, list));
+  importpanel.replaceChildren(h('div', { class: 'addbox' }, h('h2', {}, 'Reported reviews, drops, messages and people'), msg, list));
   const REASON = { spam: 'Spam', abuse: 'Harassment or hate', other: 'Something else' };
   try {
     const { reports } = await api('/api/reports');
     msg.textContent = reports.length ? `${reports.length} to look at. Remove deletes it for everyone; Leave it keeps it and stops listing it.` : 'Nothing reported.';
     const draw = () => list.replaceChildren(...reports.map(r => h('div', { class: 'imp', style: 'grid-template-columns:1fr auto auto' },
       h('div', { class: 'parsed' },
-        h('div', { class: 'meta' }, `${r.kind === 'album' ? 'Album review' : 'Release comment'} · ${r.about}`),
+        h('div', { class: 'meta' }, `${({ album: 'Album review', release: 'Release comment', post: 'Drop or message', user: 'Person' })[r.kind]} · ${r.about}`),
         h('div', { class: 'title', style: 'white-space:normal;margin:4px 0' }, r.text),
         h('div', { class: 'meta' }, `by @${r.author} · ${r.count} ${r.count === 1 ? 'report' : 'reports'}: ${Object.entries(r.reasons).map(([k, n]) => `${REASON[k] || k} ×${n}`).join(', ')}` + (r.edited ? ' · edited since reported' : ''))),
-      h('button', { class: 'btn', onclick: async () => {
-        if (!confirm(`Delete this ${r.kind === 'album' ? 'review' : 'comment'} by @${r.author}? This can't be undone.`)) return;
-        await api('/api/reports/remove', r); reports.splice(reports.indexOf(r), 1); draw();
-      } }, 'Remove'),
+      r.kind === 'user'
+        ? h('div', { class: 'meta', style: 'max-width:150px' }, 'To act on an account, disable it in the Firebase console (Authentication).')
+        : h('button', { class: 'btn', onclick: async () => {
+          if (!confirm(`Delete this ${({ album: 'review', release: 'comment', post: 'drop or message' })[r.kind]} by @${r.author}? This can't be undone.`)) return;
+          await api('/api/reports/remove', r); reports.splice(reports.indexOf(r), 1); draw();
+        } }, 'Remove'),
       h('button', { class: 'btn', onclick: async () => { await api('/api/reports/dismiss', { key: r.key }); reports.splice(reports.indexOf(r), 1); draw(); } }, 'Leave it'))));
     draw();
   } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }

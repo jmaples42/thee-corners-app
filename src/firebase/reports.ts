@@ -1,10 +1,11 @@
 import { Firestore, collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 
-// Reporting a review or comment. Saved at profiles/{uid}/reports/{key}: private to the reporter
+// Reporting a review, comment, drop, message or person. Saved at profiles/{uid}/reports/{key}: private to the reporter
 // (so the app can hide what they reported); the catalog editor gathers everyone's with the admin
 // key. 'album' is a review of a catalog album (parentId = album id); 'release' is a comment on a
-// weekly release (parentId = release id).
-export type ReportKind = 'album' | 'release';
+// weekly release (parentId = release id); 'post' is a drop or message in a corner (parentId = corner
+// id); 'user' is a person (parentId and targetId are both their uid).
+export type ReportKind = 'album' | 'release' | 'post' | 'user';
 export type ReportReason = 'spam' | 'abuse' | 'other';
 
 export const reportKey = (kind: ReportKind, parentId: string, targetId: string) =>

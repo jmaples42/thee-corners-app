@@ -334,12 +334,18 @@ function dismissSuggestions(keys) {
 }
 
 // ── Reports from the app ────────────────────────────────────────────────────────────────────
-// People report reviews (of catalog albums) and comments (on weekly releases) from the app; each is
+// People report reviews (of catalog albums), comments (on weekly releases), drops and messages (in
+// corners) and other people from the app; each is
 // saved at profiles/{uid}/reports/{key}. This gathers them per item with the item as it reads now,
 // so you can remove it or leave it. Items that are already gone drop out on their own.
-const reportTarget = (db, r) => (r.kind === 'album'
-  ? db.doc(`catalog/${r.parentId}/reviews/${r.targetId}`)
-  : db.doc(`releases/${r.parentId}/comments/${r.targetId}`));
+const KINDS = ['album', 'release', 'post', 'user'];
+const reportTarget = (db, r) => (r.kind === 'album' ? db.doc(`catalog/${r.parentId}/reviews/${r.targetId}`)
+  : r.kind === 'release' ? db.doc(`releases/${r.parentId}/comments/${r.targetId}`)
+  : r.kind === 'post' ? db.doc(`corners/${r.parentId}/posts/${r.targetId}`)
+  : db.doc(`profiles/${r.targetId}`));
+// What the item says now, in the same shape the app saved when it was reported.
+const liveText = (kind, d) => (kind === 'user' ? `@${d.username}${d.bio ? ` — ${d.bio}` : ''}`
+  : kind === 'post' && d.linkMeta ? `${d.linkMeta.title} — ${d.text || ''}` : String(d.text || ''));
 const groupKey = r => `${r.kind}/${r.parentId}/${r.targetId}`;
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -351,7 +357,7 @@ async function loadReports() {
   const groups = new Map();
   for (const d of snap.docs) {
     const r = d.data();
-    if (!['album', 'release'].includes(r.kind) || !SAFE_ID.test(r.parentId || '') || !SAFE_ID.test(r.targetId || '')) continue;
+    if (!KINDS.includes(r.kind) || !SAFE_ID.test(r.parentId || '') || !SAFE_ID.test(r.targetId || '')) continue;
     const k = groupKey(r);
     if (dismissed.has(k)) continue;
     const g = groups.get(k) || { key: k, kind: r.kind, parentId: r.parentId, targetId: r.targetId, authorUid: r.authorUid, snapshot: r.text, reasons: {}, count: 0, latest: 0 };
@@ -366,14 +372,20 @@ async function loadReports() {
     if (!live.exists) continue;   // already removed (by you, or by its author)
     const author = await db.doc(`profiles/${g.authorUid}`).get().catch(() => null);
     let about = '';
-    if (g.kind === 'album') {
+    if (g.kind === 'user') {
+      about = 'a person';
+    } else if (g.kind === 'post') {
+      const c = await db.doc(`corners/${g.parentId}`).get().catch(() => null);
+      about = c && c.exists ? `in corner “${c.data().name}”` : g.parentId;
+    } else if (g.kind === 'album') {
       const a = base().find(x => x.id === g.parentId);
       about = a ? `${a.artist} — ${a.title}` : g.parentId;
     } else {
       const rel = await db.doc(`releases/${g.parentId}`).get().catch(() => null);
       about = rel && rel.exists ? `${rel.data().artist || ''} — ${rel.data().title || g.parentId}` : g.parentId;
     }
-    out.push({ ...g, text: String(live.data().text || ''), edited: String(live.data().text || '') !== g.snapshot,
+    const text = liveText(g.kind, live.data());
+    out.push({ ...g, text, edited: text !== g.snapshot,
       author: author && author.exists ? author.data().username : g.authorUid, about });
   }
   out.sort((a, b) => b.count - a.count || b.latest - a.latest);
@@ -383,7 +395,8 @@ async function loadReports() {
 // Removes the reported item and the reports about it.
 async function removeReported(body) {
   const r = { kind: body.kind, parentId: body.parentId, targetId: body.targetId };
-  if (!['album', 'release'].includes(r.kind) || !SAFE_ID.test(r.parentId || '') || !SAFE_ID.test(r.targetId || '')) throw new Error('Bad report');
+  if (!KINDS.includes(r.kind) || !SAFE_ID.test(r.parentId || '') || !SAFE_ID.test(r.targetId || '')) throw new Error('Bad report');
+  if (r.kind === 'user') throw new Error('A person can’t be removed here: disable the account in the Firebase console (Authentication) if it needs to go');
   bucket();
   const admin = require('firebase-admin');
   const db = admin.firestore();

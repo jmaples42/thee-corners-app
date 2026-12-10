@@ -7,6 +7,10 @@ import { Post, toggleReaction } from '../firebase/firestore';
 import YouTubeTile from './YouTubeTile';
 import Avatar from './Avatar';
 import MentionText from './MentionText';
+import { db } from '../firebase/config';
+import { reportContent, reportKey } from '../firebase/reports';
+import { useReported } from '../hooks/useReported';
+import { promptReport } from '../utils/reportPrompt';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
 import { parseYouTubeId } from '../utils/youtube';
@@ -48,6 +52,8 @@ export default function PostCard({
   // Always the person's current handle; the one stored on the post is only a fallback.
   const handle = author?.username ?? post.username;
   const meta = post.linkMeta;
+  const reported = useReported(currentUid);
+  const isMine = post.uid === currentUid;
   const videoId = meta.source === 'youtube' ? parseYouTubeId(post.link) : null;
   const isAlbum = meta.source === 'corners' && !!meta.albumId;
 
@@ -68,6 +74,16 @@ export default function PostCard({
     const hasReacted = current.includes(currentUid);
     toggleReaction(cornerId, post.id, emoji, currentUid, hasReacted);
   };
+
+  const report = () => promptReport(async reason => {
+    await reportContent(db, currentUid, {
+      kind: 'post', parentId: cornerId, targetId: post.id, authorUid: post.uid,
+      text: `${meta.title} — ${post.text}`, reason,
+    });
+  }, { subject: 'drop' });
+
+  // A drop you reported is gone from your view.
+  if (!isMine && reported.has(reportKey('post', cornerId, post.id))) return null;
 
   return (
     <View style={pc.card}>
@@ -147,6 +163,14 @@ export default function PostCard({
             </TouchableOpacity>
           );
         })}
+        {!isMine && !!currentUid && (
+          <>
+            <View style={{ flex: 1 }} />
+            <TouchableOpacity onPress={report} hitSlop={{ top: 10, bottom: 10, left: 10, right: 4 }} accessibilityRole="button" accessibilityLabel={`Report ${handle}'s drop`}>
+              <Text style={pc.reportText}>REPORT</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       <View style={pc.divider} />
@@ -181,7 +205,8 @@ const pc = StyleSheet.create({
   sourceText: { fontFamily: Font.label, fontSize: 12, letterSpacing: 1, color: Colors.cream },
   openIcon: { marginLeft: 10 },
   note: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 25, marginBottom: 14, opacity: 0.9 },
-  reactionStrip: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  reactionStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  reportText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   reactionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 10, paddingVertical: 8,
