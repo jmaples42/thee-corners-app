@@ -81,3 +81,13 @@ artist, year, label, any best-of lists it came from, an add/remove-from-collecti
 section: people write one review per album (`catalog/{id}/reviews/{uid}`, up to 1000 characters), which they can edit or delete. Opened from a
 collection cover (yours or someone else's) or from Discover's search ("From the Corners catalog").
 After adding albums: `npm run catalog:labels`, `npm run catalog:build`, then Publish in the editor.
+
+## Suggestions from the app
+
+People can tap "Suggest for the catalog" on a result in the add-albums search that isn't in the
+catalog. Each one is saved at `profiles/{uid}/suggestions/{key}` (private to them; the doc id is the
+album's key, so asking twice changes nothing). In the editor, **Suggestions** gathers everyone's with
+the admin key, groups repeats ("3 people"), and leaves out what is already in the catalog or that you
+chose to **Ignore** (kept in `suggestions-dismissed.json`). **Match these to MusicBrainz** runs the same
+matching as Import a list (the cover the sender saw is the fallback); tick the ones to add, Import,
+then Publish. Added albums carry no list tag.

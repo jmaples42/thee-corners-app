@@ -46,6 +46,23 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isSignedIn() && request.auth.uid == uid;
       }
+
+      // Albums this person suggested for Corners' catalog (from the add-albums search). Private to
+      // them (it only lets the button say "Suggested"); the catalog editor reads every person's with
+      // the admin key. One per album: the doc id is the album's key, so asking twice changes nothing.
+      match /suggestions/{key} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isSignedIn() && request.auth.uid == uid
+                      && key.matches('^[a-z0-9_]{1,100}$')
+                      && request.resource.data.keys().hasAll(['title', 'artist', 'createdAt'])
+                      && request.resource.data.keys().hasOnly(['title', 'artist', 'cover', 'createdAt'])
+                      && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 200
+                      && request.resource.data.artist is string && request.resource.data.artist.size() > 0 && request.resource.data.artist.size() <= 200
+                      && (!('cover' in request.resource.data) || (request.resource.data.cover is string && request.resource.data.cover.size() <= 400))
+                      && request.resource.data.createdAt is number;
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
     }
 
     // A handle change: the new handle must be reserved for you in the same batch (usernames create

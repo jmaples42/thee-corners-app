@@ -10,6 +10,7 @@ const FILES = {
   overrides: path.join(DIR, 'overrides.json'),  // hand fixes, keyed by album id
   labels: path.join(DIR, 'labels.json'),        // record labels looked up by labels.js ({ id: label|null })
   missing: path.join(DIR, 'missing-covers.txt'),
+  dismissed: path.join(DIR, 'suggestions-dismissed.json'),  // suggestion keys you chose to ignore
   state: path.join(DIR, '.editor-state.json'),  // gitignored: edits not yet published
 };
 

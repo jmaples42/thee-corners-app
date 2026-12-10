@@ -10,6 +10,7 @@ import { ArtistHit, AlbumHit, searchArtists, searchAlbums } from '../utils/music
 import { db } from '../firebase/config';
 import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
 import { searchCatalog, albumKey } from '../utils/catalogSearch';
+import { suggestAlbum, loadMySuggestions, suggestionKey } from '../firebase/suggestions';
 
 type Props =
   | {
@@ -26,6 +27,8 @@ type Props =
       onClose: () => void;
       // Albums already in the collection.
       takenIds: string[];
+      // Who is asking: lets results that aren't in the catalog be suggested for it.
+      uid?: string;
       // Resolves once saved. The sheet stays open so several albums can be added in one visit.
       onPick: (album: AlbumHit) => Promise<void>;
     };
@@ -36,7 +39,7 @@ type Hit = (ArtistHit | AlbumHit) & { id: string };
 type Row =
   | { key: string; type: 'header'; label: string }
   | { key: string; type: 'note'; text: string; busy?: boolean }
-  | { key: string; type: 'hit'; hit: Hit };
+  | { key: string; type: 'hit'; hit: Hit; inCatalog: boolean };
 
 const fromCatalog = (a: CatalogAlbum): AlbumHit => ({ id: a.id, title: a.title, artist: a.artist, cover: a.cover, year: a.year });
 
@@ -55,6 +58,10 @@ export default function MusicSearchModal(props: Props) {
   const latest = useRef(0);
   // Corners' classics. [] if they can't be loaded (e.g. offline): the sheet then just uses Deezer.
   const [catalog, setCatalog] = useState<CatalogAlbum[]>([]);
+  // Suggestion keys already sent (loaded when the sheet opens, added to as you tap SUGGEST).
+  const [suggested, setSuggested] = useState<Set<string>>(new Set());
+  const [suggesting, setSuggesting] = useState<string | null>(null);
+  const uid = props.mode === 'album' ? props.uid : undefined;
 
   // A fresh sheet every time it opens.
   useEffect(() => {
@@ -65,8 +72,9 @@ export default function MusicSearchModal(props: Props) {
     if (!visible || mode !== 'album') return;
     let live = true;
     loadCatalog(db).then(c => { if (live) setCatalog(c); }).catch(() => {});
+    if (uid) loadMySuggestions(db, uid).then(s => { if (live) setSuggested(s); }).catch(() => {});
     return () => { live = false; };
-  }, [visible, mode]);
+  }, [visible, mode, uid]);
 
   // Search 350ms after typing stops; a slower earlier answer never overwrites a newer one.
   useEffect(() => {
@@ -90,13 +98,13 @@ export default function MusicSearchModal(props: Props) {
   // Typed something but no answer yet (the 350ms wait counts too).
   const searching = loading || hits === null;
   const rows = useMemo<Row[]>(() => {
-    const hit = (h: Hit): Row => ({ key: h.id, type: 'hit', hit: h });
+    const hit = (h: Hit, inCatalog = false): Row => ({ key: h.id, type: 'hit', hit: h, inCatalog });
     if (mode === 'artist') {
       if (!term) return [{ key: 'hint', type: 'note', text: 'Type an artist to pin to your profile.' }];
       if (searching) return [{ key: 'busy', type: 'note', text: 'Searching…', busy: true }];
       if (failed) return [{ key: 'fail', type: 'note', text: "Couldn't search just now. Check your connection and try again." }];
       if (hits && hits.length === 0) return [{ key: 'none', type: 'note', text: `Nothing found for "${term}". Try fewer words.` }];
-      return (hits ?? []).map(hit);
+      return (hits ?? []).map(h => hit(h));
     }
 
     // Albums. Nothing typed: browse the classics, famous first.
@@ -104,14 +112,14 @@ export default function MusicSearchModal(props: Props) {
       if (!catalog.length) return [{ key: 'hint', type: 'note', text: 'Search for an album or an artist. Tap a result to add it to your collection; add as many as you like.' }];
       return [
         { key: 'h-classics', type: 'header', label: 'CORNERS CATALOG' },
-        ...catalog.map(a => hit(fromCatalog(a))),
+        ...catalog.map(a => hit(fromCatalog(a), true)),
       ];
     }
     const out: Row[] = [];
     const classics = searchCatalog(catalog, term);
     if (classics.length) {
       out.push({ key: 'h-classics', type: 'header', label: 'CORNERS CATALOG' });
-      classics.forEach(a => out.push(hit(fromCatalog(a))));
+      classics.forEach(a => out.push(hit(fromCatalog(a), true)));
     }
     const have = new Set(classics.map(a => albumKey(a.title, a.artist)));
     const more = ((hits ?? []) as AlbumHit[]).filter(h => !have.has(albumKey(h.title, h.artist)));
@@ -128,6 +136,20 @@ export default function MusicSearchModal(props: Props) {
     }
     return out;
   }, [mode, term, catalog, hits, loading, failed]);
+
+  // Only results from outside the catalog can be suggested; a catalog album is already there.
+  const suggest = async (h: AlbumHit) => {
+    if (!uid || suggesting) return;
+    setSuggesting(h.id);
+    try {
+      const key = await suggestAlbum(db, uid, h);
+      setSuggested(s => new Set(s).add(key));
+    } catch {
+      // Stays tappable; nothing else to say.
+    } finally {
+      setSuggesting(null);
+    }
+  };
 
   const pick = async (h: Hit) => {
     if (isTaken(h.id) || busy) return;
@@ -219,6 +241,22 @@ export default function MusicSearchModal(props: Props) {
                   <View style={{ flex: 1 }}>
                     <Text style={s.rowName} numberOfLines={1}>{name}</Text>
                     {sub ? <Text style={s.rowSub} numberOfLines={1}>{sub}</Text> : null}
+                    {isAlbum && !r.inCatalog && uid && (item as AlbumHit).kind !== 'single' ? (() => {
+                      const done = suggested.has(suggestionKey((item as AlbumHit).title, (item as AlbumHit).artist, item.id));
+                      return (
+                        <TouchableOpacity
+                          onPress={() => suggest(item as AlbumHit)}
+                          disabled={done || suggesting === item.id}
+                          hitSlop={{ top: 8, bottom: 8, left: 4, right: 24 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={done ? `${name} suggested for the catalog` : `Suggest ${name} for the catalog`}
+                        >
+                          <Text style={[s.suggest, done && s.suggestDone]}>
+                            {done ? 'SUGGESTED FOR THE CATALOG ✓' : suggesting === item.id ? 'SENDING…' : 'SUGGEST FOR THE CATALOG'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })() : null}
                   </View>
                   {busy === item.id ? (
                     <ActivityIndicator color={Colors.rust} />
@@ -267,6 +305,8 @@ const s = StyleSheet.create({
   thumbText: { fontFamily: Font.display, fontSize: 20, color: Colors.mutedText },
   rowName: { fontFamily: Font.label, fontSize: 16, color: Colors.cream },
   rowSub: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 2 },
+  suggest: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 1, marginTop: 6 },
+  suggestDone: { color: Colors.mutedText },
   rowAction: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   rowActionTaken: { color: Colors.mutedText },
 });

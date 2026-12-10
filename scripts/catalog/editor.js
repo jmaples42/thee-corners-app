@@ -253,7 +253,8 @@ async function matchEntry(entry, year) {
   const q = (withDate) => `releasegroup:(${esc(entry.title)}) AND artist:(${esc(entry.artist)})`
     + (withDate ? ` AND firstreleasedate:[${year - 1} TO ${year}]` : '');
   let groups = [];
-  for (const withDate of [true, false]) {
+  // A year of 0 means unknown (a suggestion): search without the date range.
+  for (const withDate of year ? [true, false] : [false]) {
     const j = await getJson('https://musicbrainz.org/ws/2/release-group?fmt=json&limit=6&query=' + encodeURIComponent(q(withDate)));
     groups = j['release-groups'] || [];
     if (groups.length) break;
@@ -282,6 +283,8 @@ async function matchEntry(entry, year) {
       if (hit) deezer = hit.cover_big;
     } catch { /* best effort */ }
   }
+  // A suggestion carries the cover its sender saw in the app's search.
+  if (!deezer && entry.cover && /^https:\/\/\S+$/.test(entry.cover)) deezer = entry.cover;
   return { entry, candidates, deezer };
 }
 
@@ -293,6 +296,41 @@ function removeAddition(id) {
   delete ov[id];
   markDirty(id);
   rebuildFiles(ov);
+}
+
+// ── Suggestions from the app ────────────────────────────────────────────────────────────────
+// People suggest albums from the add-albums search (profiles/{uid}/suggestions/{key}). This gathers
+// everyone's, groups repeats (the doc id is the album's key), and leaves out what is already in
+// the catalog or that you chose to ignore. Reviewing them is the Import panel's matching step.
+const hasLetters = s => /[a-z0-9]/.test(importer.fold(s));
+
+async function loadSuggestions() {
+  bucket();   // starts the admin app
+  const snap = await require('firebase-admin').firestore().collectionGroup('suggestions').get();
+  const dismissed = new Set(readJson(FILES.dismissed, []));
+  const rows = base();
+  const groups = new Map();
+  for (const d of snap.docs) {
+    const v = d.data();
+    if (typeof v.title !== 'string' || typeof v.artist !== 'string') continue;
+    const g = groups.get(d.id) || { key: d.id, title: v.title, artist: v.artist, cover: v.cover || null, count: 0, latest: 0 };
+    g.count += 1;
+    g.latest = Math.max(g.latest, Number(v.createdAt) || 0);
+    if (!g.cover && v.cover) g.cover = v.cover;
+    groups.set(d.id, g);
+  }
+  const all = [...groups.values()];
+  const open = all.filter(g => !dismissed.has(g.key)
+    && !(hasLetters(g.title + g.artist) && rows.some(r => importer.sameAlbum(r, g))));
+  open.sort((a, b) => b.count - a.count || b.latest - a.latest);
+  return { suggestions: open, total: all.length, inCatalogOrIgnored: all.length - open.length };
+}
+
+function dismissSuggestions(keys) {
+  const set = new Set(readJson(FILES.dismissed, []));
+  keys.filter(k => typeof k === 'string').forEach(k => set.add(k));
+  writeJson(FILES.dismissed, [...set]);
+  return { ok: true };
 }
 
 // ── Uploading a file you drop in ────────────────────────────────────────────────────────────
@@ -378,6 +416,7 @@ const server = http.createServer(async (req, res) => {
       const rows = mergeOverrides(base(), ov).map(r => ({ ...r, overridden: Object.keys(ov[r.id] || {}) }));
       return send(res, 200, { albums: rows, dirty: dirtyIds() });
     }
+    if (req.method === 'GET' && url.pathname === '/api/suggestions') return send(res, 200, await loadSuggestions());
     if (req.method === 'GET' && url.pathname === '/api/mb-search') {
       return send(res, 200, { results: await searchMusicBrainz(url.searchParams.get('title'), url.searchParams.get('artist')) });
     }
@@ -387,7 +426,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') {
       const body = await readBody(req);
       if (url.pathname === '/api/import/fetch') return send(res, 200, await importEntries(body));
-      if (url.pathname === '/api/import/match') return send(res, 200, await matchEntry(body.entry, Number(body.year) || new Date().getFullYear()));
+      if (url.pathname === '/api/import/match') return send(res, 200, await matchEntry(body.entry, Number(body.year) || (body.anyYear ? 0 : new Date().getFullYear())));
+      if (url.pathname === '/api/suggestions/dismiss') return send(res, 200, dismissSuggestions(body.keys || []));
       if (url.pathname === '/api/import/commit') return send(res, 200, { ...addMany(body.items || [], body.list), dirty: dirtyIds() });
       if (url.pathname === '/api/save') return send(res, 200, { album: saveOverride(body.id, body.patch || {}), dirty: dirtyIds() });
       if (url.pathname === '/api/reset') {

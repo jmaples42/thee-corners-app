@@ -85,6 +85,7 @@
     <span class="msg" id="pubmsg"></span>
     <button class="btn" id="addbtn">+ Add album</button>
     <button class="btn" id="importbtn">Import a list</button>
+    <button class="btn" id="sugbtn">Suggestions</button>
     <button class="btn primary" id="publish">Publish</button>
   </div>
 </header>
@@ -320,7 +321,7 @@ document.getElementById('addbtn').addEventListener('click', toggleAdd);
 
 // ── Importing a year's best-of list ─────────────────────────────────────────────────────────
 const importpanel = document.getElementById('importpanel');
-function toggleImport() {
+function toggleImport(sug) {
   if (!importpanel.hidden) { importpanel.hidden = true; importpanel.replaceChildren(); return; }
   importpanel.hidden = false;
   const url = h('input', { type: 'text', placeholder: 'https://pitchfork.com/story/best-albums-2026/' });
@@ -380,7 +381,7 @@ function toggleImport() {
     });
     importBtn.disabled = true; say('Importing…');
     try {
-      const res = await api('/api/import/commit', { items, list: { name: name.value.trim() || 'Imported list', year: Number(year.value) } });
+      const res = await api('/api/import/commit', { items, list: sug ? null : { name: name.value.trim() || 'Imported list', year: Number(year.value) } });
       dirty = res.dirty.length;
       await load();
       filter = 'added';
@@ -415,7 +416,7 @@ function toggleImport() {
 
   async function matchOne(row) {
     try {
-      row.match = await api('/api/import/match', { entry: row.entry, year: year.value });
+      row.match = await api('/api/import/match', { entry: row.entry, year: year.value, anyYear: !!sug });
       row.failed = false;
     } catch (e) { row.failed = true; row.error = e.message; return; }
     const first = row.match.candidates.findIndex(c => c.confident && !c.inCatalog);
@@ -434,6 +435,39 @@ function toggleImport() {
     } catch (e) { say(e.message, true); }
   };
 
+  if (sug) {
+    year.value = '';
+    msg.textContent = 'Loading suggestions…';
+    const sugList = h('div');
+    const box = h('div', { class: 'addbox' },
+      h('h2', {}, 'Albums people suggested'),
+      h('div', { class: 'line' }, h('div', { style: 'width:140px' }, h('label', {}, 'Year if no match'), year), msg),
+      h('div', { class: 'msg', style: 'margin:8px 0' }, 'Most-asked first. Match checks each on MusicBrainz (a few seconds each) and fills in the cover and year; tick the ones to add. Ignore hides one for good.'),
+      sugList, body);
+    importpanel.replaceChildren(box);
+    api('/api/suggestions').then(r => {
+      msg.textContent = r.suggestions.length
+        ? `${r.suggestions.length} to look at` + (r.inCatalogOrIgnored ? ` (${r.inCatalogOrIgnored} already in the catalog or ignored)` : '')
+        : r.total ? 'Nothing new: everything suggested is already in the catalog or ignored.' : 'No suggestions yet.';
+      const items = r.suggestions.slice();
+      const draw = () => {
+        sugList.replaceChildren(...items.map(g => h('div', { class: 'imp', style: 'grid-template-columns:44px 1fr auto auto' },
+          h('div', { class: 'thumb' }, g.cover ? h('img', { src: g.cover, loading: 'lazy', alt: '' }) : 'no cover'),
+          h('div', { class: 'parsed' }, h('div', { class: 'title' }, g.title), h('div', { class: 'meta' }, g.artist)),
+          h('div', { class: 'meta' }, `${g.count} ${g.count === 1 ? 'person' : 'people'}`),
+          h('button', { class: 'btn', onclick: async () => { await api('/api/suggestions/dismiss', { keys: [g.key] }); items.splice(items.indexOf(g), 1); draw(); } }, 'Ignore'))));
+        if (items.length && !body.children.length) {
+          body.replaceChildren(h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => {
+            sugList.replaceChildren();
+            matchAll(items.map(g => ({ title: g.title, artist: g.artist, rank: null, cover: g.cover })));
+          } }, 'Match these to MusicBrainz')));
+        }
+      };
+      draw();
+    }).catch(e => say(e.message, true));
+    return;
+  }
+
   importpanel.replaceChildren(h('div', { class: 'addbox' },
     h('h2', {}, 'Import a year’s best-of list'),
     h('div', { class: 'line' },
@@ -448,7 +482,8 @@ function toggleImport() {
     body));
   url.focus();
 }
-document.getElementById('importbtn').addEventListener('click', toggleImport);
+document.getElementById('importbtn').addEventListener('click', () => toggleImport());
+document.getElementById('sugbtn').addEventListener('click', () => toggleImport(true));
 
 async function load() {
   const s = await api('/api/state');

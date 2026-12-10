@@ -331,3 +331,26 @@ test('release comments by a person can be listed across releases (profile screen
   });
   await assertSucceeds(getDocs(query(collectionGroup(as(B), 'comments'), where('uid', '==', A.uid), orderBy('createdAt', 'desc'))));
 });
+
+test('catalog suggestions: private to the person, one per album, well formed', async () => {
+  const mine = doc(as(A), 'profiles', A.uid, 'suggestions', 'joni_mitchell_blue');
+  const ok = { title: 'Blue', artist: 'Joni Mitchell', cover: 'https://example.com/c.jpg', createdAt: 1 };
+  await assertSucceeds(setDoc(mine, ok));
+  await assertSucceeds(getDoc(mine));
+  // Nobody else reads or writes yours, and signed-out people can't.
+  await assertFails(getDoc(doc(as(B), 'profiles', A.uid, 'suggestions', 'joni_mitchell_blue')));
+  await assertFails(setDoc(doc(as(B), 'profiles', A.uid, 'suggestions', 'other'), ok));
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'profiles', A.uid, 'suggestions', 'x1'), ok));
+  // Asking again is an update, which is refused (the first one stands).
+  await assertFails(setDoc(mine, { ...ok, createdAt: 2 }));
+  // Shape: no extra fields, no empty or oversized text, id characters, no cover is fine.
+  const col = k => doc(as(A), 'profiles', A.uid, 'suggestions', k);
+  await assertSucceeds(setDoc(col('no_cover'), { title: 'T', artist: 'A', createdAt: 1 }));
+  await assertFails(setDoc(col('extra'), { ...ok, note: 'hi' }));
+  await assertFails(setDoc(col('empty'), { ...ok, title: '' }));
+  await assertFails(setDoc(col('long'), { ...ok, artist: 'x'.repeat(201) }));
+  await assertFails(setDoc(col('Bad Id'), ok));
+  await assertFails(setDoc(col('missing_time'), { title: 'T', artist: 'A' }));
+  // You can take one back.
+  await assertSucceeds(deleteDoc(mine));
+});

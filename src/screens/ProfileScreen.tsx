@@ -384,6 +384,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
         visible={picker?.kind === 'album'}
         onClose={() => setPicker(null)}
         takenIds={(collection ?? []).map(a => a.id)}
+        uid={uid}
         onPick={addAlbum}
       />
     </SafeAreaView>
