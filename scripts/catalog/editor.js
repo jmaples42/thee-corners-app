@@ -534,4 +534,10 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => console.log(`Catalog editor: http://localhost:${PORT}`));
+// Run directly it serves the page; required by another script (catalog:releases) it only lends its
+// matching and adding functions, so nothing listens.
+if (require.main === module) {
+  server.listen(PORT, '127.0.0.1', () => console.log(`Catalog editor: http://localhost:${PORT}`));
+}
+
+module.exports = { matchEntry, addMany, rebuildFiles, overrides, base };

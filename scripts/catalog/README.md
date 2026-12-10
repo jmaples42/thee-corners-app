@@ -10,6 +10,7 @@ npm run catalog:build              # Wikipedia + Wikidata + MusicBrainz + Cover 
 npm run catalog:publish -- --dry   # see what would be written
 npm run catalog:publish            # write catalog/{id} (needs service-account.json)
 npm run catalog:publish -- --prune # ...and delete docs no longer in albums.json
+npm run catalog:releases           # add the weekly new releases from Discover to the catalog (see below)
 ```
 
 | File | What it is |
@@ -81,6 +82,25 @@ artist, year, label, any best-of lists it came from, an add/remove-from-collecti
 section: people write one review per album (`catalog/{id}/reviews/{uid}`, up to 1000 characters), which they can edit or delete. Opened from a
 collection cover (yours or someone else's) or from Discover's search ("From the Corners catalog").
 After adding albums: `npm run catalog:labels`, `npm run catalog:build`, then Publish in the editor.
+
+## Weekly new releases
+
+Every LP and EP that has been on Discover's weekly new releases belongs in the catalog too (singles and
+the best-of albums are left out). After each Thursday's `npm run publish-releases`:
+
+```
+npm run catalog:releases -- --dry   # see what's new and how each would match, add nothing
+npm run catalog:releases            # match to MusicBrainz, add, look up labels, rebuild albums.json
+npm run catalog:publish             # when it looks right (or pass --publish to the first command)
+```
+
+It reads the releases from Firestore, matches each the way **Import a list** does (exact MusicBrainz ids,
+Cover Art Archive covers), and skips what is already in the catalog (`release-imports.json` remembers which
+release became which album, so re-running costs nothing; `--week 2026-11-20` limits it to one week).
+One MusicBrainz can't match under the name Discover uses (a different artist credit, say) is added by hand
+with Discover's own cover and label, and listed at the end with MusicBrainz's nearest results: check those
+in the editor (filter **Added**), and swap in the right MusicBrainz entry with **Delete album** then
+**+ Add album** if one fits. Nothing reaches the app until `catalog:publish`.
 
 ## Suggestions from the app
 
