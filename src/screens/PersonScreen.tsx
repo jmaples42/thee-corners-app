@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { useProfile } from '../hooks/useProfile';
@@ -10,6 +10,8 @@ import CommentCard from '../components/CommentCard';
 import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
 import { reviewTimeline } from '../utils/reviewTimeline';
 import { useReported } from '../hooks/useReported';
+import { useBlocked } from '../hooks/useBlocked';
+import { blockPerson, unblockPerson } from '../firebase/blocks';
 import { db } from '../firebase/config';
 import { reportContent, reportKey } from '../firebase/reports';
 import { promptReport } from '../utils/reportPrompt';
@@ -47,6 +49,16 @@ export default function PersonScreen({
   const collection = useCollection(uid);
   const favorites = profile?.favoriteArtists ?? [];
   const [allDrops, setAllDrops] = useState(false);
+  const isBlocked = useBlocked(me?.uid ?? '').has(uid);
+  const confirmBlock = () => Alert.alert(
+    `Block @${handle}?`,
+    "You won't see their drops, messages or reviews, and they won't be told. You can unblock them from your profile any time.",
+    [
+      { text: 'Block', style: 'destructive', onPress: () => { blockPerson(db, me?.uid ?? '', uid).catch(() => Alert.alert("Couldn't block", 'Check your connection and try again.')); } },
+      { text: 'Cancel', style: 'cancel' },
+    ],
+  );
+  const unblock = () => { unblockPerson(db, me?.uid ?? '', uid).catch(() => Alert.alert("Couldn't unblock", 'Check your connection and try again.')); };
   const reportedPerson = reported.has(reportKey('user', uid, uid));
   const reportPerson = () => promptReport(async reason => {
     await reportContent(db, me?.uid ?? '', {
@@ -85,14 +97,23 @@ export default function PersonScreen({
             ) : null}
           </View>
 
-          {favorites.length > 0 ? (
+          {isBlocked ? (
+            <View style={s.section}>
+              <Text style={s.empty}>You blocked @{handle}. Their drops, messages and reviews are hidden from you, and they haven't been told.</Text>
+              <TouchableOpacity style={s.blockBtn} onPress={unblock} accessibilityRole="button" accessibilityLabel={`Unblock @${handle}`}>
+                <Text style={s.blockText}>UNBLOCK @{handle.toUpperCase()}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {!isBlocked && favorites.length > 0 ? (
             <View style={s.section}>
               <SectionHeader label="FAVORITE ARTISTS" />
               <FavoriteArtists artists={favorites} />
             </View>
           ) : null}
 
-          {shared !== undefined ? (
+          {!isBlocked && shared !== undefined ? (
             <View style={s.section}>
               <Text style={s.sectionLabel}>RECENT DROPS IN YOUR CORNERS</Text>
               {shared.length === 0 ? (
@@ -114,14 +135,14 @@ export default function PersonScreen({
             </View>
           ) : null}
 
-          {collection && collection.length > 0 ? (
+          {!isBlocked && collection && collection.length > 0 ? (
             <View style={s.section}>
               <SectionHeader label="COLLECTION" />
               <CollectionGrid albums={collection} onPressAlbum={onOpenAlbum} />
             </View>
           ) : null}
 
-          {timeline.length > 0 ? (
+          {!isBlocked && timeline.length > 0 ? (
             <View style={s.section}>
               <Text style={s.sectionLabel}>REVIEWS</Text>
               <View style={s.bleed}>
@@ -140,9 +161,15 @@ export default function PersonScreen({
             </View>
           ) : null}
 
+          {profile && !isBlocked ? (
+            <TouchableOpacity style={s.reportBtn} onPress={confirmBlock} accessibilityRole="button" accessibilityLabel={`Block @${handle}`}>
+              <Text style={s.reportText}>BLOCK @{handle.toUpperCase()}</Text>
+            </TouchableOpacity>
+          ) : null}
+
           {profile ? (
             <TouchableOpacity
-              style={s.reportBtn}
+              style={[s.reportBtn, { marginTop: 0 }]}
               onPress={reportPerson}
               disabled={reportedPerson}
               accessibilityRole="button"
@@ -177,6 +204,8 @@ const s = StyleSheet.create({
   pillText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
   since: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1, marginTop: 24 },
   section: { marginTop: 40 },
+  blockBtn: { alignSelf: 'center', marginTop: 20, borderWidth: 1, borderColor: Colors.border, paddingVertical: 14, paddingHorizontal: 22 },
+  blockText: { fontFamily: Font.label, fontSize: 13, color: Colors.rust, letterSpacing: 1 },
   reportBtn: { alignSelf: 'center', marginTop: 36, paddingVertical: 12, paddingHorizontal: 8 },
   reportText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   sectionLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 16 },

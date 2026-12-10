@@ -10,6 +10,7 @@ import MentionText from './MentionText';
 import { db } from '../firebase/config';
 import { reportContent, reportKey } from '../firebase/reports';
 import { useReported } from '../hooks/useReported';
+import { useBlocked } from '../hooks/useBlocked';
 import { promptReport } from '../utils/reportPrompt';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
@@ -53,6 +54,7 @@ export default function PostCard({
   const handle = author?.username ?? post.username;
   const meta = post.linkMeta;
   const reported = useReported(currentUid);
+  const blocked = useBlocked(currentUid);
   const isMine = post.uid === currentUid;
   const videoId = meta.source === 'youtube' ? parseYouTubeId(post.link) : null;
   const isAlbum = meta.source === 'corners' && !!meta.albumId;
@@ -83,7 +85,7 @@ export default function PostCard({
   }, { subject: 'drop' });
 
   // A drop you reported is gone from your view.
-  if (!isMine && reported.has(reportKey('post', cornerId, post.id))) return null;
+  if (!isMine && (blocked.has(post.uid) || reported.has(reportKey('post', cornerId, post.id)))) return null;
 
   return (
     <View style={pc.card}>

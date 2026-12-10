@@ -64,6 +64,20 @@ service cloud.firestore {
         allow delete: if isSignedIn() && request.auth.uid == uid;
       }
 
+      // People this person has blocked, one doc per person (the id is their uid). Private to the
+      // blocker: the app uses it to leave that person's drops, messages and reviews out of what the
+      // blocker sees. The blocked person isn't told and can't read it.
+      match /blocked/{blockedUid} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isSignedIn() && request.auth.uid == uid
+                      && blockedUid != uid
+                      && blockedUid.matches('^[A-Za-z0-9_-]{1,128}$')
+                      && request.resource.data.keys().hasOnly(['createdAt'])
+                      && request.resource.data.createdAt is number;
+        allow update: if false;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
+
       // Things this person reported: a review of a catalog album, a comment on a release, a drop or
       // message in a corner they are in, or another person. Private to them (it lets the app hide what
       // they reported); the catalog editor reads everyone's with the admin key and decides. One report

@@ -430,3 +430,23 @@ test('reports: drops and messages in your corners, and people', async () => {
   await assertFails(setDoc(mine(C, 'user_x2'), { ...user, authorUid: B.uid, targetId: A.uid }));
   await assertFails(setDoc(mine(C, 'user_x3'), { ...user, parentId: 'ghost', targetId: 'ghost', authorUid: 'ghost' }));
 });
+
+test('blocking: private list of people you blocked; not yourself; can unblock', async () => {
+  const mine = (u, who) => doc(as(u), 'profiles', u.uid, 'blocked', who);
+  await assertSucceeds(setDoc(mine(A, B.uid), { createdAt: 1 }));
+  await assertSucceeds(getDoc(mine(A, B.uid)));
+  // The blocked person can't see it (or that they were blocked); nobody can write to your list.
+  await assertFails(getDoc(doc(as(B), 'profiles', A.uid, 'blocked', B.uid)));
+  await assertFails(getDocs(collection(as(B), 'profiles', A.uid, 'blocked')));
+  await assertFails(setDoc(doc(as(B), 'profiles', A.uid, 'blocked', 'someone'), { createdAt: 1 }));
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'profiles', A.uid, 'blocked', 'x1'), { createdAt: 1 }));
+  // Not yourself, only the one field, and a real id.
+  await assertFails(setDoc(mine(A, A.uid), { createdAt: 1 }));
+  await assertFails(setDoc(mine(A, 'carol'), { createdAt: 1, note: 'x' }));
+  await assertFails(setDoc(mine(A, 'carol'), {}));
+  await assertFails(setDoc(mine(A, 'bad id!'), { createdAt: 1 }));
+  // Blocking again is an update (refused, nothing to change); unblocking is a delete.
+  await assertFails(setDoc(mine(A, B.uid), { createdAt: 2 }));
+  await assertSucceeds(deleteDoc(mine(A, B.uid)));
+  await assertSucceeds(setDoc(mine(A, B.uid), { createdAt: 3 }));
+});

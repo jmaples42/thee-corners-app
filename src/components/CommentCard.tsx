@@ -11,6 +11,7 @@ import {
 import { db } from '../firebase/config';
 import { reportContent, reportKey } from '../firebase/reports';
 import { useReported } from '../hooks/useReported';
+import { useBlocked } from '../hooks/useBlocked';
 import { promptReport } from '../utils/reportPrompt';
 
 const REACTIONS = ['🔥', '🫀', '🌙', '🐘'];
@@ -36,6 +37,7 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
   const author = useProfile(comment.uid);
   const me = useMe();
   const reported = useReported(currentUid);
+  const blocked = useBlocked(currentUid);
   // Always the person's current handle; the one stored on the comment is only a fallback.
   const handle = author?.username ?? comment.username;
 
@@ -72,7 +74,7 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
   });
 
   // A comment you reported is gone from your view.
-  if (!isMine && reported.has(reportKey('release', releaseId, comment.id))) return null;
+  if (!isMine && (blocked.has(comment.uid) || reported.has(reportKey('release', releaseId, comment.id)))) return null;
 
   return (
     <View style={cc.card}>

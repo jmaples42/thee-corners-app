@@ -13,6 +13,7 @@ import MentionText from '../components/MentionText';
 import { db } from '../firebase/config';
 import { reportContent, reportKey } from '../firebase/reports';
 import { useReported } from '../hooks/useReported';
+import { useBlocked } from '../hooks/useBlocked';
 import { promptReport } from '../utils/reportPrompt';
 import MentionSuggestions from '../components/MentionSuggestions';
 import { Person, mentionedUids } from '../utils/mentions';
@@ -101,7 +102,8 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
   const [allMessages, setMessages] = useState<Message[]>([]);
   // Drops and messages you reported are left out (and so don't break up a person's run of messages).
   const reported = useReported(currentUid);
-  const messages = allMessages.filter(m => m.uid === currentUid || !reported.has(reportKey('post', corner.id, m.id)));
+  const blocked = useBlocked(currentUid);
+  const messages = allMessages.filter(m => m.uid === currentUid || (!blocked.has(m.uid) && !reported.has(reportKey('post', corner.id, m.id))));
   const [draft, setDraft] = useState('');
   // People picked from the @ suggestions while typing (only the ones still in the text are tagged).
   const [picked, setPicked] = useState<Person[]>([]);

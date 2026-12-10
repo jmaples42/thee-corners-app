@@ -12,6 +12,7 @@ import {
 } from '../firebase/catalog';
 import { reportContent, reportKey } from '../firebase/reports';
 import { useReported } from '../hooks/useReported';
+import { useBlocked } from '../hooks/useBlocked';
 import { promptReport } from '../utils/reportPrompt';
 import ReactionStrip from '../components/ReactionStrip';
 import { addToCollection, removeFromCollection } from '../firebase/profiles';
@@ -57,6 +58,7 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack, onDro
   const owned = (collection ?? []).some(a => a.id === album.id);
   // Reviews you reported stay out of sight.
   const reported = useReported(uid);
+  const blocked = useBlocked(uid);
 
   useEffect(() => {
     let live = true;
@@ -236,7 +238,7 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack, onDro
         ) : reviews.length === 0 && !writing ? (
           <Text style={s.empty}>No reviews yet.</Text>
         ) : (
-          others.filter(r => !reported.has(reportKey('album', album.id, r.id))).map(r => <ReviewRow key={r.id} review={r} albumId={album.id} uid={uid} />)
+          others.filter(r => !blocked.has(r.id) && !reported.has(reportKey('album', album.id, r.id))).map(r => <ReviewRow key={r.id} review={r} albumId={album.id} uid={uid} />)
         )}
       </ScrollView>
       </KeyboardAvoidingView>

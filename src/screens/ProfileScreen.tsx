@@ -16,13 +16,15 @@ import { db } from '../firebase/config';
 import {
   updateProfile, ProfilePatch, setFavoriteArtists, addToCollection,
 } from '../firebase/profiles';
-import { primeProfile } from '../hooks/useProfile';
+import { primeProfile, useProfiles } from '../hooks/useProfile';
 import { GENRES, genreLabel } from '../config/genres';
 import Avatar from '../components/Avatar';
 import CommentCard from '../components/CommentCard';
 import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
 import { reviewTimeline } from '../utils/reviewTimeline';
 import { useReported } from '../hooks/useReported';
+import { useBlocked } from '../hooks/useBlocked';
+import { unblockPerson } from '../firebase/blocks';
 import SectionHeader from '../components/SectionHeader';
 import FavoriteArtists from '../components/FavoriteArtists';
 import CollectionGrid from '../components/CollectionGrid';
@@ -59,7 +61,11 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
   const reported = useReported(uid);
   const timeline = reviewTimeline(reviews, catalogReviews, reported);
   const { shared: myCorners, drops, mentions: allMentions } = usePersonDrops(uid);
-  const mentions = allMentions?.filter(m => !reported.has(reportKey('post', m.cornerId, m.id)));
+  const blocked = useBlocked(uid);
+  const blockedUids = [...blocked];
+  const blockedProfiles = useProfiles(blockedUids);
+  const blockedList = blockedUids.map(u => ({ uid: u, username: blockedProfiles.find(p => p.uid === u)?.username ?? 'someone' }));
+  const mentions = allMentions?.filter(m => !blocked.has(m.uid) && !reported.has(reportKey('post', m.cornerId, m.id)));
   const [showAllMentions, setShowAllMentions] = useState(false);
   const cornerName = (id: string) => myCorners?.find(c => c.id === id)?.name ?? '';
   const [allDrops, setAllDrops] = useState(false);
@@ -388,6 +394,21 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
             ) : null}
           </View>
         )}
+
+        {blockedList.length > 0 ? (
+          <>
+            <Text style={[s.sectionLabel, s.settingsLabel]}>BLOCKED PEOPLE</Text>
+            <Text style={[s.empty, { marginBottom: 6 }]}>You don't see their drops, messages or reviews. They haven't been told.</Text>
+            {blockedList.map(b => (
+              <View key={b.uid} style={s.row}>
+                <Text style={s.rowKey}>@{b.username}</Text>
+                <TouchableOpacity onPress={() => unblockPerson(db, uid, b.uid).catch(() => Alert.alert("Couldn't unblock", 'Check your connection and try again.'))} hitSlop={hit} accessibilityRole="button" accessibilityLabel={`Unblock @${b.username}`}>
+                  <Text style={s.linkBtnCenter}>UNBLOCK</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </>
+        ) : null}
 
         <Text style={[s.sectionLabel, s.settingsLabel]}>SETTINGS</Text>
         <View style={s.row}>
