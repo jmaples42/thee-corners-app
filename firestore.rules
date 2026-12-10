@@ -6,11 +6,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Old, open record (holds the phone number). Tightened to owner-only once every account has
-    // a profile; until then older builds still read it.
+    // The old per-person record, which holds the phone number: only its owner can read or write it.
+    // (Everything other people may see is in profiles/, which has no phone number.)
     match /users/{uid} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && request.auth.uid == uid;
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
     }
 
     // What other people see about someone. No phone number here. The handle is reserved in

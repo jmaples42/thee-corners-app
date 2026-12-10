@@ -1,13 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, Image,
-  SafeAreaView, KeyboardAvoidingView, Platform, ActivityIndicator,
+  SafeAreaView, KeyboardAvoidingView, Platform, ActivityIndicator, Linking,
 } from 'react-native';
 import { FirebaseRecaptchaVerifierModal } from 'expo-firebase-recaptcha';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { app } from '../firebase/config';
 import { sendVerificationCode, confirmVerificationCode } from '../firebase/auth';
+import { PRIVACY_URL, TERMS_URL } from '../config/legal';
 
 interface Props {
   onAuthenticated: (uid: string, phoneNumber: string) => void;
@@ -109,6 +110,13 @@ export default function AuthScreen({ onAuthenticated }: Props) {
               {loading ? <ActivityIndicator color={Colors.onRust} /> : <Text style={s.btnText}>SEND CODE</Text>}
             </TouchableOpacity>
             <Text style={s.disclaimer}>No passwords. No algorithm. Just your number.</Text>
+            <Text style={s.legal}>
+              By continuing you agree to the{' '}
+              <Text style={s.legalLink} onPress={() => Linking.openURL(TERMS_URL).catch(() => {})} accessibilityRole="link">Terms of Service</Text>
+              {' '}and the{' '}
+              <Text style={s.legalLink} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} accessibilityRole="link">Privacy Policy</Text>
+              . What you share is yours, and you are responsible for it.
+            </Text>
           </View>
         ) : (
           <View>
@@ -148,6 +156,8 @@ export default function AuthScreen({ onAuthenticated }: Props) {
 }
 
 const s = StyleSheet.create({
+  legal: { fontFamily: Font.body, fontSize: 12, lineHeight: 18, color: Colors.mutedText, textAlign: 'center', marginTop: 14, paddingHorizontal: 8 },
+  legalLink: { color: Colors.rust, textDecorationLine: 'underline' },
   container: { flex: 1, backgroundColor: Colors.background },
   inner: { flex: 1, paddingHorizontal: 32, justifyContent: 'center' },
   logo: { alignItems: 'center', marginBottom: 56 },

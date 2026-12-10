@@ -304,3 +304,14 @@ test('catalog bundle: any signed-in person can read it, nobody can write it', as
   await assertFails(setDoc(doc(as(A), 'catalogBundle', 'meta'), { version: 'x', chunks: 1, count: 1 }));
   await assertFails(setDoc(doc(as(A), 'catalogBundle', 'c0'), { i: 0, json: '[]' }));
 });
+
+test('users/{uid} holds a phone number: only its owner can read or write it', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users', A.uid), { uid: A.uid, phoneNumber: A.phone, username: 'alice' });
+  });
+  await assertSucceeds(getDoc(doc(as(A), 'users', A.uid)));
+  await assertSucceeds(setDoc(doc(as(A), 'users', A.uid), { uid: A.uid, phoneNumber: A.phone, username: 'alice2' }));
+  await assertFails(getDoc(doc(as(B), 'users', A.uid)));
+  await assertFails(setDoc(doc(as(B), 'users', A.uid), { uid: A.uid, phoneNumber: A.phone, username: 'hijack' }));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'users', A.uid)));
+});

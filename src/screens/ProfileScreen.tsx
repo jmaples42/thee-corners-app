@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
+  KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Linking,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
@@ -33,6 +33,9 @@ import MusicSearchModal from '../components/MusicSearchModal';
 import { useCollection } from '../hooks/useCollection';
 import type { AlbumHit, ArtistHit } from '../utils/musicSearch';
 import ChangeHandleScreen from './ChangeHandleScreen';
+import DeleteDataModal from '../components/DeleteDataModal';
+import type { DeleteMode } from '../firebase/deleteData';
+import { PRIVACY_URL, TERMS_URL, SUPPORT_URL } from '../config/legal';
 
 const BIO_MAX = 160;
 const GENRES_MAX = 12;
@@ -54,6 +57,17 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
   const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
   const handleFrom = useRef<'view' | 'edit'>('view');
   const openHandle = (from: 'view' | 'edit') => { handleFrom.current = from; setMode('handle'); };
+
+  // Deleting your content or your whole account (done on the server; see functions/deleteUserData.js).
+  const [deleting, setDeleting] = useState<DeleteMode | null>(null);
+  const lastDeleting = useRef<DeleteMode>('content');
+  if (deleting) lastDeleting.current = deleting;
+  const afterDelete = (m: DeleteMode) => {
+    setDeleting(null);
+    if (m === 'account') { onSignOut(); return; }   // the account is gone: leave the signed-in app
+    onSaved({ ...profile, bio: undefined, favoriteArtists: undefined });
+    Alert.alert('Deleted', 'Everything you made in Corners has been deleted. Your account is still here.');
+  };
 
   // ── What you've done: your drops and your reviews ─────────────────────────
   const uid = profile.uid;
@@ -418,7 +432,34 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
         <TouchableOpacity style={s.signOutBtn} onPress={confirmSignOut}>
           <Text style={s.signOutText}>SIGN OUT</Text>
         </TouchableOpacity>
+
+        <Text style={[s.sectionLabel, s.settingsLabel]}>YOUR DATA</Text>
+        <Text style={[s.empty, { marginBottom: 10 }]}>What you post, review and collect is yours, and you are responsible for it. You can take it all back at any time.</Text>
+        <TouchableOpacity style={s.row} onPress={() => setDeleting('content')} accessibilityRole="button">
+          <Text style={s.rowKey}>Delete my content</Text>
+          <Text style={s.linkBtnCenter}>DELETE</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.row} onPress={() => setDeleting('account')} accessibilityRole="button">
+          <Text style={s.rowKey}>Delete my account and data</Text>
+          <Text style={s.linkBtnCenter}>DELETE</Text>
+        </TouchableOpacity>
+
+        <Text style={[s.sectionLabel, s.settingsLabel]}>ABOUT</Text>
+        {([['Terms of Service', TERMS_URL], ['Privacy Policy', PRIVACY_URL], ['Support', SUPPORT_URL]] as const).map(([label, url]) => (
+          <TouchableOpacity key={label} style={s.row} onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="link">
+            <Text style={s.rowKey}>{label}</Text>
+            <Text style={s.linkBtnCenter}>OPEN</Text>
+          </TouchableOpacity>
+        ))}
       </ScrollView>
+
+      <DeleteDataModal
+        visible={deleting !== null}
+        mode={lastDeleting.current}
+        handle={profile.username}
+        onClose={() => setDeleting(null)}
+        onDeleted={afterDelete}
+      />
 
       <MusicSearchModal
         mode="artist"

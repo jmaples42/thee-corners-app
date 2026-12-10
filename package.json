@@ -21,7 +21,8 @@
     "test:bundle": "node --test tests/catalogBundle.test.js",
     "catalog:labels": "node scripts/catalog/labels.js",
     "catalog:releases": "node scripts/catalog/releases.js",
-    "catalog:bulk": "node scripts/catalog/bulk.js"
+    "catalog:bulk": "node scripts/catalog/bulk.js",
+    "test:delete": "firebase emulators:exec --only firestore --project rules-test \"node --test tests/deleteData.test.js\""
   },
   "dependencies": {
     "@expo-google-fonts/inter-tight": "^0.4.2",
