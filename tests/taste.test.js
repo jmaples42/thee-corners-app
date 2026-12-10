@@ -1,0 +1,97 @@
+// Run with: npm run test:taste   (pure functions, no emulator)
+const { test } = require('node:test');
+const assert = require('node:assert');
+const path = require('path');
+const { execSync } = require('child_process');
+
+const out = path.join(__dirname, '.build-taste');
+execSync(`npx tsc src/utils/tasteGame.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`,
+  { cwd: path.join(__dirname, '..'), stdio: 'pipe' });
+const { applyPick, choosePair, summarize, totalPicks, pairKey, entryOf } = require(path.join(out, 'tasteGame.js'));
+
+const album = (id, year, label) => ({ id, title: id.toUpperCase(), artist: 'X', year, label });
+
+test('a pick between equals moves each by half the step, and counts wins and losses', () => {
+  const { winner, loser } = applyPick({}, 'a', 'b');
+  assert.deepEqual(winner, [1016, 1, 0]);
+  assert.deepEqual(loser, [984, 0, 1]);
+});
+
+test('beating a higher-rated album is worth more than beating a lower one', () => {
+  const picks = { hi: [1200, 5, 0], lo: [800, 0, 5], me: [1000, 0, 0] };
+  const upset = applyPick(picks, 'me', 'hi').winner[0] - 1000;
+  const expected = applyPick(picks, 'me', 'lo').winner[0] - 1000;
+  assert.ok(upset > expected);
+});
+
+test('ratings stay in balance: the winner gains what the loser loses', () => {
+  const picks = { a: [1100, 3, 1], b: [950, 1, 2] };
+  const { winner, loser } = applyPick(picks, 'b', 'a');
+  assert.equal((winner[0] - 950) + (loser[0] - 1100), 0);
+});
+
+test('pairs are two different albums, never one against itself', () => {
+  const catalog = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => album(id, 1970));
+  for (let i = 0; i < 200; i++) {
+    const [x, y] = choosePair(catalog, {}, new Set());
+    assert.notEqual(x.id, y.id);
+  }
+});
+
+test('"two new albums" avoids the ones on screen, and a pair does not repeat while others are free', () => {
+  const catalog = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => album(id, 1970));
+  for (let i = 0; i < 100; i++) {
+    const [x, y] = choosePair(catalog, {}, new Set(), ['a', 'b']);
+    assert.ok(!['a', 'b'].includes(x.id) && !['a', 'b'].includes(y.id));
+  }
+  const seen = new Set([pairKey('a', 'b'), pairKey('a', 'c')]);
+  for (let i = 0; i < 200; i++) {
+    const pair = pairKey(...choosePair(catalog, {}, seen).map(x => x.id));
+    assert.ok(!seen.has(pair), `repeated ${pair}`);
+  }
+});
+
+test('albums you have seen least come up first', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+  const catalog = ids.map(id => album(id, 1970));
+  // Nine albums seen a lot, one never: the unseen one should be on screen most of the time.
+  const picks = Object.fromEntries(ids.slice(0, 9).map(id => [id, [1000, 30, 30]]));
+  let shown = 0;
+  for (let i = 0; i < 300; i++) if (choosePair(catalog, picks, new Set()).some(x => x.id === 'j')) shown++;
+  assert.ok(shown > 200, `unseen album appeared ${shown}/300`);
+});
+
+test('too few albums gives no pair', () => {
+  assert.equal(choosePair([album('a', 1970)], {}, new Set()), null);
+  assert.equal(choosePair([], {}, new Set()), null);
+});
+
+test('summary: top albums by rating, and the decades and labels you lean to', () => {
+  const catalog = [
+    album('a', 1971, 'Blue Note'), album('b', 1975, 'Blue Note'), album('c', 1994, 'Warp'),
+    album('d', 1999, 'Warp'), album('e', 2001, null),
+  ];
+  const picks = {
+    a: [1100, 6, 1], b: [1060, 5, 2], c: [900, 1, 6], d: [880, 1, 6], e: [1000, 0, 0],
+  };
+  const s = summarize(catalog, picks);
+  assert.equal(s.picks, 13);
+  assert.deepEqual(s.top.map(t => t.album.id), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(s.decades.map(d => d.name), ['1970s']);
+  assert.deepEqual(s.labels.map(l => l.name), ['Blue Note']);
+  assert.equal(totalPicks(picks), 13);
+});
+
+test('top albums are only ones you have picked at least once', () => {
+  const catalog = [album('a', 1971, 'L'), album('b', 1994, 'M')];
+  const s = summarize(catalog, { a: [1016, 1, 0], b: [984, 0, 1] });
+  assert.deepEqual(s.top.map(t => t.album.id), ['a']);
+});
+
+test('summary needs enough evidence: a decade seen once or twice is not a trend', () => {
+  const catalog = [album('a', 1971, 'L'), album('b', 1994, 'M')];
+  const s = summarize(catalog, { a: [1016, 1, 0], b: [984, 0, 1] });
+  assert.deepEqual(s.decades, []);
+  assert.deepEqual(s.labels, []);
+  assert.deepEqual(entryOf({}, 'z'), [1000, 0, 0]);
+});

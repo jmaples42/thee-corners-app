@@ -1,0 +1,121 @@
+// The "This or that" album game: pick the cover you'd rather own, and every pick moves two albums
+// in a private ranking (Elo, like chess ratings: beating a well-rated album counts for more).
+// Pure functions only; saving lives in firebase/taste.ts.
+
+// [rating, wins, losses] per album id.
+export type TasteEntry = [number, number, number];
+export type TastePicks = Record<string, TasteEntry>;
+
+export const START_RATING = 1000;
+const K = 32;
+// You need this many picks before there's anything worth summarising.
+export const MIN_PICKS_FOR_TASTE = 5;
+
+export interface GameAlbum {
+  id: string;
+  title: string;
+  artist: string;
+  year: number;
+  cover?: string;
+  label?: string;
+}
+
+export const entryOf = (picks: TastePicks, id: string): TasteEntry => picks[id] ?? [START_RATING, 0, 0];
+
+// The new entries for the winner and the loser of one pick.
+export function applyPick(picks: TastePicks, winnerId: string, loserId: string): { winner: TasteEntry; loser: TasteEntry } {
+  const [rw, ww, lw] = entryOf(picks, winnerId);
+  const [rl, wl, ll] = entryOf(picks, loserId);
+  const expectedWin = 1 / (1 + Math.pow(10, (rl - rw) / 400));
+  const delta = K * (1 - expectedWin);
+  return {
+    winner: [Math.round(rw + delta), ww + 1, lw],
+    loser: [Math.round(rl - delta), wl, ll + 1],
+  };
+}
+
+export const totalPicks = (picks: TastePicks) =>
+  Object.values(picks).reduce((n, e) => n + e[1], 0);
+
+export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+// Two albums to choose between. The first leans to ones you've seen least (so everything gets a
+// look); the second is one of a handful of others, whichever is closest in rating (so the choice is
+// a real one, not a classic against a flop). `avoid` keeps the albums on screen from coming straight
+// back after "two new albums"; `seenPairs` stops the same pair repeating.
+export function choosePair<T extends GameAlbum>(
+  catalog: T[],
+  picks: TastePicks,
+  seenPairs: Set<string>,
+  avoid: string[] = [],
+  rand: () => number = Math.random,
+): [T, T] | null {
+  let pool = catalog.filter(a => !avoid.includes(a.id));
+  if (pool.length < 2) pool = catalog;
+  if (pool.length < 2) return null;
+
+  const weights = pool.map(a => { const e = entryOf(picks, a.id); return 1 / (1 + e[1] + e[2]); });
+  let r = rand() * weights.reduce((x, y) => x + y, 0);
+  let first = pool[pool.length - 1];
+  for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { first = pool[i]; break; } }
+
+  const others = pool.filter(a => a.id !== first.id);
+  const sample: T[] = [];
+  const copy = [...others];
+  for (let i = 0; i < 8 && copy.length > 0; i++) sample.push(copy.splice(Math.floor(rand() * copy.length), 1)[0]);
+  const fresh = sample.filter(a => !seenPairs.has(pairKey(first.id, a.id)));
+  const candidates = fresh.length > 0 ? fresh : sample;
+  const rating = entryOf(picks, first.id)[0];
+  candidates.sort((a, b) => Math.abs(entryOf(picks, a.id)[0] - rating) - Math.abs(entryOf(picks, b.id)[0] - rating));
+  const second = candidates[0];
+
+  return rand() < 0.5 ? [first, second] : [second, first];
+}
+
+export interface TasteSummary<T extends GameAlbum = GameAlbum> {
+  picks: number;
+  top: { album: T; rating: number; wins: number; losses: number }[];
+  // How often albums from this decade (or label) won when they came up.
+  decades: { name: string; winRate: number; appearances: number }[];
+  labels: { name: string; winRate: number; appearances: number }[];
+}
+
+type Group = { appearances: number; wins: number };
+
+function leaders(groups: Map<string, Group>, minAppearances: number, take: number) {
+  return [...groups.entries()]
+    .filter(([, g]) => g.appearances >= minAppearances)
+    .map(([name, g]) => ({ name, winRate: g.wins / g.appearances, appearances: g.appearances }))
+    .filter(g => g.winRate > 0.5)
+    .sort((a, b) => b.winRate - a.winRate || b.appearances - a.appearances)
+    .slice(0, take);
+}
+
+export function summarize<T extends GameAlbum>(catalog: T[], picks: TastePicks): TasteSummary<T> {
+  const byId = new Map(catalog.map(a => [a.id, a]));
+  const decades = new Map<string, Group>();
+  const labels = new Map<string, Group>();
+  const top: TasteSummary<T>['top'] = [];
+  const bump = (m: Map<string, Group>, key: string, wins: number, losses: number) => {
+    const g = m.get(key) ?? { appearances: 0, wins: 0 };
+    g.appearances += wins + losses;
+    g.wins += wins;
+    m.set(key, g);
+  };
+  for (const [id, [rating, wins, losses]] of Object.entries(picks)) {
+    const album = byId.get(id);
+    if (!album || wins + losses === 0) continue;
+    // Only albums you have actually picked can be among your favourites (but a loss still counts
+    // towards the decade and label patterns below).
+    if (wins > 0) top.push({ album, rating, wins, losses });
+    if (album.year) bump(decades, `${Math.floor(album.year / 10) * 10}s`, wins, losses);
+    if (album.label) bump(labels, album.label, wins, losses);
+  }
+  top.sort((a, b) => b.rating - a.rating || b.wins - a.wins);
+  return {
+    picks: totalPicks(picks),
+    top: top.slice(0, 10),
+    decades: leaders(decades, 4, 3),
+    labels: leaders(labels, 4, 3),
+  };
+}

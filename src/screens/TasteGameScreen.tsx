@@ -1,0 +1,282 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View, Text, Image, ScrollView, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '../theme/colors';
+import { Font } from '../theme/typography';
+import { db } from '../firebase/config';
+import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
+import { addToCollection, removeFromCollection } from '../firebase/profiles';
+import { recordPick, resetTaste, subscribeToTaste } from '../firebase/taste';
+import { useCollection } from '../hooks/useCollection';
+import {
+  MIN_PICKS_FOR_TASTE, TastePicks, applyPick, choosePair, pairKey, summarize, totalPicks,
+} from '../utils/tasteGame';
+import type { AlbumSeed } from './CatalogAlbumScreen';
+
+interface Props {
+  uid: string;
+  onBack: () => void;
+  onOpenAlbum: (album: AlbumSeed) => void;
+}
+
+const seedOf = (a: CatalogAlbum): AlbumSeed => ({ id: a.id, title: a.title, artist: a.artist, cover: a.cover });
+const NEXT_PAIR_MS = 550;
+
+export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
+  const [view, setView] = useState<'play' | 'taste'>('play');
+  const [catalog, setCatalog] = useState<CatalogAlbum[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [picks, setPicks] = useState<TastePicks | null>(null);
+  const picksRef = useRef<TastePicks>({});
+  const [pair, setPair] = useState<[CatalogAlbum, CatalogAlbum] | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const seen = useRef(new Set<string>());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const collection = useCollection(uid);
+  const owned = useMemo(() => new Set((collection ?? []).map(a => a.id)), [collection]);
+
+  const loadAlbums = () => {
+    setLoadFailed(false);
+    loadCatalog(db).then(setCatalog).catch(() => setLoadFailed(true));
+  };
+  useEffect(loadAlbums, []);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  // Your ranking, live. The first answer starts the game; later answers (e.g. our own saves coming
+  // back) only refresh the numbers.
+  useEffect(() => subscribeToTaste(db, uid, p => { picksRef.current = p; setPicks(p); }, () => { setPicks(prev => prev ?? {}); }), [uid]);
+
+  const next = (avoid: string[] = []) => {
+    if (!catalog) return;
+    const p = choosePair(catalog, picksRef.current, seen.current, avoid);
+    if (p) seen.current.add(pairKey(p[0].id, p[1].id));
+    setChosen(null);
+    setPair(p);
+  };
+
+  useEffect(() => {
+    if (catalog && picks && !pair) next();
+  }, [catalog, picks]);
+
+  const pick = (winner: CatalogAlbum, loser: CatalogAlbum) => {
+    if (chosen) return;
+    setChosen(winner.id);
+    const before = picksRef.current;
+    // Show the new ranking straight away; the save follows.
+    const { winner: w, loser: l } = applyPick(before, winner.id, loser.id);
+    picksRef.current = { ...before, [winner.id]: w, [loser.id]: l };
+    setPicks(picksRef.current);
+    recordPick(db, uid, before, winner.id, loser.id)
+      .catch(() => Alert.alert("Couldn't save that pick", 'Check your connection. Your ranking may be a little behind.'));
+    timer.current = setTimeout(() => next([winner.id, loser.id]), NEXT_PAIR_MS);
+  };
+
+  const toggleOwned = (a: CatalogAlbum) => {
+    const op = owned.has(a.id) ? removeFromCollection(db, uid, a.id) : addToCollection(db, uid, { id: a.id, title: a.title, artist: a.artist, cover: a.cover });
+    op.catch(() => Alert.alert("Couldn't update your collection", 'Check your connection and try again.'));
+  };
+
+  const count = picks ? totalPicks(picks) : 0;
+  const summary = useMemo(() => (catalog && picks ? summarize(catalog, picks) : null), [catalog, picks]);
+
+  const startOver = () => Alert.alert(
+    'Start over?',
+    'This clears your ranking and what it says about your taste. Your collection stays as it is.',
+    [
+      {
+        text: 'Start over', style: 'destructive',
+        onPress: () => {
+          resetTaste(db, uid)
+            .then(() => { seen.current.clear(); setView('play'); setPair(null); picksRef.current = {}; setPicks({}); })
+            .catch(() => Alert.alert("Couldn't start over", 'Check your connection and try again.'));
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ],
+  );
+
+  return (
+    <SafeAreaView style={s.container}>
+      <View style={s.topBar}>
+        <TouchableOpacity onPress={onBack} hitSlop={hit} accessibilityRole="button" accessibilityLabel="Back">
+          <Text style={s.backText}>←</Text>
+        </TouchableOpacity>
+        <Text style={s.title}>THIS OR THAT</Text>
+        <TouchableOpacity onPress={() => setView(v => (v === 'play' ? 'taste' : 'play'))} hitSlop={hit} accessibilityRole="button">
+          <Text style={s.topLink}>{view === 'play' ? 'YOUR TASTE' : 'PLAY'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      {view === 'play' ? (
+        <ScrollView contentContainerStyle={s.inner} showsVerticalScrollIndicator={false}>
+          {loadFailed ? (
+            <View style={s.center}>
+              <Text style={s.empty}>Couldn't load the albums.</Text>
+              <TouchableOpacity onPress={loadAlbums} style={s.outlineBtn} accessibilityRole="button"><Text style={s.outlineText}>TRY AGAIN</Text></TouchableOpacity>
+            </View>
+          ) : !pair ? (
+            <View style={s.center}>{catalog && picks ? <Text style={s.empty}>Not enough albums to play yet.</Text> : <ActivityIndicator color={Colors.amber} />}</View>
+          ) : (
+            <>
+              <Text style={s.prompt}>Which would you rather own?</Text>
+              <View style={s.pairRow}>
+                {pair.map((a, i) => {
+                  const other = pair[1 - i];
+                  const isChosen = chosen === a.id;
+                  const dimmed = !!chosen && !isChosen;
+                  return (
+                    <View key={a.id} style={[s.col, dimmed && { opacity: 0.35 }]}>
+                      <Pressable
+                        onPress={() => pick(a, other)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Choose ${a.title} by ${a.artist}`}
+                        style={[s.coverFrame, isChosen && s.coverChosen]}
+                      >
+                        {a.cover ? <Image source={{ uri: a.cover }} style={s.cover} /> : <View style={[s.cover, s.coverBlank]}><Text style={s.coverBlankText}>{a.title.slice(0, 1)}</Text></View>}
+                      </Pressable>
+                      <TouchableOpacity onPress={() => onOpenAlbum(seedOf(a))} accessibilityRole="button" accessibilityLabel={`Open ${a.title}`}>
+                        <Text style={s.albumTitle} numberOfLines={2}>{a.title}</Text>
+                        <Text style={s.albumMeta} numberOfLines={1}>{a.artist}{a.year ? ` · ${a.year}` : ''}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={s.heartBtn} onPress={() => toggleOwned(a)} hitSlop={hit} accessibilityRole="button" accessibilityLabel={owned.has(a.id) ? `Remove ${a.title} from your collection` : `Add ${a.title} to your collection`}>
+                        <Ionicons name={owned.has(a.id) ? 'heart' : 'heart-outline'} size={16} color={Colors.rust} />
+                        <Text style={s.heartText}>{owned.has(a.id) ? 'IN COLLECTION' : 'ADD TO COLLECTION'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+
+              <TouchableOpacity style={s.outlineBtn} onPress={() => next(pair.map(a => a.id))} disabled={!!chosen} accessibilityRole="button">
+                <Text style={s.outlineText}>TWO NEW ALBUMS</Text>
+              </TouchableOpacity>
+              <Text style={s.counter}>
+                {count === 0 ? 'Tap a cover to pick it.'
+                  : count < MIN_PICKS_FOR_TASTE ? `${count} pick${count === 1 ? '' : 's'}. ${MIN_PICKS_FOR_TASTE - count} more and you can see your taste.`
+                  : `${count} picks so far.`}
+              </Text>
+            </>
+          )}
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={s.inner} showsVerticalScrollIndicator={false}>
+          {!summary || summary.picks < MIN_PICKS_FOR_TASTE ? (
+            <View style={s.center}>
+              <Text style={s.tasteHead}>Not enough yet.</Text>
+              <Text style={s.empty}>Make {MIN_PICKS_FOR_TASTE - (summary?.picks ?? 0)} more pick{MIN_PICKS_FOR_TASTE - (summary?.picks ?? 0) === 1 ? '' : 's'} and this shows what you're drawn to.</Text>
+              <TouchableOpacity onPress={() => setView('play')} style={s.outlineBtn} accessibilityRole="button"><Text style={s.outlineText}>KEEP PLAYING</Text></TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <Text style={s.tasteHead}>{headline(summary.decades[0]?.name, summary.labels[0]?.name)}</Text>
+              <Text style={s.empty}>From {summary.picks} picks. The more you play, the sharper it gets.</Text>
+
+              <Text style={[s.sectionLabel, { marginTop: 32 }]}>YOUR TOP ALBUMS</Text>
+              {summary.top.map((t, i) => (
+                <TouchableOpacity key={t.album.id} style={s.topRow} onPress={() => onOpenAlbum(seedOf(t.album))} activeOpacity={0.75} accessibilityRole="button">
+                  <Text style={s.topRank}>{i + 1}</Text>
+                  {t.album.cover ? <Image source={{ uri: t.album.cover }} style={s.topCover} /> : <View style={[s.topCover, s.coverBlank]} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.albumTitle} numberOfLines={1}>{t.album.title}</Text>
+                    <Text style={s.albumMeta} numberOfLines={1}>{t.album.artist}{t.album.year ? ` · ${t.album.year}` : ''}</Text>
+                    <Text style={s.topPicked}>Picked {t.wins} of {t.wins + t.losses} time{t.wins + t.losses === 1 ? '' : 's'}</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => toggleOwned(t.album)} hitSlop={hit} accessibilityRole="button" accessibilityLabel={owned.has(t.album.id) ? `Remove ${t.album.title} from your collection` : `Add ${t.album.title} to your collection`}>
+                    <Ionicons name={owned.has(t.album.id) ? 'heart' : 'heart-outline'} size={22} color={Colors.rust} />
+                  </TouchableOpacity>
+                </TouchableOpacity>
+              ))}
+
+              {summary.decades.length > 0 ? (
+                <>
+                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>DECADES YOU LEAN TO</Text>
+                  {summary.decades.map(d => <Bar key={d.name} name={d.name} rate={d.winRate} />)}
+                </>
+              ) : null}
+              {summary.labels.length > 0 ? (
+                <>
+                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>LABELS YOU LEAN TO</Text>
+                  {summary.labels.map(d => <Bar key={d.name} name={d.name} rate={d.winRate} />)}
+                </>
+              ) : null}
+              {summary.decades.length === 0 && summary.labels.length === 0 ? (
+                <Text style={[s.empty, { marginTop: 28 }]}>No clear pattern in the decades or labels yet. A few more picks will show one.</Text>
+              ) : null}
+            </>
+          )}
+          {count > 0 ? (
+            <TouchableOpacity onPress={startOver} style={s.resetBtn} accessibilityRole="button"><Text style={s.resetText}>START OVER</Text></TouchableOpacity>
+          ) : null}
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+function headline(decade?: string, label?: string) {
+  if (decade && label) return `You keep reaching for the ${decade} and ${label}.`;
+  if (decade) return `You keep reaching for the ${decade}.`;
+  if (label) return `You keep reaching for ${label}.`;
+  return 'Your taste is still taking shape.';
+}
+
+// How often albums from this group won when they came up, as a bar.
+function Bar({ name, rate }: { name: string; rate: number }) {
+  const pct = Math.round(rate * 100);
+  return (
+    <View style={s.barRow}>
+      <View style={s.barHead}>
+        <Text style={s.barName} numberOfLines={1}>{name}</Text>
+        <Text style={s.barPct}>picked {pct}% of the time</Text>
+      </View>
+      <View style={s.barTrack}><View style={[s.barFill, { width: `${pct}%` }]} /></View>
+    </View>
+  );
+}
+
+const hit = { top: 12, bottom: 12, left: 12, right: 12 };
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: Colors.background },
+  topBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: Colors.border,
+  },
+  backText: { fontSize: 22, color: Colors.cream },
+  title: { fontFamily: Font.label, fontSize: 13, color: Colors.cream, letterSpacing: 2 },
+  topLink: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
+  inner: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 56 },
+  center: { alignItems: 'flex-start', paddingTop: 24 },
+  prompt: { fontFamily: Font.display, fontSize: 26, color: Colors.cream, marginBottom: 22 },
+  pairRow: { flexDirection: 'row', gap: 16 },
+  col: { flex: 1 },
+  coverFrame: { aspectRatio: 1, borderWidth: 3, borderColor: 'transparent', marginBottom: 10 },
+  coverChosen: { borderColor: Colors.rust },
+  cover: { width: '100%', height: '100%', backgroundColor: Colors.darkBrown },
+  coverBlank: { alignItems: 'center', justifyContent: 'center' },
+  coverBlankText: { fontFamily: Font.display, fontSize: 40, color: Colors.mutedText },
+  albumTitle: { fontFamily: Font.label, fontSize: 14, color: Colors.cream, lineHeight: 19 },
+  albumMeta: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText, marginTop: 2 },
+  heartBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  heartText: { fontFamily: Font.label, fontSize: 11, color: Colors.rust, letterSpacing: 0.5 },
+  outlineBtn: { alignSelf: 'center', marginTop: 32, borderWidth: 1, borderColor: Colors.border, paddingVertical: 14, paddingHorizontal: 26 },
+  outlineText: { fontFamily: Font.label, fontSize: 13, color: Colors.cream, letterSpacing: 1 },
+  counter: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, textAlign: 'center', marginTop: 18 },
+  empty: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, lineHeight: 22 },
+  tasteHead: { fontFamily: Font.display, fontSize: 26, color: Colors.cream, lineHeight: 32, marginBottom: 10 },
+  sectionLabel: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1, marginBottom: 14 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  topRank: { width: 20, fontFamily: Font.label, fontSize: 14, color: Colors.mutedText, textAlign: 'right' },
+  topCover: { width: 56, height: 56, backgroundColor: Colors.darkBrown },
+  topPicked: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 0.5, marginTop: 3 },
+  barRow: { marginBottom: 14 },
+  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
+  barName: { flex: 1, fontFamily: Font.label, fontSize: 14, color: Colors.cream, marginRight: 12 },
+  barPct: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText },
+  barTrack: { height: 8, backgroundColor: Colors.darkBrown },
+  barFill: { height: 8, backgroundColor: Colors.rust },
+  resetBtn: { alignSelf: 'center', marginTop: 48, paddingVertical: 12, paddingHorizontal: 8 },
+  resetText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
+});

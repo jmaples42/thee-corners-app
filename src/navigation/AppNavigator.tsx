@@ -24,6 +24,7 @@ import SavedReleasesScreen from '../screens/SavedReleasesScreen';
 import SearchScreen from '../screens/SearchScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import PersonScreen from '../screens/PersonScreen';
+import TasteGameScreen from '../screens/TasteGameScreen';
 import FinishProfileSheet from '../components/FinishProfileSheet';
 import { shouldOfferFinishProfile } from '../utils/profileNudge';
 import { Corner, Release, UserProfile, getLegacyUser } from '../firebase/firestore';
@@ -36,7 +37,7 @@ import { isInviteLink } from '../utils/invite';
 type Tab = 'connect' | 'discover';
 type Stage = 'loading' | 'auth' | 'username' | 'taste' | 'app';
 type CornersView = 'list' | 'detail' | 'create' | 'compose' | 'manage' | 'recommend';
-type BrowseView = 'list' | 'detail' | 'methodology' | 'saved' | 'search';
+type BrowseView = 'list' | 'detail' | 'methodology' | 'saved' | 'search' | 'taste';
 
 const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap }[] = [
   { key: 'connect', label: 'Connect', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
@@ -467,6 +468,9 @@ export default function AppNavigator() {
     if (browseView === 'methodology') {
       return <MethodologyScreen onBack={() => setBrowseView('list')} />;
     }
+    if (browseView === 'taste') {
+      return <TasteGameScreen uid={uid} onBack={() => setBrowseView('list')} onOpenAlbum={setAlbum} />;
+    }
     return (
       <BrowseScreen
         onOpenRelease={(release) => {
@@ -477,6 +481,7 @@ export default function AppNavigator() {
         onOpenMethodology={() => setBrowseView('methodology')}
         onOpenSaved={() => setBrowseView('saved')}
         onOpenSearch={() => setBrowseView('search')}
+        onOpenTaste={() => setBrowseView('taste')}
         week={browseWeek}
         onChangeWeek={setBrowseWeek}
       />

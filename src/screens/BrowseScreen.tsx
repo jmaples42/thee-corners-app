@@ -27,6 +27,7 @@ interface Props {
   onOpenMethodology: () => void;
   onOpenSaved: () => void;
   onOpenSearch: () => void;
+  onOpenTaste: () => void;
   // null = the latest issue. Held by the navigator so it survives opening a release and coming back.
   week: string | null;
   onChangeWeek: (week: string | null) => void;
@@ -35,7 +36,7 @@ interface Props {
 const BEST_OF_YEAR = 2026;
 
 export default function BrowseScreen({
-  onOpenRelease, onOpenMethodology, onOpenSaved, onOpenSearch, week, onChangeWeek,
+  onOpenRelease, onOpenMethodology, onOpenSaved, onOpenSearch, onOpenTaste, week, onChangeWeek,
 }: Props) {
   const [releases, setReleases] = useState<Release[]>([]);
   const [bestOf, setBestOf] = useState<Release[]>([]);
@@ -117,6 +118,14 @@ export default function BrowseScreen({
               <Text style={s.dekLede}>Every Friday we publish a list of the week's most anticipated releases</Text>
               {' '}along with aggregated critical reception from leading music sources. Disagree? Add what you have to say about any release.
             </Text>
+            <TouchableOpacity style={s.tasteCard} onPress={onOpenTaste} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="This or that: pick the album cover you'd rather own">
+              <View style={{ flex: 1 }}>
+                <Text style={s.tasteKicker}>THIS OR THAT</Text>
+                <Text style={s.tasteTitle}>Find your taste, one cover at a time.</Text>
+                <Text style={s.tasteBody}>Two albums. Pick the one you'd rather own. See what you keep choosing.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.rust} />
+            </TouchableOpacity>
             <Text style={s.sectionHead}>
               {isLatest || !currentWeek ? 'This Week — Releases' : `Week of ${shortDate(currentWeek)} — Releases`}
             </Text>
@@ -218,6 +227,14 @@ export default function BrowseScreen({
 }
 
 const s = StyleSheet.create({
+  tasteCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg,
+    paddingVertical: 16, paddingHorizontal: 16, marginTop: 18,
+  },
+  tasteKicker: { fontFamily: Font.label, fontSize: 12, color: Colors.amberText, letterSpacing: 1 },
+  tasteTitle: { fontFamily: Font.display, fontSize: 20, color: Colors.cream, lineHeight: 25, marginTop: 4 },
+  tasteBody: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, lineHeight: 20, marginTop: 4 },
   container: { flex: 1, backgroundColor: Colors.background },
   header: {
     paddingHorizontal: 20, paddingTop: 8, paddingBottom: 18,
