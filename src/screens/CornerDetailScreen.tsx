@@ -99,12 +99,14 @@ interface Props {
   onCompose: () => void;
   // Only the owner gets this: opens the page for visibility, requests and adding people.
   onManage?: () => void;
+  // Members of a private corner (not the owner) get this: suggest someone to the owner.
+  onRecommend?: () => void;
 }
 
 // A public corner shows its first people; the rest are a count (there's no limit on size).
 const MEMBER_CHIPS = 30;
 
-export default function CornerDetailScreen({ corner, currentUid, username, onBack, onCompose, onManage }: Props) {
+export default function CornerDetailScreen({ corner, currentUid, username, onBack, onCompose, onManage, onRecommend }: Props) {
   const isMember = corner.memberUids.includes(currentUid);
   // Someone reading a public corner asks to join; the owner approves.
   const [requested, setRequested] = useState(false);
@@ -166,6 +168,10 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
         {onManage ? (
           <TouchableOpacity onPress={onManage} hitSlop={{ top: 12, bottom: 12, left: 12, right: 8 }} accessibilityRole="button" accessibilityLabel="Manage this corner">
             <Text style={s.manageText}>MANAGE</Text>
+          </TouchableOpacity>
+        ) : onRecommend ? (
+          <TouchableOpacity onPress={onRecommend} hitSlop={{ top: 12, bottom: 12, left: 12, right: 8 }} accessibilityRole="button" accessibilityLabel="Recommend someone to the owner">
+            <Text style={s.manageText}>RECOMMEND</Text>
           </TouchableOpacity>
         ) : <View style={{ width: 40 }} />}
       </View>

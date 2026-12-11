@@ -6,9 +6,11 @@ import {
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import {
-  Corner, Invite, JoinRequest, createInvites, declineInvite, approveJoinRequest,
+  Corner, Invite, JoinRequest, Recommendation, createInvites, declineInvite, approveJoinRequest,
   removeJoinRequest, subscribeToJoinRequests, subscribeToSentInvites,
+  approveRecommendation, removeRecommendation, subscribeToRecommendations,
 } from '../firebase/firestore';
+import { recommendationLabel } from './CornerRecommendScreen';
 import { PRIVATE_CORNER_LIMIT, MAX_INVITES_AT_ONCE } from '../config/corners';
 import { formatPhone } from '../utils/phone';
 import InvitePicker, { Invitee, sendInviteText } from '../components/InvitePicker';
@@ -25,17 +27,25 @@ interface Props {
 export default function CornerManageScreen({ corner, currentUid, currentPhone, username, onBack }: Props) {
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [sent, setSent] = useState<Invite[]>([]);
+  const [recs, setRecs] = useState<Recommendation[]>([]);
   const [invitees, setInvitees] = useState<Invitee[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   useEffect(() => subscribeToJoinRequests(corner.id, setRequests), [corner.id]);
   useEffect(() => subscribeToSentInvites(corner.id, currentUid, setSent), [corner.id, currentUid]);
+  useEffect(() => subscribeToRecommendations(corner.id, setRecs), [corner.id]);
 
   const members = corner.memberUids.length;
   // Private corners hold 20 including people who've been invited and haven't answered yet.
   const room = corner.isPublic ? MAX_INVITES_AT_ONCE : Math.max(0, PRIVATE_CORNER_LIMIT - members - sent.length);
-  const invitePhones = sent.map(i => i.phone);
+  const invitePhones = sent.map(i => i.phone).filter((p): p is string => !!p);
+
+  // Suggestions that are still open: not someone already in the corner. Someone who already has an
+  // invitation can only be dismissed (a second invitation would be the same one).
+  const invitedKeys = new Set(sent.map(i => i.inviteeUid ?? i.phone));
+  const openRecs = recs.filter(r => !(r.targetUid && corner.memberUids.includes(r.targetUid)));
+  const alreadyInvited = (r: Recommendation) => invitedKeys.has(r.targetUid ?? r.phone);
 
   const decide = async (r: JoinRequest, approve: boolean) => {
     setBusy(r.uid);
@@ -50,6 +60,19 @@ export default function CornerManageScreen({ corner, currentUid, currentPhone, u
           ? `This corner is full (${PRIVATE_CORNER_LIMIT} people). Make it public to let more in.`
           : 'Check your connection and try again.'
       );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const decideRec = async (r: Recommendation, approve: boolean) => {
+    setBusy(r.id);
+    try {
+      if (approve) await approveRecommendation({ id: corner.id, name: corner.name }, { uid: currentUid, username }, r);
+      else await removeRecommendation(corner.id, r.id);
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Couldn't do that", 'Check your connection and try again.');
     } finally {
       setBusy(null);
     }
@@ -135,6 +158,44 @@ export default function CornerManageScreen({ corner, currentUid, currentPhone, u
             </View>
           )}
 
+          {openRecs.length > 0 && (
+            <View style={s.section}>
+              <Text style={s.label}>RECOMMENDED BY MEMBERS · {openRecs.length}</Text>
+              <Text style={s.hint}>
+                Only you can see these. Saying yes sends them an invitation, and they choose whether to join. They aren't told who suggested them.
+              </Text>
+              {openRecs.map(r => (
+                <View key={r.id} style={s.recRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowName} numberOfLines={1}>{recommendationLabel(r)}</Text>
+                    <Text style={s.recBy} numberOfLines={1}>
+                      {alreadyInvited(r) ? 'Already invited · ' : ''}Suggested by @{r.byUsername}
+                    </Text>
+                  </View>
+                  {busy === r.id ? (
+                    <ActivityIndicator color={Colors.rust} />
+                  ) : (
+                    <View style={s.rowActions}>
+                      {!alreadyInvited(r) && (
+                        <TouchableOpacity
+                          style={[s.approveBtn, room <= 0 && { opacity: 0.4 }]}
+                          onPress={() => (room > 0
+                            ? decideRec(r, true)
+                            : Alert.alert('This corner is full', `Private corners hold ${PRIVATE_CORNER_LIMIT} people, counting invitations still waiting.`))}
+                        >
+                          <Text style={s.approveText}>INVITE</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity style={s.declineBtn} onPress={() => decideRec(r, false)}>
+                        <Text style={s.declineText}>{alreadyInvited(r) ? 'DISMISS' : 'NO'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+
           <View style={s.section}>
             <Text style={s.label}>ADD PEOPLE</Text>
             <Text style={s.hint}>
@@ -162,7 +223,7 @@ export default function CornerManageScreen({ corner, currentUid, currentPhone, u
               <Text style={s.label}>INVITED, NOT JOINED YET</Text>
               {sent.map(i => (
                 <View key={i.id} style={s.row}>
-                  <Text style={s.rowName}>{formatPhone(i.phone)}</Text>
+                  <Text style={s.rowName}>{i.phone ? formatPhone(i.phone) : `@${i.inviteeUsername ?? ''}`}</Text>
                   <TouchableOpacity onPress={() => cancelInvite(i)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                     <Text style={s.declineText}>CANCEL</Text>
                   </TouchableOpacity>
@@ -202,6 +263,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8,
   },
   rowName: { flex: 1, fontFamily: Font.strong, fontSize: 16, color: Colors.cream },
+  recRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg,
+    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8,
+  },
+  recBy: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, marginTop: 2, letterSpacing: 0.5 },
   rowActions: { flexDirection: 'row', gap: 8 },
   approveBtn: { backgroundColor: Colors.rust, paddingHorizontal: 14, paddingVertical: 9 },
   approveText: { fontFamily: Font.label, fontSize: 12, color: Colors.onRust, letterSpacing: 1 },

@@ -173,9 +173,14 @@ service cloud.firestore {
     }
 
     // The invitee's verified sign-in number (Firebase phone auth puts it on the token).
+    // An invite is addressed either to a phone number (someone who may not have the app yet) or,
+    // when the owner approves a member's recommendation of someone already in Corners, to a uid:
+    // their phone number stays private.
     function hasInvite(cornerId) {
-      return isSignedIn() && request.auth.token.phone_number != null
-        && exists(/databases/$(database)/documents/invites/$(request.auth.token.phone_number + '_' + cornerId));
+      return isSignedIn() && (
+        (request.auth.token.phone_number != null
+          && exists(/databases/$(database)/documents/invites/$(request.auth.token.phone_number + '_' + cornerId)))
+        || exists(/databases/$(database)/documents/invites/$(request.auth.uid + '_' + cornerId)));
     }
 
     // Public corners can be read by any signed-in person; only members post. Legacy corners
@@ -239,6 +244,42 @@ service cloud.firestore {
         allow delete: if isSignedIn() && (requesterUid == request.auth.uid || ownsCorner(cornerId));
       }
 
+      // A member of a private corner suggesting someone to the owner. One doc per suggested person
+      // (u_<uid> for someone already in Corners, p_<phone> for anyone else), so the same person
+      // can't pile up. Only the owner and the member who suggested them can see it. Approving
+      // sends the person an ordinary invite; the owner never adds anyone directly.
+      match /recommendations/{recId} {
+        allow read: if isSignedIn() && (ownsCorner(cornerId) || resource.data.byUid == request.auth.uid);
+        allow create: if isSignedIn()
+                      && !cornerIsPublic(cornerId)
+                      && inCorner(cornerId)
+                      && !ownsCorner(cornerId)
+                      && request.resource.data.byUid == request.auth.uid
+                      && request.resource.data.byUsername is string
+                      && request.resource.data.byUsername.size() <= 40
+                      && request.resource.data.createdAt is number
+                      && (
+                        // Someone already in Corners, named by handle (the handle must really be theirs).
+                        (request.resource.data.keys().hasOnly(['byUid', 'byUsername', 'createdAt', 'targetUid', 'targetUsername'])
+                          && request.resource.data.keys().hasAll(['byUid', 'byUsername', 'createdAt', 'targetUid', 'targetUsername'])
+                          && recId == 'u_' + request.resource.data.targetUid
+                          && request.resource.data.targetUid != request.auth.uid
+                          && !(request.resource.data.targetUid in get(/databases/$(database)/documents/corners/$(cornerId)).data.memberUids)
+                          && request.resource.data.targetUsername is string
+                          && get(/databases/$(database)/documents/usernames/$(request.resource.data.targetUsername)).data.uid == request.resource.data.targetUid)
+                        // Anyone else, by phone number, with the contact's name if there is one.
+                        || (request.resource.data.keys().hasOnly(['byUid', 'byUsername', 'createdAt', 'phone', 'name'])
+                          && request.resource.data.keys().hasAll(['byUid', 'byUsername', 'createdAt', 'phone'])
+                          && request.resource.data.phone is string
+                          && request.resource.data.phone.matches('^\\+[1-9][0-9]{7,14}$')
+                          && recId == 'p_' + request.resource.data.phone
+                          && (!('name' in request.resource.data)
+                              || (request.resource.data.name is string && request.resource.data.name.size() <= 60)))
+                      );
+        allow update: if false;
+        allow delete: if isSignedIn() && (ownsCorner(cornerId) || resource.data.byUid == request.auth.uid);
+      }
+
       match /posts/{postId} {
         allow read: if isSignedIn() && (inCorner(cornerId) || cornerIsPublic(cornerId));
         allow create: if isSignedIn()
@@ -286,17 +327,29 @@ service cloud.firestore {
     match /invites/{inviteId} {
       allow read: if isSignedIn() && (
         resource.data.phone == request.auth.token.phone_number
+        || resource.data.inviteeUid == request.auth.uid
         || resource.data.invitedByUid == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.invitedByUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(
-             ['cornerId', 'cornerName', 'phone', 'invitedByUid', 'invitedByUsername', 'createdAt'])
-        && request.resource.data.phone.matches('^\\+[1-9][0-9]{7,14}$')
         && request.resource.data.cornerName.size() <= 40
-        && inviteId == request.resource.data.phone + '_' + request.resource.data.cornerId
-        && get(/databases/$(database)/documents/corners/$(request.resource.data.cornerId)).data.ownerUid == request.auth.uid;
+        && get(/databases/$(database)/documents/corners/$(request.resource.data.cornerId)).data.ownerUid == request.auth.uid
+        && (
+          // To a phone number.
+          (request.resource.data.keys().hasOnly(
+               ['cornerId', 'cornerName', 'phone', 'invitedByUid', 'invitedByUsername', 'createdAt'])
+            && request.resource.data.phone.matches('^\\+[1-9][0-9]{7,14}$')
+            && inviteId == request.resource.data.phone + '_' + request.resource.data.cornerId)
+          // To someone already in Corners (a member's recommendation the owner approved).
+          || (request.resource.data.keys().hasOnly(
+               ['cornerId', 'cornerName', 'inviteeUid', 'inviteeUsername', 'invitedByUid', 'invitedByUsername', 'createdAt'])
+            && request.resource.data.inviteeUid is string
+            && request.resource.data.inviteeUsername is string
+            && request.resource.data.inviteeUsername.size() <= 40
+            && inviteId == request.resource.data.inviteeUid + '_' + request.resource.data.cornerId)
+        );
       allow delete: if isSignedIn() && (
         resource.data.phone == request.auth.token.phone_number
+        || resource.data.inviteeUid == request.auth.uid
         || resource.data.invitedByUid == request.auth.uid);
     }
 

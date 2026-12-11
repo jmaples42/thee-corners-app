@@ -36,10 +36,7 @@ export default function CornersListScreen({
   const [publicCorners, setPublicCorners] = useState<Corner[] | null>(null);
   const [publicError, setPublicError] = useState(false);
 
-  useEffect(() => {
-    if (!currentPhone) return;
-    return subscribeToMyInvites(currentPhone, setInvites);
-  }, [currentPhone]);
+  useEffect(() => subscribeToMyInvites(currentPhone, currentUid, setInvites), [currentPhone, currentUid]);
 
   const handleAccept = async (invite: Invite) => {
     setBusyInvite(invite.id);

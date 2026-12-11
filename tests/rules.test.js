@@ -315,3 +315,133 @@ test('users/{uid} holds a phone number: only its owner can read or write it', as
   await assertFails(setDoc(doc(as(B), 'users', A.uid), { uid: A.uid, phoneNumber: A.phone, username: 'hijack' }));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'users', A.uid)));
 });
+
+// ─── Member recommendations (private corners) ───────────────────────────────────────────────
+// Alice owns CORNER; Bob is a member; Carol is in Corners (handle "carol") but not in the corner.
+const rec = (extra = {}) => ({ byUid: B.uid, byUsername: 'bob', createdAt: 1, targetUid: C.uid, targetUsername: 'carol', ...extra });
+const phoneRec = (extra = {}) => ({ byUid: B.uid, byUsername: 'bob', createdAt: 1, phone: '+15550000009', name: 'Dana', ...extra });
+const recRef = (u, id) => doc(as(u), 'corners', CORNER, 'recommendations', id);
+
+async function seedMemberBob() {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'corners', CORNER), {
+      name: 'Test Corner', ownerUid: A.uid, isPublic: false, memberUids: [A.uid, B.uid], lastActivityAt: 1,
+    });
+    await setDoc(doc(db, 'usernames', 'carol'), { uid: C.uid });
+    await setDoc(doc(db, 'usernames', 'bob'), { uid: B.uid });
+  });
+}
+
+test('a member can recommend someone already in Corners, by handle', async () => {
+  await seedMemberBob();
+  await assertSucceeds(setDoc(recRef(B, `u_${C.uid}`), rec()));
+});
+
+test('a recommendation by handle must name a real handle and the matching uid', async () => {
+  await seedMemberBob();
+  await assertFails(setDoc(recRef(B, `u_${C.uid}`), rec({ targetUsername: 'nobody' })));    // no such handle
+  await assertFails(setDoc(recRef(B, `u_${C.uid}`), rec({ targetUsername: 'bob' })));       // handle belongs to someone else
+  await assertFails(setDoc(recRef(B, 'u_wrong'), rec()));                                    // id doesn't match the uid
+  await assertFails(setDoc(recRef(B, `u_${B.uid}`), rec({ targetUid: B.uid, targetUsername: 'bob' }))); // yourself
+  await assertFails(setDoc(recRef(B, `u_${A.uid}`), rec({ targetUid: A.uid, targetUsername: 'alice' }))); // already a member
+});
+
+test('a member can recommend by phone number, with or without the contact name', async () => {
+  await seedMemberBob();
+  await assertSucceeds(setDoc(recRef(B, 'p_+15550000009'), phoneRec()));
+  const { name, ...noName } = phoneRec({ phone: '+15550000008' });
+  await assertSucceeds(setDoc(recRef(B, 'p_+15550000008'), noName));
+  await assertFails(setDoc(recRef(B, 'p_+15550000007'), phoneRec({ phone: '555' })));                // not E.164
+  await assertFails(setDoc(recRef(B, 'p_wrong'), phoneRec()));                                         // id mismatch
+  await assertFails(setDoc(recRef(B, 'p_+15550000009'), phoneRec({ extra: 1 })));                     // extra field
+  await assertFails(setDoc(recRef(B, 'p_+15550000009'), phoneRec({ name: 'x'.repeat(61) })));         // too long
+});
+
+test('only members recommend, never as someone else, never the owner, never in a public corner', async () => {
+  await seedMemberBob();
+  await assertFails(setDoc(recRef(C, `u_${C.uid}`), rec({ byUid: C.uid, targetUid: C.uid })));       // not a member
+  await assertFails(setDoc(recRef(B, `u_${C.uid}`), rec({ byUid: A.uid, byUsername: 'alice' })));    // forged author
+  await assertFails(setDoc(recRef(A, `u_${C.uid}`), rec({ byUid: A.uid, byUsername: 'alice' })));    // the owner just invites
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER), {
+      name: 'Test Corner', ownerUid: A.uid, isPublic: true, memberUids: [A.uid, B.uid], lastActivityAt: 1,
+    });
+  });
+  await assertFails(setDoc(recRef(B, `u_${C.uid}`), rec()));                                         // public corners use requests
+});
+
+test('the same person cannot be recommended twice, and a recommendation cannot be edited', async () => {
+  await seedMemberBob();
+  await assertSucceeds(setDoc(recRef(B, `u_${C.uid}`), rec()));
+  await assertFails(setDoc(recRef(B, `u_${C.uid}`), rec({ createdAt: 2 })));
+  await assertFails(updateDoc(recRef(B, `u_${C.uid}`), { createdAt: 2 }));
+});
+
+test('recommendations are seen only by the owner and the member who made them', async () => {
+  await seedMemberBob();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'recommendations', `u_${C.uid}`), rec());
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'recommendations', 'p_+15550000009'), phoneRec({ byUid: A.uid }));
+  });
+  const coll = (u) => collection(as(u), 'corners', CORNER, 'recommendations');
+  const all = await assertSucceeds(getDocs(coll(A)));
+  if (all.size !== 2) throw new Error(`owner should see 2, got ${all.size}`);
+  const mine = await assertSucceeds(getDocs(query(coll(B), where('byUid', '==', B.uid))));
+  if (mine.size !== 1) throw new Error(`member should see their 1, got ${mine.size}`);
+  await assertFails(getDocs(coll(B)));                                         // not everyone's
+});
+
+test('withdrawing: the recommender or the owner can delete one; nobody else', async () => {
+  await seedMemberBob();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'recommendations', `u_${C.uid}`), rec());
+  });
+  await assertFails(deleteDoc(recRef(C, `u_${C.uid}`)));
+  await assertSucceeds(deleteDoc(recRef(B, `u_${C.uid}`)));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'recommendations', `u_${C.uid}`), rec());
+  });
+  await assertSucceeds(deleteDoc(recRef(A, `u_${C.uid}`)));
+});
+
+// ─── Invites addressed to a uid (from an approved recommendation) ────────────────────────────
+const uidInvite = (extra = {}) => ({
+  cornerId: CORNER, cornerName: 'Test Corner', inviteeUid: C.uid, inviteeUsername: 'carol',
+  invitedByUid: A.uid, invitedByUsername: 'alice', createdAt: 1, ...extra,
+});
+const uidInviteId = (uid = C.uid) => `${uid}_${CORNER}`;
+
+test('the owner can invite someone already in Corners by uid; no one else can', async () => {
+  await assertSucceeds(setDoc(doc(as(A), 'invites', uidInviteId()), uidInvite()));
+  await assertFails(setDoc(doc(as(B), 'invites', uidInviteId()), uidInvite({ invitedByUid: B.uid })));
+  await assertFails(setDoc(doc(as(A), 'invites', 'wrong-id'), uidInvite()));
+  await assertFails(setDoc(doc(as(A), 'invites', uidInviteId()), uidInvite({ phone: C.phone })));   // can't be both shapes
+  await assertFails(setDoc(doc(as(A), 'invites', uidInviteId()), uidInvite({ extra: 1 })));
+});
+
+test('a uid invite is seen and answered only by that person and the owner', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'invites', uidInviteId()), uidInvite());
+  });
+  const mine = await assertSucceeds(getDocs(query(collection(as(C), 'invites'), where('inviteeUid', '==', C.uid))));
+  if (mine.size !== 1) throw new Error(`expected 1 invite, got ${mine.size}`);
+  await assertFails(getDoc(doc(as(B), 'invites', uidInviteId())));
+  await assertSucceeds(getDoc(doc(as(A), 'invites', uidInviteId())));
+  await assertFails(deleteDoc(doc(as(B), 'invites', uidInviteId())));
+  await assertSucceeds(deleteDoc(doc(as(C), 'invites', uidInviteId())));
+});
+
+test('accepting a uid invite adds exactly the invitee; without one they cannot join', async () => {
+  const join = (u) => { const db = as(u); const b = writeBatch(db); b.update(doc(db, 'corners', CORNER), { memberUids: arrayUnion(u.uid) }); return b; };
+  await assertFails(join(C).commit());                                                              // no invite yet
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'invites', uidInviteId()), uidInvite());
+  });
+  await assertFails(join({ uid: 'dave', phone: '+15550000004' }).commit());                         // someone else's invite
+  const dbC = as(C);
+  const b = writeBatch(dbC);
+  b.update(doc(dbC, 'corners', CORNER), { memberUids: arrayUnion(C.uid) });
+  b.delete(doc(dbC, 'invites', uidInviteId()));
+  await assertSucceeds(b.commit());
+});

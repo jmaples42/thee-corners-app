@@ -52,6 +52,11 @@ async function seed() {
   await db.doc('invites/+15550000001_c3').set({ phone: PHONE.A, cornerId: 'c3', invitedByUid: 'B' });
   await db.doc('invites/+15550000003_c3').set({ phone: PHONE.C, cornerId: 'c3', invitedByUid: 'B' });
   await db.doc('invites/+15550000008_c2').set({ phone: '+15550000008', cornerId: 'c2', invitedByUid: 'A' });
+  // Recommendations: A suggested C in c3 (A's own); B suggested D in c1 (not A's); B suggested A in c4 (names A).
+  await db.doc('corners/c3/recommendations/u_C').set({ byUid: 'A', byUsername: 'aaa', targetUid: 'C', targetUsername: 'ccc', createdAt: 1 });
+  await db.doc('corners/c1/recommendations/u_D').set({ byUid: 'B', byUsername: 'bbb', targetUid: 'D', targetUsername: 'ddd', createdAt: 1 });
+  await db.doc('corners/c4/recommendations/u_A').set({ byUid: 'B', byUsername: 'bbb', targetUid: 'A', targetUsername: 'aaa', createdAt: 1 });
+  await db.doc('invites/A_c4').set({ inviteeUid: 'A', inviteeUsername: 'aaa', cornerId: 'c4', invitedByUid: 'B' });
   // B reported one of A's posts (the report quotes A's words).
   await db.doc('profiles/B/reports/post_c1_p-a1').set({ kind: 'post', parentId: 'c1', targetId: 'p-a1', authorUid: 'A', text: 'mine', reason: 'spam', createdAt: 1 });
   await db.doc('profiles/A/reports/post_c1_p-b1').set({ kind: 'post', parentId: 'c1', targetId: 'p-b1', authorUid: 'B', text: 'theirs', reason: 'spam', createdAt: 1 });
@@ -70,6 +75,9 @@ test('content mode removes what A made and keeps the account', async () => {
   assert.ok(!(await exists('releases/r1/comments/ca')) && !(await exists('releases/r1/comments/cb2')));
   assert.ok(!(await exists('catalog/alb1/reviews/A')));
   assert.ok(!(await exists('savedReleases/A_r1')));
+  assert.ok(!(await exists('corners/c3/recommendations/u_C')), "A's own recommendation is removed");
+  assert.ok(await exists('corners/c1/recommendations/u_D'), "someone else's recommendation stays");
+  assert.ok(await exists('corners/c4/recommendations/u_A'), 'a recommendation naming A is not A\'s content');
   assert.strictEqual(await count('profiles/A/collection'), 0);
   assert.strictEqual(await count('profiles/A/suggestions'), 0);
   assert.strictEqual(await count('profiles/A/taste'), 0);
@@ -101,6 +109,10 @@ test('account mode removes everything and signs A out of existence', async () =>
   assert.strictEqual(await count('profiles/A/blocked'), 0);
   assert.strictEqual(await count('profiles/A/reports'), 0);
   assert.ok(!(await exists('corners/c4/joinRequests/A')));
+  assert.ok(!(await exists('corners/c4/recommendations/u_A')), 'recommendations naming A are removed');
+  assert.ok(!(await exists('corners/c3/recommendations/u_C')), "A's own recommendation is removed");
+  assert.ok(await exists('corners/c1/recommendations/u_D'), "someone else's recommendation stays");
+  assert.ok(!(await exists('invites/A_c4')), 'invites addressed to A are removed');
   // invites A sent and invites to A's number are gone; others' invites stay
   assert.ok(!(await exists('invites/+15550000009_c1')) && !(await exists('invites/+15550000001_c3')));
   assert.ok(await exists('invites/+15550000003_c3'));

@@ -102,6 +102,9 @@ async function deleteContent(db, uid, out) {
   // Reports other people filed that quote what this person wrote.
   out.reports = await deleteQuery(db, db.collectionGroup('reports').where('authorUid', '==', uid));
 
+  // People they recommended to a corner's owner (the recommendation is theirs).
+  out.recommendations = await deleteQuery(db, db.collectionGroup('recommendations').where('byUid', '==', uid));
+
   // Collection, suggestions and taste picks.
   const profile = db.doc(`profiles/${uid}`);
   out.lists = 0;
@@ -131,6 +134,8 @@ async function deleteAccount(db, auth, uid, out) {
     }
   }
   await deleteQuery(db, db.collectionGroup('joinRequests').where('uid', '==', uid));
+  // Recommendations naming them, and invites addressed to their account (as opposed to their number).
+  await deleteQuery(db, db.collectionGroup('recommendations').where('targetUid', '==', uid));
 
   // Invites they sent, and invites sent to their number.
   out.invites = await deleteQuery(db, db.collection('invites').where('invitedByUid', '==', uid));
@@ -139,6 +144,7 @@ async function deleteAccount(db, auth, uid, out) {
   const legacy = await db.doc(`users/${uid}`).get();
   if (!phone && legacy.exists) phone = legacy.data().phoneNumber || null;
   if (phone) out.invites += await deleteQuery(db, db.collection('invites').where('phone', '==', phone));
+  out.invites += await deleteQuery(db, db.collection('invites').where('inviteeUid', '==', uid));
 
   // Handle, profile (and the private lists under it), legacy record.
   out.handles = await deleteQuery(db, db.collection('usernames').where('uid', '==', uid));

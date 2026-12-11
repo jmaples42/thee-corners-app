@@ -15,6 +15,14 @@ export async function isUsernameAvailable(db: Firestore, username: string): Prom
   return !snap.exists();
 }
 
+// Who owns this handle? Null if nobody does (or it isn't a handle).
+export async function findByHandle(db: Firestore, handle: string): Promise<{ uid: string; username: string } | null> {
+  const username = normalizeUsername(handle.replace(/^@/, ''));
+  if (!USERNAME_RE.test(username)) return null;
+  const snap = await getDoc(doc(db, 'usernames', username));
+  return snap.exists() ? { uid: snap.data().uid as string, username } : null;
+}
+
 export async function getProfile(db: Firestore, uid: string): Promise<PublicProfile | null> {
   const snap = await getDoc(doc(db, 'profiles', uid));
   return snap.exists() ? (snap.data() as PublicProfile) : null;

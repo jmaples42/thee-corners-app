@@ -231,10 +231,14 @@ export const subscribeToJoinRequests = (
 // corner update leave memberUids alone, and only an invitee add themselves.
 
 export interface Invite {
-  id: string; // `${phone}_${cornerId}`
+  id: string; // `${phone}_${cornerId}`, or `${inviteeUid}_${cornerId}` for someone already in Corners
   cornerId: string;
   cornerName: string;
-  phone: string;
+  // Either a phone number, or (when the owner approved a member's recommendation of someone already
+  // in Corners, whose number stays private) their account.
+  phone?: string;
+  inviteeUid?: string;
+  inviteeUsername?: string;
   invitedByUid: string;
   invitedByUsername: string;
   createdAt: number;
@@ -261,18 +265,28 @@ export const createInvites = async (
   await batch.commit();
 };
 
+// Invites addressed to your number and invites addressed to your account, together.
 export const subscribeToMyInvites = (
   phone: string,
+  uid: string,
   onInvites: (invites: Invite[]) => void
 ): (() => void) => {
-  const q = query(
-    collection(db, COLLECTIONS.INVITES),
-    where('phone', '==', phone),
-    orderBy('createdAt', 'desc')
+  let byPhone: Invite[] = [];
+  let byUid: Invite[] = [];
+  const emit = () => onInvites([...byPhone, ...byUid].sort((a, b) => b.createdAt - a.createdAt));
+  const toInvites = (snap: any) => snap.docs.map((d: any) => ({ id: d.id, ...d.data() } as Invite));
+  const unsubPhone = phone
+    ? onSnapshot(
+        query(collection(db, COLLECTIONS.INVITES), where('phone', '==', phone), orderBy('createdAt', 'desc')),
+        snap => { byPhone = toInvites(snap); emit(); }
+      )
+    : () => {};
+  const unsubUid = onSnapshot(
+    query(collection(db, COLLECTIONS.INVITES), where('inviteeUid', '==', uid)),
+    snap => { byUid = toInvites(snap); emit(); },
+    () => { byUid = []; emit(); }
   );
-  return onSnapshot(q, snap => {
-    onInvites(snap.docs.map(d => ({ id: d.id, ...d.data() } as Invite)));
-  });
+  return () => { unsubPhone(); unsubUid(); };
 };
 
 export const acceptInvite = async (invite: Invite, uid: string): Promise<void> => {
@@ -301,6 +315,89 @@ export const subscribeToSentInvites = (
     snap => onInvites(snap.docs.map(d => ({ id: d.id, ...d.data() } as Invite)).sort((a, b) => a.createdAt - b.createdAt)),
     () => onInvites([])
   );
+
+// ─── Recommending people to a private corner's owner ─────────────────────────
+// A member (not the owner) suggests someone; only the owner and that member can see it. If the
+// owner says yes, the person gets an ordinary invitation and still has to accept it themselves.
+// One doc per suggested person: `u_${uid}` for someone already in Corners, `p_${phone}` for anyone else.
+
+export interface Recommendation {
+  id: string;
+  byUid: string;
+  byUsername: string;
+  createdAt: number;
+  targetUid?: string;
+  targetUsername?: string;
+  phone?: string;
+  name?: string; // the contact's name, if it was picked from contacts
+}
+
+export type RecommendTarget =
+  | { kind: 'user'; uid: string; username: string }
+  | { kind: 'phone'; phone: string; name?: string };
+
+const recsRef = (cornerId: string) => collection(db, COLLECTIONS.CORNERS, cornerId, 'recommendations');
+
+export const recommendationId = (t: RecommendTarget) => (t.kind === 'user' ? `u_${t.uid}` : `p_${t.phone}`);
+
+export const recommendPeople = async (
+  cornerId: string,
+  by: { uid: string; username: string },
+  targets: RecommendTarget[]
+): Promise<void> => {
+  const batch = writeBatch(db);
+  targets.forEach(t => {
+    const base = { byUid: by.uid, byUsername: by.username, createdAt: Date.now() };
+    batch.set(
+      doc(recsRef(cornerId), recommendationId(t)),
+      t.kind === 'user'
+        ? { ...base, targetUid: t.uid, targetUsername: t.username }
+        : { ...base, phone: t.phone, ...(t.name ? { name: t.name.slice(0, 60) } : {}) }
+    );
+  });
+  await batch.commit();
+};
+
+// Take one back (as the member who made it) or turn it down (as the owner).
+export const removeRecommendation = async (cornerId: string, recId: string): Promise<void> => {
+  await deleteDoc(doc(recsRef(cornerId), recId));
+};
+
+// The owner says yes: the person is invited and the recommendation is cleared, in one batch.
+export const approveRecommendation = async (
+  corner: { id: string; name: string },
+  owner: { uid: string; username: string },
+  rec: Recommendation
+): Promise<void> => {
+  const batch = writeBatch(db);
+  const base = { cornerId: corner.id, cornerName: corner.name, invitedByUid: owner.uid, invitedByUsername: owner.username, createdAt: Date.now() };
+  if (rec.targetUid) {
+    batch.set(doc(db, COLLECTIONS.INVITES, `${rec.targetUid}_${corner.id}`), {
+      ...base, inviteeUid: rec.targetUid, inviteeUsername: rec.targetUsername ?? '',
+    });
+  } else if (rec.phone) {
+    batch.set(doc(db, COLLECTIONS.INVITES, inviteDocId(rec.phone, corner.id)), { ...base, phone: rec.phone });
+  }
+  batch.delete(doc(recsRef(corner.id), rec.id));
+  await batch.commit();
+};
+
+const toRecs = (snap: any): Recommendation[] =>
+  snap.docs.map((d: any) => ({ id: d.id, ...d.data() } as Recommendation)).sort((a: Recommendation, b: Recommendation) => a.createdAt - b.createdAt);
+
+// The owner's view: everything members have suggested, oldest first.
+export const subscribeToRecommendations = (
+  cornerId: string,
+  onRecs: (recs: Recommendation[]) => void
+): (() => void) => onSnapshot(recsRef(cornerId), snap => onRecs(toRecs(snap)), () => onRecs([]));
+
+// A member's view: just their own suggestions.
+export const subscribeToMyRecommendations = (
+  cornerId: string,
+  uid: string,
+  onRecs: (recs: Recommendation[]) => void
+): (() => void) =>
+  onSnapshot(query(recsRef(cornerId), where('byUid', '==', uid)), snap => onRecs(toRecs(snap)), () => onRecs([]));
 
 // ─── Corner Posts (subcollection) ────────────────────────────────────────────
 

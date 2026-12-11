@@ -12,6 +12,7 @@ import CornersListScreen from '../screens/CornersListScreen';
 import CornerDetailScreen from '../screens/CornerDetailScreen';
 import CreateCornerScreen from '../screens/CreateCornerScreen';
 import CornerManageScreen from '../screens/CornerManageScreen';
+import CornerRecommendScreen from '../screens/CornerRecommendScreen';
 import { useLiveCorner } from '../hooks/useLiveCorner';
 import ComposerScreen from '../screens/ComposerScreen';
 import CornerPickerSheet from '../components/CornerPickerSheet';
@@ -34,7 +35,7 @@ import { isInviteLink } from '../utils/invite';
 
 type Tab = 'connect' | 'discover';
 type Stage = 'loading' | 'auth' | 'username' | 'taste' | 'app';
-type CornersView = 'list' | 'detail' | 'create' | 'compose' | 'manage';
+type CornersView = 'list' | 'detail' | 'create' | 'compose' | 'manage' | 'recommend';
 type BrowseView = 'list' | 'detail' | 'methodology' | 'saved' | 'search';
 
 const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap }[] = [
@@ -367,6 +368,20 @@ export default function AppNavigator() {
     );
   }
 
+  // A member (not the owner) of a private corner suggests someone to the owner.
+  if (cornersView === 'recommend' && selectedCorner && !selectedCorner.isPublic
+      && selectedCorner.ownerUid !== uid && selectedCorner.memberUids.includes(uid)) {
+    return (
+      <CornerRecommendScreen
+        corner={selectedCorner}
+        currentUid={uid}
+        currentPhone={profile.phoneNumber}
+        username={profile.username}
+        onBack={() => setCornersView('detail')}
+      />
+    );
+  }
+
   // ── Main app (tabbed) ─────────────────────────────────────────────────────
 
   const renderConnectTab = () => {
@@ -379,6 +394,11 @@ export default function AppNavigator() {
           onBack={() => setCornersView('list')}
           onCompose={() => setCornersView('compose')}
           onManage={selectedCorner.ownerUid === uid ? () => setCornersView('manage') : undefined}
+          onRecommend={
+            !selectedCorner.isPublic && selectedCorner.ownerUid !== uid && selectedCorner.memberUids.includes(uid)
+              ? () => setCornersView('recommend')
+              : undefined
+          }
         />
       );
     }
