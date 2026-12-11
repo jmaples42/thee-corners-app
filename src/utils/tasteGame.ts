@@ -20,6 +20,31 @@ export interface GameAlbum {
   label?: string;
 }
 
+// The game draws from the first 1,000 albums in the catalog's own order (the Rolling Stone 500, then the
+// next most-listed records), so most covers are ones people have a chance of knowing.
+export const GAME_POOL_SIZE = 1000;
+// A genre is only offered as a filter if the pool has at least this many albums in it, so a filtered
+// game doesn't run dry.
+export const MIN_GENRE_ALBUMS = 12;
+const MAX_GENRE_OPTIONS = 16;
+
+export const gamePool = <T extends GameAlbum>(catalog: T[]): T[] => catalog.slice(0, GAME_POOL_SIZE);
+
+// The genres worth filtering by, most common first: { name, count } over every genre an album carries.
+export function genreOptions(pool: { genres?: string[] }[], minAlbums = MIN_GENRE_ALBUMS, take = MAX_GENRE_OPTIONS) {
+  const counts = new Map<string, number>();
+  for (const a of pool) for (const g of new Set(a.genres ?? [])) counts.set(g, (counts.get(g) ?? 0) + 1);
+  return [...counts.entries()]
+    .filter(([, n]) => n >= minAlbums)
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, take);
+}
+
+// The pool narrowed to one genre (null = no filter).
+export const inGenre = <T extends { genres?: string[] }>(pool: T[], genre: string | null): T[] =>
+  genre ? pool.filter(a => (a.genres ?? []).includes(genre)) : pool;
+
 export const entryOf = (picks: TastePicks, id: string): TasteEntry => picks[id] ?? [START_RATING, 0, 0];
 
 // The new entries for the winner and the loser of one pick.

@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const out = path.join(__dirname, '.build-taste');
 execSync(`npx tsc src/utils/tasteGame.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`,
   { cwd: path.join(__dirname, '..'), stdio: 'pipe' });
-const { applyPick, choosePair, summarize, totalPicks, pairKey, entryOf } = require(path.join(out, 'tasteGame.js'));
+const { applyPick, choosePair, summarize, totalPicks, pairKey, entryOf, gamePool, genreOptions, inGenre, GAME_POOL_SIZE } = require(path.join(out, 'tasteGame.js'));
 
 const album = (id, year, label) => ({ id, title: id.toUpperCase(), artist: 'X', year, label });
 
@@ -94,4 +94,49 @@ test('summary needs enough evidence: a decade seen once or twice is not a trend'
   assert.deepEqual(s.decades, []);
   assert.deepEqual(s.labels, []);
   assert.deepEqual(entryOf({}, 'z'), [1000, 0, 0]);
+});
+
+// ── the pool and the genre filter ──────────────────────────────────────────────────────────────
+const many = (n, genres = () => []) => Array.from({ length: n }, (_, i) => ({ ...album(`a${i}`, 1970), genres: genres(i) }));
+
+test('the game draws from the first 1,000 albums in catalog order', () => {
+  const catalog = many(1500);
+  const pool = gamePool(catalog);
+  assert.equal(pool.length, GAME_POOL_SIZE);
+  assert.equal(pool[0].id, 'a0');
+  assert.equal(pool[999].id, 'a999');
+  assert.equal(gamePool(many(40)).length, 40);
+});
+
+test('genre options: only genres with enough albums, most common first, counting every genre an album has', () => {
+  const pool = many(60, i => (i < 30 ? ['Rock', 'Folk Rock'] : i < 45 ? ['Jazz'] : i < 50 ? ['Polka'] : ['Rock']));
+  const opts = genreOptions(pool);
+  assert.deepEqual(opts.map(o => o.name), ['Rock', 'Folk Rock', 'Jazz']);   // Polka has only 5
+  assert.equal(opts[0].count, 40);
+  assert.equal(opts[1].count, 30);
+});
+
+test('a genre counts an album once even if it is listed twice', () => {
+  const pool = many(12, () => ['Rock', 'Rock']);
+  assert.equal(genreOptions(pool)[0].count, 12);
+});
+
+test('filtering by genre keeps only albums with it; no genre means no filter', () => {
+  const pool = many(20, i => (i % 2 ? ['Jazz'] : ['Rock']));
+  assert.equal(inGenre(pool, 'Jazz').length, 10);
+  assert.ok(inGenre(pool, 'Jazz').every(a => a.genres.includes('Jazz')));
+  assert.equal(inGenre(pool, null).length, 20);
+  assert.equal(inGenre(pool, 'Polka').length, 0);
+  assert.equal(inGenre([{ id: 'x' }], 'Jazz').length, 0);   // albums with no genres never match
+});
+
+test('pairs drawn from a genre-filtered pool only contain that genre', () => {
+  const pool = many(200, i => (i % 4 === 0 ? ['Jazz'] : ['Rock']));
+  const jazz = inGenre(pool, 'Jazz');
+  const seen = new Set();
+  for (let i = 0; i < 100; i++) {
+    const [a, b] = choosePair(jazz, {}, seen);
+    assert.ok(a.genres.includes('Jazz') && b.genres.includes('Jazz'));
+    assert.notEqual(a.id, b.id);
+  }
 });

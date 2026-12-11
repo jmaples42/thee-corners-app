@@ -11,7 +11,7 @@ import { addToCollection, removeFromCollection } from '../firebase/profiles';
 import { recordPick, resetTaste, subscribeToTaste } from '../firebase/taste';
 import { useCollection } from '../hooks/useCollection';
 import {
-  MIN_PICKS_FOR_TASTE, TastePicks, applyPick, choosePair, pairKey, summarize, totalPicks,
+  MIN_PICKS_FOR_TASTE, TastePicks, applyPick, choosePair, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
 } from '../utils/tasteGame';
 import type { AlbumSeed } from './CatalogAlbumScreen';
 
@@ -32,6 +32,8 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   const picksRef = useRef<TastePicks>({});
   const [pair, setPair] = useState<[CatalogAlbum, CatalogAlbum] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+  // null = every album in the pool; otherwise only albums with this genre.
+  const [genre, setGenre] = useState<string | null>(null);
   const seen = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const collection = useCollection(uid);
@@ -48,17 +50,30 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   // back) only refresh the numbers.
   useEffect(() => subscribeToTaste(db, uid, p => { picksRef.current = p; setPicks(p); }, () => { setPicks(prev => prev ?? {}); }), [uid]);
 
+  // The first 1,000 albums, narrowed to the chosen genre.
+  const pool = useMemo(() => gamePool(catalog ?? []), [catalog]);
+  const genres = useMemo(() => genreOptions(pool), [pool]);
+  const playable = useMemo(() => inGenre(pool, genre), [pool, genre]);
+
+  const chooseGenre = (g: string | null) => {
+    if (g === genre) return;
+    if (timer.current) clearTimeout(timer.current);   // a pair queued from the old genre
+    setGenre(g);
+  };
+
   const next = (avoid: string[] = []) => {
     if (!catalog) return;
-    const p = choosePair(catalog, picksRef.current, seen.current, avoid);
+    const p = choosePair(playable, picksRef.current, seen.current, avoid);
     if (p) seen.current.add(pairKey(p[0].id, p[1].id));
     setChosen(null);
     setPair(p);
   };
 
+  // Start (and restart whenever the genre changes) with a fresh pair.
+  const ready = !!catalog && picks !== null;
   useEffect(() => {
-    if (catalog && picks && !pair) next();
-  }, [catalog, picks]);
+    if (ready) next();
+  }, [ready, genre]);
 
   const pick = (winner: CatalogAlbum, loser: CatalogAlbum) => {
     if (chosen) return;
@@ -111,6 +126,21 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
 
       {view === 'play' ? (
         <ScrollView contentContainerStyle={s.inner} showsVerticalScrollIndicator={false}>
+          {genres.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={s.chipsScroll} keyboardShouldPersistTaps="handled">
+              {[null, ...genres.map(g => g.name)].map(g => (
+                <TouchableOpacity
+                  key={g ?? 'all'}
+                  style={[s.chip, genre === g && s.chipOn]}
+                  onPress={() => chooseGenre(g)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: genre === g }}
+                >
+                  <Text style={[s.chipText, genre === g && s.chipTextOn]}>{g ?? 'ALL'}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          ) : null}
           {loadFailed ? (
             <View style={s.center}>
               <Text style={s.empty}>Couldn't load the albums.</Text>
@@ -248,6 +278,12 @@ const s = StyleSheet.create({
   title: { fontFamily: Font.label, fontSize: 13, color: Colors.cream, letterSpacing: 2 },
   topLink: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   inner: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 56 },
+  chipsScroll: { marginHorizontal: -20, marginBottom: 22, flexGrow: 0 },
+  chips: { paddingHorizontal: 20, gap: 8 },
+  chip: { borderWidth: 1, borderColor: Colors.border, paddingVertical: 8, paddingHorizontal: 12 },
+  chipOn: { backgroundColor: Colors.rust, borderColor: Colors.rust },
+  chipText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 0.5 },
+  chipTextOn: { color: Colors.onRust },
   center: { alignItems: 'flex-start', paddingTop: 24 },
   prompt: { fontFamily: Font.display, fontSize: 26, color: Colors.cream, marginBottom: 22 },
   pairRow: { flexDirection: 'row', gap: 16 },
