@@ -130,7 +130,7 @@ service cloud.firestore {
     }
 
     // Reactions on a review: a map of emoji -> list of uids. Anyone signed in may add or remove
-    // their own uid under one of the four emoji, and nothing else (not other people's reactions).
+    // their own uid under one of the four suits (or an older emoji), and nothing else (not other people's reactions).
     function ownReactionChange(emoji) {
       let before = resource.data.get('reactions', {}).get(emoji, []).toSet();
       let after = request.resource.data.get('reactions', {}).get(emoji, []).toSet();
@@ -139,7 +139,9 @@ service cloud.firestore {
     }
     function validReactionChange() {
       return request.resource.data.reactions is map
-          && request.resource.data.reactions.keys().hasOnly(['🔥', '🫀', '🌙', '🐘'])
+          && request.resource.data.reactions.keys().hasOnly(['♠', '♦', '♥', '♣', '🔥', '🫀', '🌙', '🐘'])
+          && ownReactionChange('♠') && ownReactionChange('♦') && ownReactionChange('♥') && ownReactionChange('♣')
+          // The reactions from before the suits: still accepted so phones not yet updated keep working.
           && ownReactionChange('🔥') && ownReactionChange('🫀') && ownReactionChange('🌙') && ownReactionChange('🐘');
     }
 

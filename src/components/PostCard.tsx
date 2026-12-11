@@ -16,12 +16,11 @@ import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
 import { parseYouTubeId } from '../utils/youtube';
 import { messageTime } from '../utils/time';
+import { REACTIONS, REACTION_ACTIVE_BG, SUIT_NAMES, suitColor } from '../theme/reactions';
 import { fetchLinkMeta, needsLinkMeta, FetchedMeta } from '../utils/linkMeta';
 
 
 // The brand color marks the source on the badge's border; the text stays ink so it's readable.
-const REACTIONS = ['🔥', '🫀', '🌙', '🐘'];
-
 const SOURCE_COLORS: Record<string, string> = {
   spotify: '#1DB954',
   bandcamp: '#1da0c3',
@@ -157,8 +156,10 @@ export default function PostCard({
               style={[pc.reactionBtn, active && pc.reactionBtnActive]}
               onPress={() => handleToggleReaction(emoji)}
               disabled={readOnly}
+              accessibilityRole="button"
+              accessibilityLabel={`${SUIT_NAMES[emoji]} ${uids.length}${active ? ', yours' : ''}`}
             >
-              <Text style={pc.reactionEmoji}>{emoji}</Text>
+              <Text style={[pc.reactionEmoji, { color: suitColor(emoji) }]}>{emoji}</Text>
               {uids.length > 0 && (
                 <Text style={pc.reactionCount}>{uids.length}</Text>
               )}
@@ -220,8 +221,8 @@ const pc = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 8,
     borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg,
   },
-  reactionBtnActive: { borderColor: Colors.rust, backgroundColor: '#2a1510' },
-  reactionEmoji: { fontSize: 16 },
+  reactionBtnActive: { borderColor: Colors.rust, backgroundColor: REACTION_ACTIVE_BG },
+  reactionEmoji: { fontSize: 18 },
   reactionCount: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText },
   divider: { height: 1, backgroundColor: Colors.border },
 });

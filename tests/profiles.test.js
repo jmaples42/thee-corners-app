@@ -372,6 +372,12 @@ test('album review reactions: anyone signed in can add or remove only their own'
   // B takes their own back; reactions can't ride along with other fields.
   await assertSucceeds(updateDoc(ref(B), { 'reactions.🔥': arrayRemove(B.uid) }));
   await assertFails(updateDoc(ref(B), { 'reactions.🔥': arrayUnion(B.uid), text: 'hijack' }));
+  // The card suits work the same way, and a made-up character still doesn't.
+  await assertSucceeds(updateDoc(ref(B), { 'reactions.♥': arrayUnion(B.uid) }));
+  await assertSucceeds(updateDoc(ref(B), { 'reactions.♠': arrayUnion(B.uid) }));
+  await assertFails(updateDoc(ref(B), { 'reactions.♥': arrayUnion(A.uid) }));
+  await assertFails(updateDoc(ref(B), { 'reactions.★': arrayUnion(B.uid) }));
+  await assertSucceeds(updateDoc(ref(B), { 'reactions.♥': arrayRemove(B.uid), 'reactions.♠': arrayRemove(B.uid) }));
   // Only the author can still change the text.
   await assertFails(updateDoc(ref(B), { text: 'hijack' }));
   await assertSucceeds(updateDoc(ref(A), { text: 'edited', editedAt: 5 }));

@@ -1,3 +1,4 @@
+import { REACTIONS, REACTION_ACTIVE_BG, SUIT_NAMES, suitColor } from '../theme/reactions';
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors } from '../theme/colors';
@@ -14,7 +15,6 @@ import { useReported } from '../hooks/useReported';
 import { useBlocked } from '../hooks/useBlocked';
 import { promptReport } from '../utils/reportPrompt';
 
-const REACTIONS = ['🔥', '🫀', '🌙', '🐘'];
 
 function timeAgo(ts: number) {
   const d = Date.now() - ts;
@@ -150,8 +150,10 @@ export default function CommentCard({ comment, currentUid, releaseId, releaseLab
               key={emoji}
               style={[cc.reactionBtn, active && cc.reactionBtnActive]}
               onPress={() => handleToggleReaction(emoji)}
+              accessibilityRole="button"
+              accessibilityLabel={`${SUIT_NAMES[emoji]} ${uids.length}${active ? ', yours' : ''}`}
             >
-              <Text style={cc.reactionEmoji}>{emoji}</Text>
+              <Text style={[cc.reactionEmoji, { color: suitColor(emoji) }]}>{emoji}</Text>
               {uids.length > 0 && <Text style={cc.reactionCount}>{uids.length}</Text>}
             </TouchableOpacity>
           );
@@ -191,7 +193,7 @@ const cc = StyleSheet.create({
     paddingHorizontal: 8, paddingVertical: 6,
     borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.cardBg,
   },
-  reactionBtnActive: { borderColor: Colors.rust, backgroundColor: '#2a1510' },
-  reactionEmoji: { fontSize: 13 },
+  reactionBtnActive: { borderColor: Colors.rust, backgroundColor: REACTION_ACTIVE_BG },
+  reactionEmoji: { fontSize: 15 },
   reactionCount: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText },
 });
