@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, FlatList, TextInput, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ScrollView,
   KeyboardAvoidingView, Platform, Alert,
@@ -19,6 +19,8 @@ import { promptReport } from '../utils/reportPrompt';
 import MentionSuggestions from '../components/MentionSuggestions';
 import { Person, mentionedUids } from '../utils/mentions';
 import Avatar from '../components/Avatar';
+import ReplyQuote, { snippetOf, rq } from '../components/ReplyQuote';
+import { messageTime } from '../utils/time';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
 
@@ -43,20 +45,18 @@ function MemberChip({ uid }: { uid: string }) {
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
-function timeAgo(ts: number) {
-  const d = Date.now() - ts;
-  if (d < 60000) return 'now';
-  if (d < 3600000) return `${Math.floor(d / 60000)}m ago`;
-  if (d < 86400000) return `${Math.floor(d / 3600000)}h ago`;
-  return `${Math.floor(d / 86400000)}d ago`;
-}
-
 // A message continues the previous one's group when the same person sent both within a few minutes.
+// A reply never does: it starts a group, so its quote sits under a name and time.
 const continuesGroup = (m: Message, older?: Message) =>
-  !!older && older.uid === m.uid && m.createdAt - older.createdAt < GROUP_GAP_MS;
+  !!older && !m.replyToId && older.uid === m.uid && m.createdAt - older.createdAt < GROUP_GAP_MS;
 
 // A plain chat message: avatar and handle on the first of a group, then just the text.
-function TextRow({ message, showHeader, currentUid, cornerId }: { message: TextMessage; showHeader: boolean; currentUid: string; cornerId: string }) {
+function TextRow({ message, showHeader, currentUid, cornerId, original, originalHidden, canReply, onReply, onJump }: {
+  message: TextMessage; showHeader: boolean; currentUid: string; cornerId: string;
+  // The message this one answers (undefined = deleted), whether it's hidden from you, and what tapping does.
+  original?: Message; originalHidden?: boolean;
+  canReply: boolean; onReply: () => void; onJump: (id: string) => void;
+}) {
   const author = useProfile(message.uid);
   const me = useMe();
   const handle = author?.username ?? message.username;
@@ -65,10 +65,20 @@ function TextRow({ message, showHeader, currentUid, cornerId }: { message: TextM
   const report = () => promptReport(async reason => {
     await reportContent(db, currentUid, { kind: 'post', parentId: cornerId, targetId: message.id, authorUid: message.uid, text: message.text, reason });
   }, { subject: 'message' });
+  const isMine = message.uid === currentUid;
+  // Hold a message for what you can do with it: answer it (members), report it (not your own).
+  const actions = () => {
+    if (!canReply) { if (!isMine && currentUid) report(); return; }
+    Alert.alert('Message', undefined, [
+      { text: 'Reply', onPress: onReply },
+      ...(!isMine && currentUid ? [{ text: 'Report', style: 'destructive' as const, onPress: report }] : []),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
   return (
     <Pressable
       style={[s.msgRow, showHeader && s.msgRowFirst]}
-      onLongPress={message.uid !== currentUid && currentUid ? report : undefined}
+      onLongPress={canReply || (!isMine && currentUid) ? actions : undefined}
       delayLongPress={450}
     >
       <View style={s.msgGutter}>
@@ -82,12 +92,29 @@ function TextRow({ message, showHeader, currentUid, cornerId }: { message: TextM
         {showHeader ? (
           <TouchableOpacity onPress={open} disabled={!me} style={s.msgHead}>
             <Text style={s.msgHandle}>@{handle}</Text>
-            <Text style={s.msgTime}>{timeAgo(message.createdAt)}</Text>
+            <Text style={s.msgTime}>{messageTime(message.createdAt)}</Text>
           </TouchableOpacity>
         ) : null}
+        {message.replyToId ? <ReplyQuote original={original} hidden={originalHidden} onPress={() => onJump(message.replyToId!)} /> : null}
         <MentionText text={message.text} mentions={message.mentions} style={s.msgText} />
       </View>
     </Pressable>
+  );
+}
+
+// The line above the input while you're answering a message: who, what, and a way to cancel.
+function ReplyingTo({ message, onCancel }: { message: Message; onCancel: () => void }) {
+  const profile = useProfile(message.uid);
+  return (
+    <View style={s.replyBar}>
+      <View style={{ flex: 1 }}>
+        <Text style={rq.who} numberOfLines={1}>Replying to @{profile?.username ?? message.username}</Text>
+        <Text style={s.replyBarText} numberOfLines={1}>{snippetOf(message)}</Text>
+      </View>
+      <TouchableOpacity onPress={onCancel} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Cancel reply">
+        <Text style={s.replyBarClose}>✕</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -134,6 +161,15 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
   const reported = useReported(currentUid);
   const blocked = useBlocked(currentUid);
   const messages = allMessages.filter(m => m.uid === currentUid || (!blocked.has(m.uid) && !reported.has(reportKey('post', corner.id, m.id))));
+  // Every message by id, so a reply can find what it answers (it holds only the id).
+  const byId = useMemo(() => new Map(allMessages.map(m => [m.id, m])), [allMessages]);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const listRef = useRef<FlatList<Message>>(null);
+  const isHidden = (m: Message) => m.uid !== currentUid && (blocked.has(m.uid) || reported.has(reportKey('post', corner.id, m.id)));
+  const jumpTo = (id: string) => {
+    const index = messages.findIndex(m => m.id === id);
+    if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+  };
   const [draft, setDraft] = useState('');
   // People picked from the @ suggestions while typing (only the ones still in the text are tagged).
   const [picked, setPicked] = useState<Person[]>([]);
@@ -149,7 +185,9 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
     const mentions = mentionedUids(text, picked);
     setDraft('');
     setPicked([]);
-    createCornerMessage(corner.id, { uid: currentUid, username, text, mentions }).catch(() => setDraft(d => d || text));
+    const replyToId = replyingTo?.id;
+    setReplyingTo(null);
+    createCornerMessage(corner.id, { uid: currentUid, username, text, mentions, replyToId }).catch(() => setDraft(d => d || text));
   };
 
   return (
@@ -191,17 +229,28 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
         {/* Newest at the bottom: the list is inverted, so the data stays newest-first and the
             "older" neighbour of an item is the next one in the array. */}
         <FlatList
+          ref={listRef}
           inverted
           data={messages}
           keyExtractor={m => m.id}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingVertical: 12 }}
+          onScrollToIndexFailed={info => {
+            // Rows not drawn yet: go roughly there, then to the row itself once they exist.
+            listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+            setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }), 300);
+          }}
           renderItem={({ item, index }) => {
             const grouped = continuesGroup(item, messages[index + 1]);
+            const original = item.replyToId ? byId.get(item.replyToId) : undefined;
             return isTextMessage(item)
-              ? <TextRow message={item} showHeader={!grouped} currentUid={currentUid} cornerId={corner.id} />
-              : <PostCard post={item} currentUid={currentUid} cornerId={corner.id} hideAuthor={grouped} readOnly={!isMember} />;
+              ? <TextRow
+                  message={item} showHeader={!grouped} currentUid={currentUid} cornerId={corner.id}
+                  original={original} originalHidden={!!original && isHidden(original)}
+                  canReply={isMember} onReply={() => setReplyingTo(item)} onJump={jumpTo}
+                />
+              : <PostCard post={item} currentUid={currentUid} cornerId={corner.id} hideAuthor={grouped} readOnly={!isMember} onReply={isMember ? () => setReplyingTo(item) : undefined} />;
           }}
           ListEmptyComponent={
             <View style={[s.empty, { transform: [{ scaleY: -1 }] }]}>
@@ -220,6 +269,7 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
             onChangeText={setDraft}
             onPick={p => setPicked(list => (list.some(x => x.uid === p.uid) ? list : [...list, p]))}
           />
+          {replyingTo ? <ReplyingTo message={replyingTo} onCancel={() => setReplyingTo(null)} /> : null}
           <View style={s.inputBar}>
             <TouchableOpacity style={s.dropBtn} onPress={onCompose} accessibilityLabel="Drop a link" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Text style={s.dropBtnText}>+</Text>
@@ -228,7 +278,7 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
               style={s.input}
               value={draft}
               onChangeText={setDraft}
-              placeholder="Message"
+              placeholder={replyingTo ? 'Reply' : 'Message'}
               placeholderTextColor={Colors.mutedText}
               multiline
               maxLength={500}
@@ -297,6 +347,12 @@ const s = StyleSheet.create({
   msgHandle: { fontFamily: Font.label, fontSize: 13, color: Colors.cream },
   msgTime: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText },
   msgText: { fontFamily: Font.body, fontSize: 16, lineHeight: 23, color: Colors.cream },
+  replyBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8,
+    borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.cardBg,
+  },
+  replyBarText: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 1 },
+  replyBarClose: { fontFamily: Font.label, fontSize: 16, color: Colors.mutedText },
   inputBar: {
     flexDirection: 'row', alignItems: 'flex-end', gap: 12,
     paddingHorizontal: 16, paddingVertical: 10,

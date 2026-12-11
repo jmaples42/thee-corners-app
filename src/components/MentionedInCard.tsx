@@ -6,13 +6,7 @@ import Avatar from './Avatar';
 import MentionText from './MentionText';
 import { useProfile } from '../hooks/useProfile';
 import { Message, isTextMessage } from '../firebase/firestore';
-
-function timeAgo(ts: number) {
-  const d = Date.now() - ts;
-  if (d < 3600000) return `${Math.max(1, Math.floor(d / 60000))}m ago`;
-  if (d < 86400000) return `${Math.floor(d / 3600000)}h ago`;
-  return `${Math.floor(d / 86400000)}d ago`;
-}
+import { messageTime } from '../utils/time';
 
 // One message or drop that tags you, as a row in "Your mentions": who said it, in which corner,
 // and what it said (for a drop, the title it shared too). Tap to open that corner.
@@ -26,7 +20,7 @@ export default function MentionedInCard({ message, cornerName, onOpen }: {
   const drop = isTextMessage(message) ? null : message.linkMeta;
   return (
     <TouchableOpacity style={mc.card} onPress={onOpen} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={`Open ${cornerName}, where @${handle} tagged you`}>
-      <Text style={mc.where} numberOfLines={1}>IN {cornerName.toUpperCase()} · {timeAgo(message.createdAt).toUpperCase()}</Text>
+      <Text style={mc.where} numberOfLines={1}>IN {cornerName.toUpperCase()} · {messageTime(message.createdAt).toUpperCase()}</Text>
       <View style={mc.header}>
         <View style={mc.avatar}>
           <Avatar uid={message.uid} name={handle} avatar={author?.avatar} size={32} />

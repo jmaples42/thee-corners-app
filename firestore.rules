@@ -291,7 +291,13 @@ service cloud.firestore {
                           || (request.resource.data.mentions is list
                               && request.resource.data.mentions.size() <= 5
                               && request.resource.data.mentions.toSet().difference(
-                                   get(/databases/$(database)/documents/corners/$(cornerId)).data.memberUids.toSet()).size() == 0));
+                                   get(/databases/$(database)/documents/corners/$(cornerId)).data.memberUids.toSet()).size() == 0))
+                      // A reply points at a message that exists in this same corner.
+                      && (!('replyToId' in request.resource.data)
+                          || (request.resource.data.replyToId is string
+                              && request.resource.data.replyToId.size() > 0
+                              && request.resource.data.replyToId.size() <= 40
+                              && exists(/databases/$(database)/documents/corners/$(cornerId)/posts/$(request.resource.data.replyToId))));
         allow update: if isSignedIn()
                       && request.auth.uid in get(/databases/$(database)/documents/corners/$(cornerId)).data.memberUids
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);

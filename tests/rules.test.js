@@ -167,6 +167,30 @@ test('@mentions: a message or drop can tag corner members, nobody else, at most 
   await assertFails(updateDoc(ref, { mentions: [B.uid] }));
 });
 
+test('replies: a message can answer another message in the same corner, and nothing else', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'corners', CORNER), { memberUids: [A.uid, B.uid] });
+    await setDoc(doc(ctx.firestore(), 'corners', CORNER, 'posts', 'orig'), { cornerId: CORNER, uid: A.uid, username: 'alice', text: 'listen to this', kind: 'text', reactions: {}, createdAt: 1 });
+    await setDoc(doc(ctx.firestore(), 'corners', 'other'), { name: 'Other', ownerUid: A.uid, memberUids: [A.uid], lastActivityAt: 1 });
+    await setDoc(doc(ctx.firestore(), 'corners', 'other', 'posts', 'elsewhere'), { cornerId: 'other', uid: A.uid, username: 'alice', text: 'x', kind: 'text', reactions: {}, createdAt: 1 });
+  });
+  const posts = (u) => collection(as(u), 'corners', CORNER, 'posts');
+  const reply = (extra) => ({ cornerId: CORNER, uid: B.uid, username: 'bob', text: 'love it', kind: 'text', reactions: {}, createdAt: 2, ...extra });
+  await assertSucceeds(setDoc(doc(posts(B)), reply({ replyToId: 'orig' })));
+  await assertSucceeds(setDoc(doc(posts(B)), reply({})));
+  // A message that isn't there, one from another corner, and things that aren't ids.
+  await assertFails(setDoc(doc(posts(B)), reply({ replyToId: 'nope' })));
+  await assertFails(setDoc(doc(posts(B)), reply({ replyToId: 'elsewhere' })));
+  await assertFails(setDoc(doc(posts(B)), reply({ replyToId: 7 })));
+  await assertFails(setDoc(doc(posts(B)), reply({ replyToId: '' })));
+  await assertFails(setDoc(doc(posts(B)), reply({ replyToId: 'x'.repeat(41) })));
+  // Still member-only, and a reply can't be added to a message afterwards.
+  await assertFails(setDoc(doc(posts(C)), { ...reply({ replyToId: 'orig' }), uid: C.uid }));
+  const ref = doc(posts(B));
+  await assertSucceeds(setDoc(ref, reply({})));
+  await assertFails(updateDoc(ref, { replyToId: 'orig' }));
+});
+
 // ── Public corners, join requests, owner controls ─────────────────────────────
 
 const makePublic = (members = [A.uid]) => env.withSecurityRulesDisabled(async (ctx) => {

@@ -15,11 +15,13 @@ import { promptReport } from '../utils/reportPrompt';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
 import { parseYouTubeId } from '../utils/youtube';
+import { messageTime } from '../utils/time';
 import { fetchLinkMeta, needsLinkMeta, FetchedMeta } from '../utils/linkMeta';
 
-const REACTIONS = ['🔥', '🫀', '🌙', '🐘'];
 
 // The brand color marks the source on the badge's border; the text stays ink so it's readable.
+const REACTIONS = ['🔥', '🫀', '🌙', '🐘'];
+
 const SOURCE_COLORS: Record<string, string> = {
   spotify: '#1DB954',
   bandcamp: '#1da0c3',
@@ -29,15 +31,8 @@ const SOURCE_COLORS: Record<string, string> = {
   other: Colors.mutedText,
 };
 
-function timeAgo(ts: number) {
-  const d = Date.now() - ts;
-  if (d < 3600000) return `${Math.floor(d / 60000)}m ago`;
-  if (d < 86400000) return `${Math.floor(d / 3600000)}h ago`;
-  return `${Math.floor(d / 86400000)}d ago`;
-}
-
 export default function PostCard({
-  post, currentUid, cornerId, inCorner, hideAuthor, readOnly,
+  post, currentUid, cornerId, inCorner, hideAuthor, readOnly, onReply,
 }: {
   post: Post;
   currentUid: string;
@@ -48,6 +43,8 @@ export default function PostCard({
   hideAuthor?: boolean;
   // Reading a public corner you haven't joined: you can see the reactions but not add yours.
   readOnly?: boolean;
+  // In a corner you belong to: start a reply to this drop.
+  onReply?: () => void;
 }) {
   const reactions = post.reactions;
   const author = useProfile(post.uid);
@@ -93,7 +90,7 @@ export default function PostCard({
     <View style={pc.card}>
       {inCorner !== undefined ? (
         <View style={pc.header}>
-          <Text style={pc.inCorner} numberOfLines={1}>IN {inCorner.toUpperCase()} · {timeAgo(post.createdAt).toUpperCase()}</Text>
+          <Text style={pc.inCorner} numberOfLines={1}>IN {inCorner.toUpperCase()} · {messageTime(post.createdAt).toUpperCase()}</Text>
         </View>
       ) : hideAuthor ? null : (
         <View style={pc.header}>
@@ -110,7 +107,7 @@ export default function PostCard({
             <View style={pc.headerRight}>
               <Text style={pc.username}>@{handle}</Text>
               <View style={pc.metaRow}>
-                <Text style={pc.timestamp}>{timeAgo(post.createdAt)}</Text>
+                <Text style={pc.timestamp}>{messageTime(post.createdAt)}</Text>
               </View>
             </View>
           </TouchableOpacity>
@@ -168,10 +165,15 @@ export default function PostCard({
             </TouchableOpacity>
           );
         })}
+        <View style={{ flex: 1 }} />
+        {onReply ? (
+          <TouchableOpacity onPress={onReply} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={`Reply to ${handle}'s drop`}>
+            <Text style={pc.replyText}>REPLY</Text>
+          </TouchableOpacity>
+        ) : null}
         {!isMine && !!currentUid && (
           <>
-            <View style={{ flex: 1 }} />
-            <TouchableOpacity onPress={report} hitSlop={{ top: 10, bottom: 10, left: 10, right: 4 }} accessibilityRole="button" accessibilityLabel={`Report ${handle}'s drop`}>
+            <TouchableOpacity style={onReply ? { marginLeft: 12 } : undefined} onPress={report} hitSlop={{ top: 10, bottom: 10, left: 10, right: 4 }} accessibilityRole="button" accessibilityLabel={`Report ${handle}'s drop`}>
               <Text style={pc.reportText}>REPORT</Text>
             </TouchableOpacity>
           </>
@@ -211,6 +213,7 @@ const pc = StyleSheet.create({
   openIcon: { marginLeft: 10 },
   note: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 25, marginBottom: 14, opacity: 0.9 },
   reactionStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  replyText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   reportText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   reactionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,

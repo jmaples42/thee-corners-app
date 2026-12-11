@@ -90,6 +90,8 @@ export interface Post {
   kind?: 'drop';
   // Members of the corner tagged with @handle in the note.
   mentions?: string[];
+  // The message or drop this one answers (shown as a quote above it); drops don't reply yet.
+  replyToId?: string;
 }
 
 // A plain chat message. It lives in the same `posts` subcollection as drops (so the same
@@ -105,6 +107,9 @@ export interface TextMessage {
   createdAt: number;
   // Members of the corner tagged with @handle in the text.
   mentions?: string[];
+  // The message or drop this one answers (shown as a quote above it). Only the id is stored, so a
+  // deleted, blocked or reported original is never copied into someone else's message.
+  replyToId?: string;
 }
 
 export type Message = Post | TextMessage;
@@ -440,7 +445,7 @@ export const subscribeToCornerPosts = (
 
 export const createCornerMessage = async (
   cornerId: string,
-  message: Pick<TextMessage, 'uid' | 'username' | 'text' | 'mentions'>
+  message: Pick<TextMessage, 'uid' | 'username' | 'text' | 'mentions' | 'replyToId'>
 ): Promise<void> => {
   await addDoc(collection(db, COLLECTIONS.CORNERS, cornerId, 'posts'), {
     cornerId,
@@ -448,6 +453,7 @@ export const createCornerMessage = async (
     username: message.username,
     text: message.text,
     ...(message.mentions?.length ? { mentions: message.mentions } : {}),
+    ...(message.replyToId ? { replyToId: message.replyToId } : {}),
     kind: 'text',
     reactions: {},
     createdAt: Date.now(),
