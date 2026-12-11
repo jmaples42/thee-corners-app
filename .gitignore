@@ -65,3 +65,4 @@ tests/.build-search/
 tests/.build-mentions/
 scripts/catalog/.bulk-cache.json
 scripts/catalog/bulk-review.csv
+scripts/catalog/.genres-cache.json

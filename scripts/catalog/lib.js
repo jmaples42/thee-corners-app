@@ -8,6 +8,7 @@ const FILES = {
   additions: path.join(DIR, 'additions.json'),  // albums added by hand in the editor (never overwritten)
   albums: path.join(DIR, 'albums.json'),        // auto + overrides: what gets published
   overrides: path.join(DIR, 'overrides.json'),  // hand fixes, keyed by album id
+  genres: path.join(DIR, 'genres.json'),        // genres filled in by genres.js ({ id: [genre, ...] }), for albums that came without
   labels: path.join(DIR, 'labels.json'),        // record labels looked up by labels.js ({ id: label|null })
   missing: path.join(DIR, 'missing-covers.txt'),
   dismissed: path.join(DIR, 'suggestions-dismissed.json'),  // suggestion keys you chose to ignore
@@ -28,9 +29,12 @@ const baseRows = () => [...readJson(FILES.auto, []), ...readJson(FILES.additions
 // restore them) but are marked, and publish leaves them out.
 function mergeOverrides(auto, overrides) {
   const labels = readJson(FILES.labels, {});
+  const genres = readJson(FILES.genres, {});
   return auto.map(row => {
     const o = overrides[row.id];
     const withLabel = labels[row.id] ? { ...row, label: labels[row.id] } : { ...row };
+    // Genres from genres.js fill in only where the album has none of its own (a bulk import brings its own).
+    if (!(withLabel.genres && withLabel.genres.length) && genres[row.id] && genres[row.id].length) withLabel.genres = genres[row.id];
     if (!o) return withLabel;
     const out = { ...withLabel, ...o };
     if (o.cover) out.coverSource = 'manual';
