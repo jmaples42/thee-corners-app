@@ -132,6 +132,8 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack, onDro
     ]);
 
   const facts = [full?.year ? String(full.year) : null, full?.label ?? null].filter(Boolean) as string[];
+  // The first three genres the album is filed under (the catalog may carry more).
+  const genres = (full?.genres ?? []).slice(0, 3);
 
   return (
     <SafeAreaView style={s.container}>
@@ -155,6 +157,7 @@ export default function CatalogAlbumScreen({ album, uid, username, onBack, onDro
         <Text style={s.title}>{title}</Text>
         <Text style={s.artist}>{artist}</Text>
         {facts.length > 0 ? <Text style={s.facts}>{facts.join('  ·  ')}</Text> : null}
+        {genres.length > 0 ? <Text style={s.genres} accessibilityLabel={`Genres: ${genres.join(', ')}`}>{genres.join('  ·  ')}</Text> : null}
 
         {(full?.lists ?? []).length > 0 ? (
           <View style={s.tagRow}>
@@ -304,6 +307,7 @@ const s = StyleSheet.create({
   title: { fontFamily: Font.display, fontSize: 24, lineHeight: 30, color: Colors.cream },
   artist: { fontFamily: Font.body, fontSize: 17, color: Colors.cream, opacity: 0.85, marginTop: 2 },
   facts: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1, marginTop: 8 },
+  genres: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 6, lineHeight: 20 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   tag: { borderWidth: 1, borderColor: Colors.olive, paddingHorizontal: 6, paddingVertical: 2, maxWidth: '100%' },
   tagText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },

@@ -30,7 +30,7 @@ const args = process.argv.slice(2);
 const FILE = args.find(a => !a.startsWith('--') && /\.csv$/i.test(a));
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const ADD = args.includes('--add');
-const RETRY_REVIEW = args.includes('--retry-review');   // look the review ones up again (after the matching improves)
+const RETRY_REVIEW = args.includes('--retry-review');   // look the 'no clean match' review ones up again (after the matching improves)
 const LIMIT = Number(flag('--limit', 0)) || 0;
 const SAMPLE = Number(flag('--sample', 0)) || 0;
 const CACHE = path.join(__dirname, '.bulk-cache.json');
@@ -83,9 +83,9 @@ const credit = g => (g['artist-credit'] || []).map(x => (x.name || (x.artist && 
 const BAD_TYPE = /Compilation|Remix|DJ-mix/;
 const GOOD_PRIMARY = /^(Album|EP)\b/;
 
-async function search(entry, withDate) {
+async function search(entry, withDate, title = first(entry.title)) {
   const y = entry.date ? Number(entry.date.slice(0, 4)) : 0;
-  const q = `releasegroup:(${esc(first(entry.title))}) AND artist:(${esc(first(entry.artist))})`
+  const q = `releasegroup:(${esc(title)}) AND artist:(${esc(first(entry.artist))})`
     + (withDate && y ? ` AND firstreleasedate:[${y - 1} TO ${y + 1}]` : '');
   const j = await editor.getJson('https://musicbrainz.org/ws/2/release-group?fmt=json&limit=6&query=' + encodeURIComponent(q));
   return (j['release-groups'] || []).map(g => ({
@@ -107,14 +107,22 @@ const looselySame = (c, probe) => {
   return !!t && titleWords(c.title) === t && surname(probe.artist).length >= 3 && words(c.artist).includes(surname(probe.artist));
 };
 
+// A title with " / " in it is either two languages ("Otokotachi no wakare / 男達の別れ") or part of the
+// name ("Either / Or", "Africa / Brass"); we can't tell which, so try it whole, in MusicBrainz's usual
+// spacing ("Either/Or"), and as its first part.
+const titleVariants = t => [...new Set([t.trim(), t.replace(/ \/ /g, '/'), first(t)])];
+
 async function matchOne(entry, knownIds) {
   const probe = { title: first(entry.title), artist: first(entry.artist) };
+  const probes = titleVariants(entry.title).map(title => ({ title, artist: probe.artist }));
+  const hasSlash = / \/ /.test(entry.title);
   let cands = await search(entry, true);
-  const exact = cs => cs.filter(c => importer.sameAlbum(c, probe) && c.score >= 80);
+  const exact = cs => cs.filter(c => probes.some(p => importer.sameAlbum(c, p)) && c.score >= 80);
   if (!exact(cands).length) cands = cands.concat(await search(entry, false));
+  if (hasSlash && !exact(cands).length) cands = cands.concat(await search(entry, true, entry.title.trim()));
   let same = exact(cands);
   let loose = false;
-  if (!same.length) { same = cands.filter(c => looselySame(c, probe) && c.score >= 70); loose = same.length > 0; }
+  if (!same.length) { same = cands.filter(c => probes.some(p => looselySame(c, p)) && c.score >= 70); loose = same.length > 0; }
   const near = cands.slice(0, 3).map(c => `${c.artist} — ${c.title} (${c.year || '?'}, ${c.type}) ${c.mbid}`).join(' | ');
   if (!same.length) return { status: 'review', reason: 'no clean match', near };
   const wanted = same.filter(c => GOOD_PRIMARY.test(c.type || 'Album') && !BAD_TYPE.test(c.type));
@@ -125,6 +133,13 @@ async function matchOne(entry, knownIds) {
     if (knownIds.has(c.mbid)) return { status: 'already', mbid: c.mbid };
   }
   const best = wanted[0];
+  // Hold back matches that are probably a different recording or release: MusicBrainz dates the album
+  // well after the list does (a later recording, a soundtrack of the same name), or a title with " / "
+  // was only matched on its first half.
+  if (y && best.year && best.year - y > 2)
+    return { status: 'review', reason: `MusicBrainz dates this ${best.year}, the list says ${y}: possibly a different recording or release`, near: `${best.artist} — ${best.title} (${best.year}, ${best.type}) ${best.mbid}` };
+  if (loose && hasSlash)
+    return { status: 'review', reason: 'title contains " / " and was only matched loosely', near: `${best.artist} — ${best.title} (${best.year || '?'}, ${best.type}) ${best.mbid}` };
   const caa = `https://coverartarchive.org/release-group/${best.mbid}/front-500`;
   let cover = null, coverSource = null;
   if (await editor.exists(caa)) { cover = caa; coverSource = 'caa'; }
@@ -158,7 +173,7 @@ async function main() {
 
   const cache = readJson(CACHE, {});
   const key = e => `${e.artist}|${e.title}`;
-  let queue = todo.filter(e => !cache[key(e)] || cache[key(e)].status === 'error' || (RETRY_REVIEW && cache[key(e)].status === 'review'));
+  let queue = todo.filter(e => !cache[key(e)] || cache[key(e)].status === 'error' || (RETRY_REVIEW && cache[key(e)].status === 'review' && cache[key(e)].reason === 'no clean match'));
   console.log(`${todo.length - queue.length} already looked up (cache); looking up ${queue.length}.`);
 
   const t0 = Date.now(); let done = 0, flushed = 0;
