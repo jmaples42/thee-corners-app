@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const out = path.join(__dirname, '.build-taste');
 execSync(`npx tsc src/utils/tasteGame.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`,
   { cwd: path.join(__dirname, '..'), stdio: 'pipe' });
-const { applyPick, choosePair, summarize, totalPicks, pairKey, entryOf, gamePool, genreOptions, inGenre, GAME_POOL_SIZE } = require(path.join(out, 'tasteGame.js'));
+const { applyPick, choosePair, summarize, totalPicks, pairKey, entryOf, gamePool, genreOptions, inGenre, GAME_POOL_SIZE, GENRE_FAMILIES } = require(path.join(out, 'tasteGame.js'));
 
 const album = (id, year, label) => ({ id, title: id.toUpperCase(), artist: 'X', year, label });
 
@@ -111,14 +111,15 @@ test('the game draws from the first 1,000 albums in catalog order', () => {
 test('genre options: only genres with enough albums, most common first, counting every genre an album has', () => {
   const pool = many(60, i => (i < 30 ? ['Rock', 'Folk Rock'] : i < 45 ? ['Jazz'] : i < 50 ? ['Polka'] : ['Rock']));
   const opts = genreOptions(pool);
-  assert.deepEqual(opts.map(o => o.name), ['Rock', 'Folk Rock', 'Jazz']);   // Polka has only 5
-  assert.equal(opts[0].count, 40);
-  assert.equal(opts[1].count, 30);
+  // Jazz is one of the pinned families so it comes first; Polka has only 5 albums so it isn't offered.
+  assert.deepEqual(opts.map(o => o.name), ['Jazz', 'Rock', 'Folk Rock']);
+  assert.equal(opts[1].count, 40);
+  assert.equal(opts[2].count, 30);
 });
 
 test('a genre counts an album once even if it is listed twice', () => {
   const pool = many(12, () => ['Rock', 'Rock']);
-  assert.equal(genreOptions(pool)[0].count, 12);
+  assert.equal(genreOptions(pool).find(o => o.name === 'Rock').count, 12);
 });
 
 test('filtering by genre keeps only albums with it; no genre means no filter', () => {
@@ -139,4 +140,47 @@ test('pairs drawn from a genre-filtered pool only contain that genre', () => {
     assert.ok(a.genres.includes('Jazz') && b.genres.includes('Jazz'));
     assert.notEqual(a.id, b.id);
   }
+});
+
+// ── genre families: Punk, Hardcore, Hip Hop, Jazz ──────────────────────────────────────────────
+const fam = name => GENRE_FAMILIES.find(f => f.name === name).has;
+
+test('Punk, Hardcore, Hip Hop and Jazz are the pinned filters, in that order', () => {
+  assert.deepEqual(GENRE_FAMILIES.map(f => f.name), ['Punk', 'Hardcore', 'Hip Hop', 'Jazz']);
+});
+
+test('Punk takes every punk tag, Hardcore takes hardcore punk and post-hardcore but not hardcore hip hop', () => {
+  for (const g of ['Punk Rock', 'Post-Punk', 'Hardcore Punk', 'Pop Punk', 'Art Punk', 'Proto-Punk']) assert.ok(fam('Punk')(g), g);
+  assert.ok(!fam('Punk')('Hard Rock'));
+  for (const g of ['Hardcore Punk', 'Post-Hardcore', 'Melodic Hardcore']) assert.ok(fam('Hardcore')(g), g);
+  assert.ok(!fam('Hardcore')('Hardcore Hip Hop'));
+  assert.ok(!fam('Hardcore')('Hard Bop'));
+});
+
+test('Hip Hop takes the hip hop and rap tags; Jazz takes the jazz and bop tags but not jazz rap', () => {
+  for (const g of ['Hip Hop', 'Conscious Hip Hop', 'Hardcore Hip Hop', 'Boom Bap', 'Pop Rap', 'Gangsta Rap', 'Jazz Rap']) assert.ok(fam('Hip Hop')(g), g);
+  assert.ok(!fam('Hip Hop')('Rapture'));
+  for (const g of ['Jazz', 'Hard Bop', 'Post-Bop', 'Bebop', 'Free Jazz', 'Jazz Fusion', 'Vocal Jazz']) assert.ok(fam('Jazz')(g), g);
+  assert.ok(!fam('Jazz')('Jazz Rap'));
+  assert.ok(!fam('Jazz')('Bossa Nova'));
+});
+
+test('filtering by a family keeps albums with any of its tags', () => {
+  const pool = [
+    { id: 'a', genres: ['Post-Punk', 'Art Rock'] }, { id: 'b', genres: ['Punk Rock'] }, { id: 'c', genres: ['Hardcore Hip Hop'] },
+    { id: 'd', genres: ['Hard Bop'] }, { id: 'e', genres: ['Jazz Rap', 'Conscious Hip Hop'] }, { id: 'f', genres: [] }, { id: 'g' },
+  ];
+  assert.deepEqual(inGenre(pool, 'Punk').map(a => a.id), ['a', 'b']);
+  assert.deepEqual(inGenre(pool, 'Hardcore').map(a => a.id), []);
+  assert.deepEqual(inGenre(pool, 'Hip Hop').map(a => a.id), ['c', 'e']);
+  assert.deepEqual(inGenre(pool, 'Jazz').map(a => a.id), ['d']);
+  assert.deepEqual(inGenre(pool, 'Art Rock').map(a => a.id), ['a']);   // a plain genre still matches exactly
+});
+
+test('the families come first among the options, with no duplicate of a family name', () => {
+  const pool = many(120, i => (i < 30 ? ['Hip Hop'] : i < 60 ? ['Post-Punk'] : i < 90 ? ['Jazz', 'Hard Bop'] : ['Rock']));
+  const names = genreOptions(pool).map(o => o.name);
+  assert.deepEqual(names.slice(0, 3), ['Punk', 'Hip Hop', 'Jazz']);   // Hardcore has none here
+  assert.equal(names.filter(n => n === 'Hip Hop').length, 1);
+  assert.ok(names.includes('Rock') && names.includes('Post-Punk'));
 });

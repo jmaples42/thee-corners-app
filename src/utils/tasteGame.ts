@@ -28,22 +28,44 @@ export const GAME_POOL_SIZE = 1000;
 export const MIN_GENRE_ALBUMS = 12;
 const MAX_GENRE_OPTIONS = 16;
 
+// Broad families that sit first among the filters. Raw genre tags are too fine to browse by (an album
+// is "Post-Punk", not "Punk"), so each family matches every tag that belongs to it.
+export interface GenreFamily { name: string; has: (genre: string) => boolean }
+export const GENRE_FAMILIES: GenreFamily[] = [
+  { name: 'Punk', has: g => /punk/i.test(g) },
+  // Hardcore punk and what grew from it; "Hardcore Hip Hop" is hip hop, not this.
+  { name: 'Hardcore', has: g => /hardcore/i.test(g) && !/hip.?hop|rap/i.test(g) },
+  { name: 'Hip Hop', has: g => /hip.?hop|\brap\b|boom bap/i.test(g) },
+  // "Jazz Rap" is hip hop that borrows from jazz, so it stays out of Jazz.
+  { name: 'Jazz', has: g => (/jazz|\bbop\b|bebop/i.test(g)) && !/jazz rap/i.test(g) },
+];
+const familyOf = (name: string) => GENRE_FAMILIES.find(f => f.name === name);
+
 export const gamePool = <T extends GameAlbum>(catalog: T[]): T[] => catalog.slice(0, GAME_POOL_SIZE);
 
-// The genres worth filtering by, most common first: { name, count } over every genre an album carries.
+// The filters to offer: the families first, then the most common single genres. { name, count } over
+// the albums each would leave in the game.
 export function genreOptions(pool: { genres?: string[] }[], minAlbums = MIN_GENRE_ALBUMS, take = MAX_GENRE_OPTIONS) {
+  const families = GENRE_FAMILIES
+    .map(f => ({ name: f.name, count: pool.filter(a => (a.genres ?? []).some(f.has)).length }))
+    .filter(f => f.count >= minAlbums);
+  const taken = new Set(GENRE_FAMILIES.map(f => f.name));
   const counts = new Map<string, number>();
-  for (const a of pool) for (const g of new Set(a.genres ?? [])) counts.set(g, (counts.get(g) ?? 0) + 1);
-  return [...counts.entries()]
+  for (const a of pool) for (const g of new Set(a.genres ?? [])) if (!taken.has(g)) counts.set(g, (counts.get(g) ?? 0) + 1);
+  const genres = [...counts.entries()]
     .filter(([, n]) => n >= minAlbums)
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, take);
+  return [...families, ...genres];
 }
 
-// The pool narrowed to one genre (null = no filter).
-export const inGenre = <T extends { genres?: string[] }>(pool: T[], genre: string | null): T[] =>
-  genre ? pool.filter(a => (a.genres ?? []).includes(genre)) : pool;
+// The pool narrowed to one filter (null = none): a family matches any of its tags, a genre matches itself.
+export const inGenre = <T extends { genres?: string[] }>(pool: T[], genre: string | null): T[] => {
+  if (!genre) return pool;
+  const family = familyOf(genre);
+  return pool.filter(a => (a.genres ?? []).some(g => (family ? family.has(g) : g === genre)));
+};
 
 export const entryOf = (picks: TastePicks, id: string): TasteEntry => picks[id] ?? [START_RATING, 0, 0];
 
