@@ -9,7 +9,7 @@
     "wikipedia": "What's Going On (album)",
     "cover": "https://coverartarchive.org/release-group/c1fa4d2c-ec62-37d5-b01d-6df7f8fd2c90/front-500",
     "coverSource": "caa",
-    "label": "Tamla Motown",
+    "label": "Tamla",
     "genres": [
       "Progressive Soul",
       "Soul",
@@ -64,7 +64,7 @@
     "wikipedia": "Songs in the Key of Life",
     "cover": "https://coverartarchive.org/release-group/ea88b09b-fd34-33cf-a3e5-25a3a2fb4c6f/front-500",
     "coverSource": "caa",
-    "label": "Motown",
+    "label": "Tamla",
     "genres": [
       "Progressive Soul",
       "Soul",
@@ -83,7 +83,7 @@
     "wikipedia": "Abbey Road",
     "cover": "https://coverartarchive.org/release-group/9162580e-5df4-32de-80cc-f45a8d8a9b1d/front-500",
     "coverSource": "caa",
-    "label": "Odeon",
+    "label": "Apple Records",
     "genres": [
       "Pop Rock",
       "Psychedelic Pop",
@@ -158,7 +158,7 @@
     "wikipedia": "Blood on the Tracks",
     "cover": "https://coverartarchive.org/release-group/9c1b8072-eb1d-33d2-af8c-984d46e40902/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Singer-Songwriter",
       "Folk Rock",
@@ -196,7 +196,7 @@
     "wikipedia": "Revolver (Beatles album)",
     "cover": "https://coverartarchive.org/release-group/72d15666-99a7-321e-b1f3-a3f8c09dff9f/front-500",
     "coverSource": "caa",
-    "label": "Parlophone",
+    "label": "Capitol Records",
     "genres": [
       "Pop Rock",
       "Psychedelic Pop",
@@ -291,7 +291,7 @@
     "wikipedia": "London Calling",
     "cover": "https://coverartarchive.org/release-group/8d73e45e-7ca1-3cb4-ae28-6da76196c17c/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Epic",
     "genres": [
       "New Wave",
       "Punk Rock",
@@ -312,7 +312,7 @@
     "wikipedia": "My Beautiful Dark Twisted Fantasy",
     "cover": "https://coverartarchive.org/release-group/5d6e21e1-deb5-428e-bb42-c2a567f3619b/front-500",
     "coverSource": "caa",
-    "label": "Universal Music Group",
+    "label": "Roc‐A‐Fella Records",
     "genres": [
       "Pop Rap",
       "Hip Hop",
@@ -391,7 +391,7 @@
     "wikipedia": "Born to Run",
     "cover": "https://coverartarchive.org/release-group/39b22944-7503-3937-8bba-09b17281cc6a/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Heartland Rock",
       "Singer-Songwriter",
@@ -448,7 +448,7 @@
     "wikipedia": "Sgt. Pepper's Lonely Hearts Club Band",
     "cover": "https://coverartarchive.org/release-group/9f7a4c28-8fa2-3113-929c-c47a9f7982c3/front-500",
     "coverSource": "caa",
-    "label": "EMI Music Canada",
+    "label": "Capitol Records",
     "genres": [
       "Psychedelic Pop",
       "Pop Rock",
@@ -469,7 +469,7 @@
     "wikipedia": "Tapestry (Carole King album)",
     "cover": "https://coverartarchive.org/release-group/6e4f39e6-3403-39d7-81c6-8e61a990d509/front-500",
     "coverSource": "caa",
-    "label": "A&M Records",
+    "label": "Ode Records",
     "genres": [
       "Singer-Songwriter",
       "Soft Rock",
@@ -526,7 +526,7 @@
     "wikipedia": "Voodoo (D'Angelo album)",
     "cover": "https://coverartarchive.org/release-group/9605c075-c64c-366b-ad7f-ec98523fc162/front-500",
     "coverSource": "caa",
-    "label": "Cheeba Sound",
+    "label": "EMI",
     "genres": [
       "Neo-Soul",
       "Funk",
@@ -601,7 +601,7 @@
     "wikipedia": "Lemonade (album)",
     "cover": "https://coverartarchive.org/release-group/c1f22e07-7bdf-4a4f-8b50-7747c1091ef6/front-500",
     "coverSource": "caa",
-    "label": "Parkwood Entertainment",
+    "label": "Columbia",
     "genres": [
       "Contemporary R&B",
       "Pop",
@@ -641,7 +641,7 @@
     "wikipedia": "Innervisions",
     "cover": "https://coverartarchive.org/release-group/e626b377-74c5-3b97-8f16-8cef5e1c04ea/front-500",
     "coverSource": "caa",
-    "label": "Tamla Motown",
+    "label": "Tamla",
     "genres": [
       "Soul",
       "Progressive Soul",
@@ -716,7 +716,7 @@
     "wikipedia": "Blonde on Blonde",
     "cover": "https://coverartarchive.org/release-group/329fb554-2a81-3d8a-8e22-ec2c66810019/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Folk Rock",
       "Singer-Songwriter",
@@ -773,7 +773,7 @@
     "wikipedia": "Let It Bleed",
     "cover": "https://coverartarchive.org/release-group/784c0edd-0f37-33a2-9ca5-dff87b4f999c/front-500",
     "coverSource": "caa",
-    "label": "Peerless",
+    "label": "London Records",
     "genres": [
       "Blues Rock",
       "Country Rock"
@@ -789,7 +789,7 @@
     "wikipedia": "OK Computer",
     "cover": "https://coverartarchive.org/release-group/b1392450-e666-3926-a536-22c65f834433/front-500",
     "coverSource": "caa",
-    "label": "Parlophone",
+    "label": "Capitol Records",
     "genres": [
       "Alternative Rock",
       "Art Rock",
@@ -973,7 +973,7 @@
     "wikipedia": "Station to Station",
     "cover": "https://coverartarchive.org/release-group/686cdbd1-b400-32d8-8cb8-9317a2e41a58/front-500",
     "coverSource": "caa",
-    "label": "RCA Victor",
+    "label": "RCA",
     "genres": [
       "Art Rock",
       "Funk Rock",
@@ -992,7 +992,7 @@
     "wikipedia": "Electric Ladyland",
     "cover": "https://coverartarchive.org/release-group/47ba2d59-5544-34a4-b108-dc08c0956298/front-500",
     "coverSource": "caa",
-    "label": "Polydor",
+    "label": "Reprise Records",
     "genres": [
       "Blues Rock",
       "Acid Rock",
@@ -1144,7 +1144,7 @@
     "wikipedia": "Paid in Full (album)",
     "cover": "https://coverartarchive.org/release-group/e124668d-731c-3d2f-bd38-facf91df5e27/front-500",
     "coverSource": "caa",
-    "label": "Island",
+    "label": "4th & B’way",
     "genres": [
       "Boom Bap",
       "Turntablism",
@@ -1256,7 +1256,7 @@
     "wikipedia": "Reasonable Doubt (album)",
     "cover": "https://coverartarchive.org/release-group/a7f852ba-08bc-36f1-92f3-4dc127f4b70a/front-500",
     "coverSource": "caa",
-    "label": "Northwestside",
+    "label": "Freeze Records",
     "genres": [
       "Boom Bap",
       "Mafioso Rap",
@@ -1275,7 +1275,7 @@
     "wikipedia": "Hounds of Love",
     "cover": "https://coverartarchive.org/release-group/017f2a37-a78f-3578-9611-fa40408e5d90/front-500",
     "coverSource": "caa",
-    "label": "EMI Records Australia",
+    "label": "EMI America",
     "genres": [
       "Art Pop",
       "Progressive Pop",
@@ -1441,7 +1441,7 @@
     "wikipedia": "Who's Next",
     "cover": "https://coverartarchive.org/release-group/9584e28b-66a7-3846-8d52-b3008a283539/front-500",
     "coverSource": "caa",
-    "label": "MCA Records",
+    "label": "Decca Records",
     "genres": [
       "Hard Rock",
       "Art Rock"
@@ -1494,7 +1494,7 @@
     "wikipedia": "Never Mind the Bollocks, Here's the Sex Pistols",
     "cover": "https://coverartarchive.org/release-group/e959a4b3-6306-3c45-9df6-e7241dae9ea3/front-500",
     "coverSource": "caa",
-    "label": "Virgin",
+    "label": "Warner Bros. Records",
     "genres": [
       "Punk",
       "Punk Rock",
@@ -1550,7 +1550,7 @@
     "wikipedia": "Dusty in Memphis",
     "cover": "https://coverartarchive.org/release-group/aac8700b-8f62-30fc-ac2a-23b6cb37e3c3/front-500",
     "coverSource": "caa",
-    "label": "Philips",
+    "label": "Atlantic",
     "genres": [
       "Pop Soul",
       "Blue-Eyed Soul",
@@ -1702,7 +1702,7 @@
     "wikipedia": "Darkness on the Edge of Town",
     "cover": "https://coverartarchive.org/release-group/b613123b-a234-3f48-9c45-e05bf4e6b9e7/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Heartland Rock",
       "Singer-Songwriter",
@@ -1720,7 +1720,7 @@
     "wikipedia": "Axis: Bold as Love",
     "cover": "https://coverartarchive.org/release-group/d0b1e21e-cef6-4575-8d92-1afea1894ca3/front-500",
     "coverSource": "caa",
-    "label": "Barclay",
+    "label": "Reprise Records",
     "genres": [
       "Psychedelic Rock",
       "Blues Rock",
@@ -1738,7 +1738,7 @@
     "wikipedia": "Supa Dupa Fly",
     "cover": "https://coverartarchive.org/release-group/45a68d94-6923-38c1-a6dd-4cfc1cdc193a/front-500",
     "coverSource": "caa",
-    "label": "ATG",
+    "label": "EastWest",
     "genres": [
       "Hip Hop"
     ]
@@ -1905,7 +1905,7 @@
     "wikipedia": "The Clash (album)",
     "cover": "https://coverartarchive.org/release-group/ca91cb5a-7ecc-3c46-84a0-0d4951889374/front-500",
     "coverSource": "caa",
-    "label": "Epic/Sony",
+    "label": "Epic",
     "genres": [
       "Punk Rock"
     ]
@@ -1920,7 +1920,7 @@
     "wikipedia": "3 Feet High and Rising",
     "cover": "https://coverartarchive.org/release-group/5243f39c-c344-3989-a0f6-2a2f75a9d827/front-500",
     "coverSource": "caa",
-    "label": "Big Life",
+    "label": "Tommy Boy",
     "genres": [
       "Conscious Hip Hop",
       "Abstract Hip Hop",
@@ -1958,7 +1958,7 @@
     "wikipedia": "At Fillmore East",
     "cover": "https://coverartarchive.org/release-group/3c966afa-9aee-481a-b429-20dabf939549/front-500",
     "coverSource": "caa",
-    "label": "Island Mercury",
+    "label": "Mercury Records",
     "genres": [
       "Blues Rock",
       "Southern Rock",
@@ -1975,7 +1975,7 @@
     "wikipedia": "Live Through This",
     "cover": "https://coverartarchive.org/release-group/fe676d05-f97c-303a-890b-da53c69e5d42/front-500",
     "coverSource": "caa",
-    "label": "Geffen",
+    "label": "DGC Records",
     "genres": [
       "Grunge",
       "Punk Rock"
@@ -2029,7 +2029,7 @@
     "wikipedia": "Transformer (Lou Reed album)",
     "cover": "https://coverartarchive.org/release-group/6c8345df-f822-33af-b64a-eff2e46941b9/front-500",
     "coverSource": "caa",
-    "label": "RCA Victor",
+    "label": "RCA",
     "genres": [
       "Glam Rock",
       "Pop Rock",
@@ -2157,7 +2157,7 @@
     "wikipedia": "Disintegration (The Cure album)",
     "cover": "https://coverartarchive.org/release-group/494bf606-d2f7-36d0-8340-eadad8601d2b/front-500",
     "coverSource": "caa",
-    "label": "wea",
+    "label": "Elektra",
     "genres": [
       "Gothic Rock",
       "Post-Punk",
@@ -2215,7 +2215,7 @@
     "wikipedia": "Stand!",
     "cover": "https://coverartarchive.org/release-group/86871123-60e4-30a5-aae3-36e810e0964b/front-500",
     "coverSource": "caa",
-    "label": "CBS/Sony",
+    "label": "Epic",
     "genres": [
       "Funk",
       "Psychedelic Soul",
@@ -2254,7 +2254,7 @@
     "wikipedia": "This Year's Model",
     "cover": "https://coverartarchive.org/release-group/5e8117f4-a87f-3732-be5f-313c7e5b308d/front-500",
     "coverSource": "caa",
-    "label": "Radar Records",
+    "label": "Columbia",
     "genres": [
       "New Wave",
       "Pop Rock",
@@ -2346,7 +2346,7 @@
     "wikipedia": "My Life (Mary J. Blige album)",
     "cover": "https://coverartarchive.org/release-group/49acb129-7958-3132-988c-bb85955b1c3c/front-500",
     "coverSource": "caa",
-    "label": "MCA Records",
+    "label": "Uptown Records",
     "genres": [
       "R&B",
       "Contemporary R&B",
@@ -2382,7 +2382,7 @@
     "wikipedia": "A Night at the Opera (Queen album)",
     "cover": "https://coverartarchive.org/release-group/6b47c9a0-b9e1-3df9-a5e8-50a6ce0dbdbd/front-500",
     "coverSource": "caa",
-    "label": "EMI",
+    "label": "Elektra",
     "genres": [
       "Hard Rock",
       "Art Rock",
@@ -2439,7 +2439,7 @@
     "wikipedia": "Dummy (album)",
     "cover": "https://coverartarchive.org/release-group/48140466-cff6-3222-bd55-63c27e43190d/front-500",
     "coverSource": "caa",
-    "label": "Go! Beat",
+    "label": "Go! Discs",
     "genres": [
       "Trip Hop",
       "Dark Jazz",
@@ -2594,7 +2594,7 @@
     "wikipedia": "Paranoid (album)",
     "cover": "https://coverartarchive.org/release-group/cc053745-c447-3566-8f27-bed5438c9133/front-500",
     "coverSource": "caa",
-    "label": "Philips",
+    "label": "Warner Bros.‐Seven Arts Records",
     "genres": [
       "Heavy Metal",
       "Hard Rock",
@@ -2650,7 +2650,7 @@
     "wikipedia": "Born in the U.S.A.",
     "cover": "https://coverartarchive.org/release-group/3c39a076-8e52-38f2-8076-260d0672fb23/front-500",
     "coverSource": "caa",
-    "label": "CBS Discos",
+    "label": "Columbia",
     "genres": [
       "Heartland Rock",
       "Pop Rock",
@@ -2685,7 +2685,7 @@
     "wikipedia": "Physical Graffiti",
     "cover": "https://coverartarchive.org/release-group/116c9490-6af4-3827-8261-2d5b1f508fe7/front-500",
     "coverSource": "caa",
-    "label": "Atlantic",
+    "label": "Swan Song",
     "genres": [
       "Hard Rock",
       "Blues Rock",
@@ -2792,7 +2792,7 @@
     "wikipedia": "Nebraska (album)",
     "cover": "https://coverartarchive.org/release-group/324aee0c-36ec-35c1-9c93-b67a1d428037/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Singer-Songwriter",
       "Contemporary Folk",
@@ -2811,7 +2811,7 @@
     "wikipedia": "Faith (George Michael album)",
     "cover": "https://coverartarchive.org/release-group/4e61585f-f341-3174-85cf-afad8df46fbe/front-500",
     "coverSource": "caa",
-    "label": "Epic",
+    "label": "Columbia",
     "genres": [
       "Pop",
       "Pop Rock",
@@ -2831,7 +2831,7 @@
     "wikipedia": "Pretenders (album)",
     "cover": "https://coverartarchive.org/release-group/448c8d23-3118-397f-9b81-a560c799f27a/front-500",
     "coverSource": "caa",
-    "label": "WEA Records",
+    "label": "Sire Records",
     "genres": [
       "New Wave",
       "Punk Rock",
@@ -3010,7 +3010,7 @@
     "wikipedia": "Different Class",
     "cover": "https://coverartarchive.org/release-group/88f69eab-8f07-343b-847c-b944ad33dfcf/front-500",
     "coverSource": "caa",
-    "label": "PolyGram",
+    "label": "Island",
     "genres": [
       "Britpop",
       "Glam Rock",
@@ -3195,7 +3195,7 @@
     "wikipedia": "Bridge over Troubled Water",
     "cover": "https://coverartarchive.org/release-group/c39f7f80-d42f-3669-9653-230f8e922083/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Folk Rock",
       "Folk",
@@ -3235,7 +3235,7 @@
     "wikipedia": "The Harder They Come (soundtrack)",
     "cover": "https://coverartarchive.org/release-group/71188e04-90b4-35ff-81c0-06316efdc749/front-500",
     "coverSource": "caa",
-    "label": "Island",
+    "label": "Mango Records",
     "genres": [
       "Reggae",
       "Rocksteady",
@@ -3272,7 +3272,7 @@
     "wikipedia": "Fear of a Black Planet",
     "cover": "https://coverartarchive.org/release-group/13cf2244-c850-304d-bc46-b30e3f10e0cc/front-500",
     "coverSource": "caa",
-    "label": "Def Jam Recordings",
+    "label": "Columbia",
     "genres": [
       "Political Hip Hop",
       "Conscious Hip Hop",
@@ -3442,7 +3442,7 @@
     "wikipedia": "Beggars Banquet",
     "cover": "https://coverartarchive.org/release-group/6e672bbd-7c7f-32f8-8335-c603be99d13b/front-500",
     "coverSource": "caa",
-    "label": "Decca Records",
+    "label": "London Records",
     "genres": [
       "Roots Rock",
       "Blues Rock",
@@ -3493,7 +3493,7 @@
     "wikipedia": "Electric Warrior",
     "cover": "https://coverartarchive.org/release-group/e53310bf-8ccc-3d7f-a0b7-5ca4dbababcb/front-500",
     "coverSource": "caa",
-    "label": "Fly",
+    "label": "Reprise Records",
     "genres": [
       "Glam Rock",
       "Boogie Rock"
@@ -3528,7 +3528,7 @@
     "wikipedia": "Tommy (The Who album)",
     "cover": "https://coverartarchive.org/release-group/0e587339-406a-3d21-8678-73e46e250379/front-500",
     "coverSource": "caa",
-    "label": "Polydor",
+    "label": "Decca Records",
     "genres": [
       "Rock Opera",
       "Art Rock",
@@ -3587,7 +3587,7 @@
     "wikipedia": "Willy and the Poor Boys",
     "cover": "https://coverartarchive.org/release-group/5fdea541-32fc-3b17-b7c4-50b40f65203d/front-500",
     "coverSource": "caa",
-    "label": "Liberty",
+    "label": "Fantasy",
     "genres": [
       "Swamp Rock",
       "Country Rock",
@@ -3641,7 +3641,7 @@
     "wikipedia": "Body Talk (Robyn album)",
     "cover": "https://coverartarchive.org/release-group/1e151a63-e906-4903-b108-b3ecf21218b4/front-500",
     "coverSource": "caa",
-    "label": "Konichiwa Records",
+    "label": "Cherrytree Records",
     "genres": [
       "Downtempo",
       "Synth-Pop",
@@ -3679,7 +3679,7 @@
     "wikipedia": "The B-52's (album)",
     "cover": "https://coverartarchive.org/release-group/68699ffe-f5fd-337a-8bb9-8a196157afa8/front-500",
     "coverSource": "caa",
-    "label": "Island",
+    "label": "Warner Bros. Records",
     "genres": [
       "New Wave",
       "Post-Punk",
@@ -3699,7 +3699,7 @@
     "wikipedia": "Slanted and Enchanted",
     "cover": "https://coverartarchive.org/release-group/869f9eac-2a40-3a41-80a3-6bf2297a7cbc/front-500",
     "coverSource": "caa",
-    "label": "Big Cat Records",
+    "label": "Matador",
     "genres": [
       "Slacker Rock",
       "Noise Pop",
@@ -3717,7 +3717,7 @@
     "wikipedia": "Diamond Life",
     "cover": "https://coverartarchive.org/release-group/af2a0c41-e612-3232-949d-bdca340c407c/front-500",
     "coverSource": "caa",
-    "label": "Epic",
+    "label": "Portrait",
     "genres": [
       "Sophisti-Pop",
       "Smooth Soul",
@@ -3751,7 +3751,7 @@
     "wikipedia": "Homogenic",
     "cover": "https://coverartarchive.org/release-group/810272e0-aef1-3d85-b2d3-e512e87fc38c/front-500",
     "coverSource": "caa",
-    "label": "Columbia House",
+    "label": "Elektra",
     "genres": [
       "Art Pop",
       "Electronic",
@@ -3771,7 +3771,7 @@
     "wikipedia": "Pink Moon",
     "cover": "https://coverartarchive.org/release-group/740ec10a-e887-38a6-a04d-fe2069c9e2a7/front-500",
     "coverSource": "caa",
-    "label": "Island",
+    "label": "Hannibal",
     "genres": [
       "Contemporary Folk",
       "Singer-Songwriter",
@@ -3807,7 +3807,7 @@
     "wikipedia": "Tea for the Tillerman",
     "cover": "https://coverartarchive.org/release-group/418678e7-2807-3bed-a305-11b4181e533e/front-500",
     "coverSource": "caa",
-    "label": "A&M Records",
+    "label": "UMC",
     "genres": [
       "Singer-Songwriter",
       "Folk Pop"
@@ -3880,7 +3880,7 @@
     "wikipedia": "Raising Hell (album)",
     "cover": "https://coverartarchive.org/release-group/a209c0a5-e9b2-37ff-a76d-df5bc405a0e8/front-500",
     "coverSource": "caa",
-    "label": "London Records",
+    "label": "Profile",
     "genres": [
       "Hip Hop",
       "East Coast Hip Hop",
@@ -3953,7 +3953,7 @@
     "wikipedia": "The Idler Wheel...",
     "cover": "https://coverartarchive.org/release-group/6086062c-f943-4b85-b1cb-43558425ec1c/front-500",
     "coverSource": "caa",
-    "label": "Epic",
+    "label": "Clean Slate",
     "genres": [
       "Alternative Rock",
       "Art Pop",
@@ -3991,7 +3991,7 @@
     "wikipedia": "American Beauty (album)",
     "cover": "https://coverartarchive.org/release-group/994c2c59-d32f-304e-8f53-bda17a254f52/front-500",
     "coverSource": "caa",
-    "label": "World Record Club",
+    "label": "Warner Bros.‐Seven Arts Records",
     "genres": [
       "Folk Rock",
       "Country Rock",
@@ -4011,7 +4011,7 @@
     "wikipedia": "Either/Or (album)",
     "cover": "https://coverartarchive.org/release-group/dfb85157-313b-3f5f-8739-a5162bcb6345/front-500",
     "coverSource": "caa",
-    "label": "Universal Music Group International",
+    "label": "Kill Rock Stars",
     "genres": [
       "Indie Pop",
       "Folk Rock",
@@ -4068,7 +4068,7 @@
     "wikipedia": "Only Built 4 Cuban Linx...",
     "cover": "https://coverartarchive.org/release-group/ab981b48-9a7b-34c4-b46a-f6266317ce7c/front-500",
     "coverSource": "caa",
-    "label": "RCA",
+    "label": "Loud Records",
     "genres": [
       "Boom Bap",
       "Gangsta Rap",
@@ -4103,7 +4103,7 @@
     "wikipedia": "Rage Against the Machine (album)",
     "cover": "https://coverartarchive.org/release-group/1305859b-8937-397f-9c33-39f62eb672fb/front-500",
     "coverSource": "caa",
-    "label": "Epic",
+    "label": "Epic Associated",
     "genres": [
       "Rap Metal",
       "Funk Metal",
@@ -4121,7 +4121,7 @@
     "wikipedia": "Ray of Light",
     "cover": "https://coverartarchive.org/release-group/cb93e87f-5d21-3447-a6e8-22d44f9b0d7a/front-500",
     "coverSource": "caa",
-    "label": "Warner Bros. Records",
+    "label": "Maverick",
     "genres": [
       "Downtempo",
       "Art Pop",
@@ -4199,7 +4199,7 @@
     "wikipedia": "Layla and Other Assorted Love Songs",
     "cover": "https://coverartarchive.org/release-group/ba53dcbd-9328-3cf7-bc72-179b4512867e/front-500",
     "coverSource": "caa",
-    "label": "Polydor",
+    "label": "ATCO Records",
     "genres": [
       "Blues Rock",
       "Jam Band",
@@ -4233,7 +4233,7 @@
     "wikipedia": "De La Soul Is Dead",
     "cover": "https://coverartarchive.org/release-group/0be4cdd5-ed37-3842-82ba-7f9983a34473/front-500",
     "coverSource": "caa",
-    "label": "BMG Direct Marketing, Inc.",
+    "label": "Tommy Boy",
     "genres": [
       "Conscious Hip Hop",
       "Boom Bap",
@@ -4317,7 +4317,7 @@
     "wikipedia": "Little Earthquakes",
     "cover": "https://coverartarchive.org/release-group/cb10018e-e795-3b62-b9d6-f143d188e496/front-500",
     "coverSource": "caa",
-    "label": "EastWest",
+    "label": "Atlantic",
     "genres": [
       "Singer-Songwriter",
       "Piano Rock",
@@ -4409,7 +4409,7 @@
     "wikipedia": "Trans-Europe Express (album)",
     "cover": "https://coverartarchive.org/release-group/33101a28-ae05-3a69-873c-684e336fe2df/front-500",
     "coverSource": "caa",
-    "label": "Kling Klang",
+    "label": "Capitol Records",
     "genres": [
       "Electronic",
       "Krautrock",
@@ -4460,7 +4460,7 @@
     "wikipedia": "Blue Lines",
     "cover": "https://coverartarchive.org/release-group/8b6f133a-2fdf-3cc2-b84d-1c889adc0939/front-500",
     "coverSource": "caa",
-    "label": "Virgin Music Canada",
+    "label": "Virgin",
     "genres": [
       "Trip Hop",
       "Hip Hop",
@@ -4533,7 +4533,7 @@
     "wikipedia": "Heaven or Las Vegas",
     "cover": "https://coverartarchive.org/release-group/12fab6b9-4eaf-33b0-963e-cae03ac332fe/front-500",
     "coverSource": "caa",
-    "label": "4AD",
+    "label": "Capitol Records",
     "genres": [
       "Dream Pop",
       "Ethereal Wave",
@@ -4550,7 +4550,7 @@
     "wikipedia": "Mama Said Knock You Out",
     "cover": "https://coverartarchive.org/release-group/a1440823-4a3f-38c3-8649-a346a86fe1ec/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Hip Hop"
     ]
@@ -4627,7 +4627,7 @@
     "wikipedia": "Singles Going Steady",
     "cover": "https://coverartarchive.org/release-group/6a537b72-0bd3-38c5-8aa1-0527e6e9a2f3/front-500",
     "coverSource": "caa",
-    "label": "Liberty",
+    "label": "I.R.S. Records",
     "genres": [
       "Punk",
       "Rock"
@@ -4682,7 +4682,7 @@
     "wikipedia": "The Piper at the Gates of Dawn",
     "cover": "https://coverartarchive.org/release-group/6792b6d1-4e65-3c3c-9d20-d08aa1dcfc60/front-500",
     "coverSource": "caa",
-    "label": "Columbia Records",
+    "label": "Tower",
     "genres": [
       "Psychedelic Rock",
       "Psychedelic Pop",
@@ -4701,7 +4701,7 @@
     "wikipedia": "Head Hunters",
     "cover": "https://coverartarchive.org/release-group/322f18bb-5491-38e9-9044-c0a468651eec/front-500",
     "coverSource": "caa",
-    "label": "CBS/Sony",
+    "label": "Columbia",
     "genres": [
       "Jazz-Funk",
       "Jazz Fusion",
@@ -4792,7 +4792,7 @@
     "wikipedia": "Pearl (Janis Joplin album)",
     "cover": "https://coverartarchive.org/release-group/99878359-e736-3cdc-a225-548ad17d1c76/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Blues Rock",
       "Soul Blues",
@@ -4810,7 +4810,7 @@
     "wikipedia": "Cut (The Slits album)",
     "cover": "https://coverartarchive.org/release-group/116b94a2-4361-3ec2-af92-270d97dc10f9/front-500",
     "coverSource": "caa",
-    "label": "Island",
+    "label": "Antilles",
     "genres": [
       "Post-Punk",
       "Art Punk",
@@ -4888,7 +4888,7 @@
     "wikipedia": "Wish You Were Here (Pink Floyd album)",
     "cover": "https://coverartarchive.org/release-group/1a272023-10d3-38ee-bab3-317b55fcc21d/front-500",
     "coverSource": "caa",
-    "label": "Harvest",
+    "label": "Columbia",
     "genres": [
       "Progressive Rock",
       "Art Rock",
@@ -4905,7 +4905,7 @@
     "wikipedia": "Wowee Zowee",
     "cover": "https://coverartarchive.org/release-group/fa79988d-62b5-3039-9169-ed0d17d53296/front-500",
     "coverSource": "caa",
-    "label": "Caroline Records España",
+    "label": "Matador",
     "genres": [
       "Indie Rock",
       "Slacker Rock",
@@ -5064,7 +5064,7 @@
     "wikipedia": "Entertainment!",
     "cover": "https://coverartarchive.org/release-group/d0493944-992b-3534-9174-8320c1879837/front-500",
     "coverSource": "caa",
-    "label": "Sonopresse",
+    "label": "Warner Bros. Records",
     "genres": [
       "Post-Punk",
       "Dance-Punk",
@@ -5082,7 +5082,7 @@
     "wikipedia": "Sweetheart of the Rodeo",
     "cover": "https://coverartarchive.org/release-group/2a02ea31-7a7f-3a46-8a46-aebfac434a81/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Country Rock",
       "Folk Rock",
@@ -5119,7 +5119,7 @@
     "wikipedia": "The Bends (album)",
     "cover": "https://coverartarchive.org/release-group/b8048f24-c026-3398-b23a-b5e50716cbc7/front-500",
     "coverSource": "caa",
-    "label": "Parlophone",
+    "label": "Capitol Records",
     "genres": [
       "Alternative Rock",
       "Post-Britpop",
@@ -5172,7 +5172,7 @@
     "wikipedia": "MTV Unplugged in New York",
     "cover": "https://coverartarchive.org/release-group/fb3770f6-83fb-32b7-85c4-1f522a92287e/front-500",
     "coverSource": "caa",
-    "label": "BMG Direct Marketing, Inc.",
+    "label": "DGC Records",
     "genres": [
       "Acoustic Rock",
       "Alternative Rock",
@@ -5318,7 +5318,7 @@
     "wikipedia": "Mr. Tambourine Man (album)",
     "cover": "https://coverartarchive.org/release-group/2b83d3e4-d461-31d6-9e2a-c99b69421e28/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Folk Rock",
       "Pop Rock",
@@ -5352,7 +5352,7 @@
     "wikipedia": "Post (Björk album)",
     "cover": "https://coverartarchive.org/release-group/b2a6e057-087d-3ae5-a6e5-7f5fa39808ff/front-500",
     "coverSource": "caa",
-    "label": "PolyGram SA",
+    "label": "Elektra",
     "genres": [
       "Art Pop",
       "Electronic",
@@ -5426,7 +5426,7 @@
     "wikipedia": "Last Splash",
     "cover": "https://coverartarchive.org/release-group/7aaf0618-292c-3474-bfbc-d831baf710cf/front-500",
     "coverSource": "caa",
-    "label": "Virgin France S.A.",
+    "label": "4AD",
     "genres": [
       "Alternative Rock",
       "Slacker Rock",
@@ -5525,7 +5525,7 @@
     "wikipedia": "Full Moon Fever",
     "cover": "https://coverartarchive.org/release-group/ffbef03e-3651-39db-8a2f-e140dc5aa219/front-500",
     "coverSource": "caa",
-    "label": "BMG Direct Marketing, Inc.",
+    "label": "MCA Records",
     "genres": [
       "Pop Rock",
       "Heartland Rock",
@@ -5617,7 +5617,7 @@
     "wikipedia": "The Definitive Collection (ABBA album)",
     "cover": "https://coverartarchive.org/release-group/e2996feb-86b9-3550-88ec-f1c9c9af3961/front-500",
     "coverSource": "caa",
-    "label": "Polar",
+    "label": "UTV Records",
     "genres": [
       "Europop",
       "Pop",
@@ -5637,7 +5637,7 @@
     "wikipedia": "Just as I Am (Bill Withers album)",
     "cover": "https://coverartarchive.org/release-group/a72ee504-15b5-343c-bfd7-e71f9272e0e5/front-500",
     "coverSource": "caa",
-    "label": "A&M Records",
+    "label": "Sussex",
     "genres": [
       "Soul",
       "Smooth Soul",
@@ -5729,7 +5729,7 @@
     "wikipedia": "Closer (Joy Division album)",
     "cover": "https://coverartarchive.org/release-group/852f9715-24b3-37d5-b8a5-456f5e19b41e/front-500",
     "coverSource": "caa",
-    "label": "Factory",
+    "label": "Qwest Records",
     "genres": [
       "Post-Punk",
       "Gothic Rock",
@@ -5863,7 +5863,7 @@
     "wikipedia": "The Who Sell Out",
     "cover": "https://coverartarchive.org/release-group/aa02a102-f7b5-3584-8d21-bd9c560effb6/front-500",
     "coverSource": "caa",
-    "label": "Track Record",
+    "label": "Decca Records",
     "genres": [
       "Freakbeat",
       "Pop Rock",
@@ -5883,7 +5883,7 @@
     "wikipedia": "Lady in Satin",
     "cover": "https://coverartarchive.org/release-group/cf7bc239-a3ba-3d87-80e5-261f750cb560/front-500",
     "coverSource": "caa",
-    "label": "Efor, S.L",
+    "label": "Columbia",
     "genres": [
       "Jazz",
       "Vocal Jazz",
@@ -5900,7 +5900,7 @@
     "wikipedia": "The Velvet Rope",
     "cover": "https://coverartarchive.org/release-group/5bb501c6-2e78-393d-bcac-27d7d1b44a27/front-500",
     "coverSource": "caa",
-    "label": "EMI",
+    "label": "JDJ Entertainment",
     "genres": [
       "Contemporary R&B",
       "Pop",
@@ -5996,7 +5996,7 @@
     "wikipedia": "Sandinista!",
     "cover": "https://coverartarchive.org/release-group/ff729e76-b7c5-3877-bf7d-bbad4fde43cb/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Epic",
     "genres": [
       "Dub",
       "Rock",
@@ -6016,7 +6016,7 @@
     "wikipedia": "A Rush of Blood to the Head",
     "cover": "https://coverartarchive.org/release-group/120c786d-a3b2-3c19-b4ff-2b7b3b4435bf/front-500",
     "coverSource": "caa",
-    "label": "Parlophone",
+    "label": "Capitol Records",
     "genres": [
       "Post-Britpop",
       "Piano Rock",
@@ -6070,7 +6070,7 @@
     "wikipedia": "Live at Leeds",
     "cover": "https://coverartarchive.org/release-group/0ba3b960-9b4b-3191-bcc5-1e51169e5955/front-500",
     "coverSource": "caa",
-    "label": "Polydor",
+    "label": "Decca Records",
     "genres": [
       "Hard Rock",
       "Blues Rock"
@@ -6086,7 +6086,7 @@
     "wikipedia": "Modern Vampires of the City",
     "cover": "https://coverartarchive.org/release-group/eb143c5a-9a85-4bce-a78c-f7faf72c0169/front-500",
     "coverSource": "caa",
-    "label": "High Note Records",
+    "label": "XL Recordings",
     "genres": [
       "Indie Pop",
       "Chamber Pop",
@@ -6104,7 +6104,7 @@
     "wikipedia": "Endtroducing.....",
     "cover": "https://coverartarchive.org/release-group/4b2186f5-ff00-3227-ae11-783ba93e1089/front-500",
     "coverSource": "caa",
-    "label": "Marlboro Music",
+    "label": "FFRR",
     "genres": [
       "Instrumental Hip Hop",
       "Experimental Hip Hop",
@@ -6381,7 +6381,7 @@
     "wikipedia": "Funky Kingston",
     "cover": "https://coverartarchive.org/release-group/dc7f2fc9-19ff-33e9-aa0d-3c81f91ca633/front-500",
     "coverSource": "caa",
-    "label": "Dragon",
+    "label": "Island",
     "genres": [
       "Reggae",
       "Soul"
@@ -6457,7 +6457,7 @@
     "wikipedia": "Time (The Revelator)",
     "cover": "https://coverartarchive.org/release-group/4f9a9d35-b16d-3b7b-80d0-32b29683633f/front-500",
     "coverSource": "caa",
-    "label": "Stony Plain Records",
+    "label": "Acony Records",
     "genres": [
       "Americana",
       "Contemporary Folk",
@@ -6569,7 +6569,7 @@
     "wikipedia": "Germfree Adolescents",
     "cover": "https://coverartarchive.org/release-group/02c1c972-b5a1-3b8f-be3f-83dfb9373def/front-500",
     "coverSource": "caa",
-    "label": "EMI",
+    "label": "Caroline Blue Plate",
     "genres": [
       "Punk Rock",
       "New Wave",
@@ -6586,7 +6586,7 @@
     "wikipedia": "Black Sabbath (album)",
     "cover": "https://coverartarchive.org/release-group/826c9743-a3f0-3479-bf06-8df2e140ef1d/front-500",
     "coverSource": "caa",
-    "label": "Vertigo",
+    "label": "Warner Bros. Records",
     "genres": [
       "Heavy Metal",
       "Hard Rock",
@@ -6648,7 +6648,7 @@
     "wikipedia": "Sour (album)",
     "cover": "https://coverartarchive.org/release-group/2ae2e504-7116-4b4f-b632-9748bb18ccd2/front-500",
     "coverSource": "caa",
-    "label": "環球音樂",
+    "label": "Geffen",
     "genres": [
       "Pop",
       "Rock",
@@ -6684,7 +6684,7 @@
     "wikipedia": "One Nation Under a Groove",
     "cover": "https://coverartarchive.org/release-group/9d084107-b712-3599-ab62-ac76fe3756b5/front-500",
     "coverSource": "caa",
-    "label": "Melodi Plak",
+    "label": "Warner Bros. Records",
     "genres": [
       "P-Funk",
       "Funk Rock",
@@ -6777,7 +6777,7 @@
     "wikipedia": "Madvillainy",
     "cover": "https://coverartarchive.org/release-group/ab570ccb-b06b-3746-8147-4903163ba895/front-500",
     "coverSource": "caa",
-    "label": "[PIAS] Recordings",
+    "label": "Stones Throw Records",
     "genres": [
       "Abstract Hip Hop",
       "Jazz Rap",
@@ -6998,7 +6998,7 @@
     "wikipedia": "Fever to Tell",
     "cover": "https://coverartarchive.org/release-group/e8e2d824-dd32-3b24-9c7c-24619fbe86a9/front-500",
     "coverSource": "caa",
-    "label": "Modular Recordings",
+    "label": "Interscope Records",
     "genres": [
       "Indie Rock",
       "Rock",
@@ -7018,7 +7018,7 @@
     "wikipedia": "Run-D.M.C. (album)",
     "cover": "https://coverartarchive.org/release-group/eec6f4a7-b992-34df-8984-af0fe00550e0/front-500",
     "coverSource": "caa",
-    "label": "Fourth and Broadway Records",
+    "label": "Profile",
     "genres": [
       "Hip Hop",
       "Rap Rock",
@@ -7106,7 +7106,7 @@
     "wikipedia": "Mezzanine (album)",
     "cover": "https://coverartarchive.org/release-group/6f9f6899-c0d3-311d-ae87-a10ae6bc53a9/front-500",
     "coverSource": "caa",
-    "label": "Circa Records",
+    "label": "Virgin",
     "genres": [
       "Trip Hop",
       "Dub",
@@ -7125,7 +7125,7 @@
     "wikipedia": "The Kinks Are the Village Green Preservation Society",
     "cover": "https://coverartarchive.org/release-group/4516a30e-939c-3b2b-a8ea-f94ae418d3a6/front-500",
     "coverSource": "caa",
-    "label": "Pye Records",
+    "label": "Reprise Records",
     "genres": [
       "Pop Rock",
       "Baroque Pop",
@@ -7145,7 +7145,7 @@
     "wikipedia": "Rocket to Russia",
     "cover": "https://coverartarchive.org/release-group/dd959091-dba1-32b8-8159-0090959ce75b/front-500",
     "coverSource": "caa",
-    "label": "Philips",
+    "label": "Sire Records",
     "genres": [
       "Punk Rock",
       "Pop Punk"
@@ -7161,7 +7161,7 @@
     "wikipedia": "Donuts (album)",
     "cover": "https://coverartarchive.org/release-group/6b78c33a-64c4-3472-99e9-be45a392acb4/front-500",
     "coverSource": "caa",
-    "label": "Basement Digs",
+    "label": "Stones Throw Records",
     "genres": [
       "Instrumental Hip Hop",
       "Plunderphonics",
@@ -7180,7 +7180,7 @@
     "wikipedia": "In Rainbows",
     "cover": "https://coverartarchive.org/release-group/6e335887-60ba-38f0-95af-fae7774336bf/front-500",
     "coverSource": "caa",
-    "label": "XL Recordings",
+    "label": "TBD Records",
     "genres": [
       "Art Rock",
       "Alternative Rock",
@@ -7389,7 +7389,7 @@
     "wikipedia": "The Raincoats (album)",
     "cover": "https://coverartarchive.org/release-group/044a7a01-ab8f-4781-a4de-183718abb936/front-500",
     "coverSource": "caa",
-    "label": "Rough Trade",
+    "label": "Geffen",
     "genres": [
       "Rock",
       "Post-Punk",
@@ -7407,7 +7407,7 @@
     "wikipedia": "Brian Wilson Presents Smile",
     "cover": "https://coverartarchive.org/release-group/7eea3a40-7c24-34f9-aa48-958edb5145c5/front-500",
     "coverSource": "caa",
-    "label": "Nonesuch",
+    "label": "Rhino",
     "genres": [
       "Pop",
       "Chamber Pop",
@@ -7576,7 +7576,7 @@
     "wikipedia": "Ace of Spades (Motörhead album)",
     "cover": "https://coverartarchive.org/release-group/51d51de2-0312-4798-8529-bed2ae2581c6/front-500",
     "coverSource": "caa",
-    "label": "Bronze",
+    "label": "Profile",
     "genres": [
       "Heavy Metal",
       "Hard Rock",
@@ -7757,7 +7757,7 @@
     "wikipedia": "Brothers in Arms (album)",
     "cover": "https://coverartarchive.org/release-group/b02f651e-32a1-30ae-bc23-070b59170278/front-500",
     "coverSource": "caa",
-    "label": "Vertigo",
+    "label": "Warner Bros. Records",
     "genres": [
       "Pop Rock",
       "Blues Rock",
@@ -7831,7 +7831,7 @@
     "wikipedia": "Let's Get It On",
     "cover": "https://coverartarchive.org/release-group/120c822e-3cd2-3652-975c-d687256a7931/front-500",
     "coverSource": "caa",
-    "label": "Tamla Motown",
+    "label": "Tamla",
     "genres": [
       "Smooth Soul",
       "Philly Soul",
@@ -7868,7 +7868,7 @@
     "wikipedia": "Odelay",
     "cover": "https://coverartarchive.org/release-group/df0bfd42-78a9-40c3-a45f-a12e10d446f8/front-500",
     "coverSource": "caa",
-    "label": "MCA Victor, Inc.",
+    "label": "DGC Records",
     "genres": [
       "Alternative Rock",
       "Neo-Psychedelia",
@@ -7889,7 +7889,7 @@
     "wikipedia": "Paul Simon (album)",
     "cover": "https://coverartarchive.org/release-group/602d0c54-2901-3469-a683-a5a50f3e5260/front-500",
     "coverSource": "caa",
-    "label": "CBS",
+    "label": "Columbia",
     "genres": [
       "Singer-Songwriter",
       "Folk Rock",
@@ -7928,7 +7928,7 @@
     "wikipedia": "Call Me (Al Green album)",
     "cover": "https://coverartarchive.org/release-group/edafb37c-f392-3765-9dbd-80616dcb2ad7/front-500",
     "coverSource": "caa",
-    "label": "Fat Possum Records",
+    "label": "Hi Records",
     "genres": [
       "Southern Soul",
       "Smooth Soul"
@@ -7944,7 +7944,7 @@
     "wikipedia": "New Day Rising",
     "cover": "https://coverartarchive.org/release-group/5ae570d2-65c1-3da5-9a1b-dbb98ca7c3d2/front-500",
     "coverSource": "caa",
-    "label": "Fringe Product",
+    "label": "SST Records",
     "genres": [
       "Post-Hardcore",
       "Alternative Rock",
@@ -7965,7 +7965,7 @@
     "wikipedia": "Reach Out (Four Tops album)",
     "cover": "https://coverartarchive.org/release-group/6fdc3cfa-7bac-3b19-aa87-94947ef40ffa/front-500",
     "coverSource": "caa",
-    "label": "Tamla Motown",
+    "label": "Motown",
     "genres": [
       "Motown Sound",
       "Baroque Pop",
@@ -8061,7 +8061,7 @@
     "wikipedia": "Crooked Rain, Crooked Rain",
     "cover": "https://coverartarchive.org/release-group/4f348977-6f44-39f9-b243-071927ecc6a4/front-500",
     "coverSource": "caa",
-    "label": "Fellaheen",
+    "label": "Capitol Records",
     "genres": [
       "Indie Rock",
       "Slacker Rock",
@@ -8078,7 +8078,7 @@
     "wikipedia": "Actually",
     "cover": "https://coverartarchive.org/release-group/6de9a233-13dd-30b5-ad30-61c5814774c5/front-500",
     "coverSource": "caa",
-    "label": "Parlophone",
+    "label": "EMI",
     "genres": [
       "Synthpop",
       "Dance-Pop",
@@ -8113,7 +8113,7 @@
     "wikipedia": "Demon Days",
     "cover": "https://coverartarchive.org/release-group/f959a46a-a136-3134-9412-6572b23fad95/front-500",
     "coverSource": "caa",
-    "label": "Parlophone",
+    "label": "Warner Records",
     "genres": [
       "Art Pop",
       "Alternative Rock",
@@ -8135,7 +8135,7 @@
     "wikipedia": "Parklife",
     "cover": "https://coverartarchive.org/release-group/67461c8e-d864-3910-9bf4-39e44357aac9/front-500",
     "coverSource": "caa",
-    "label": "Food Records",
+    "label": "Food",
     "genres": [
       "Britpop",
       "New Wave"
@@ -8184,7 +8184,7 @@
     "wikipedia": "Blackout (Britney Spears album)",
     "cover": "https://coverartarchive.org/release-group/0b8e14e1-d44d-3770-8617-5c6137a444a8/front-500",
     "coverSource": "caa",
-    "label": "Sony BMG Music Entertainment",
+    "label": "Jive",
     "genres": [
       "Electropop",
       "Dance-Pop",
@@ -8203,7 +8203,7 @@
     "wikipedia": "Beauty Behind the Madness",
     "cover": "https://coverartarchive.org/release-group/a85b8aff-fcbc-4431-95ba-d8c20bbfb77e/front-500",
     "coverSource": "caa",
-    "label": "Universal Music Romania & Bulgaria",
+    "label": "Republic Records",
     "genres": [
       "Alternative R&B",
       "Contemporary R&B",
@@ -8331,7 +8331,7 @@
     "wikipedia": "Elephant (album)",
     "cover": "https://coverartarchive.org/release-group/d85b9684-4277-3565-b89b-115c8b4b7fd3/front-500",
     "coverSource": "caa",
-    "label": "XL Recordings",
+    "label": "Third Man Records",
     "genres": [
       "Garage Rock Revival",
       "Alternative Rock",
@@ -8403,7 +8403,7 @@
     "wikipedia": "Pretty Hate Machine",
     "cover": "https://coverartarchive.org/release-group/fcb872a2-7ef9-3ed0-bd4a-7c55c78179b6/front-500",
     "coverSource": "caa",
-    "label": "Island",
+    "label": "TVT Records",
     "genres": [
       "Industrial Rock",
       "Electro-Industrial",
@@ -8532,7 +8532,7 @@
     "wikipedia": "Melodrama (Lorde album)",
     "cover": "https://coverartarchive.org/release-group/668e80e0-b35e-4471-9788-0a3d797fe42c/front-500",
     "coverSource": "caa",
-    "label": "Universal Music",
+    "label": "Lava",
     "genres": [
       "Alt-Pop",
       "Synthpop",
@@ -8638,7 +8638,7 @@
     "wikipedia": "Red (Black Uhuru album)",
     "cover": "https://coverartarchive.org/release-group/8b23e15c-c1bf-38c6-94d8-0208da2a6519/front-500",
     "coverSource": "caa",
-    "label": "Island",
+    "label": "Mango Records",
     "genres": [
       "Reggae",
       "Dub",
@@ -8729,7 +8729,7 @@
     "wikipedia": "Surrealistic Pillow",
     "cover": "https://coverartarchive.org/release-group/e6440cd2-5e8e-367d-bc49-cc042b5ef524/front-500",
     "coverSource": "caa",
-    "label": "Victor",
+    "label": "RCA Victor",
     "genres": [
       "Psychedelic Rock",
       "Folk Rock",
@@ -8747,7 +8747,7 @@
     "wikipedia": "Ctrl (SZA album)",
     "cover": "https://coverartarchive.org/release-group/8f892c1b-0709-4cf4-9711-493892a9eb9b/front-500",
     "coverSource": "caa",
-    "label": "RCA",
+    "label": "Top Dawg Entertainment",
     "genres": [
       "Alternative R&B",
       "Neo-Soul",
@@ -8766,7 +8766,7 @@
     "wikipedia": "Barrio Fino",
     "cover": "https://coverartarchive.org/release-group/5fa20be8-ea07-31bd-a915-f12a3ab8495e/front-500",
     "coverSource": "caa",
-    "label": "El Cartel Records",
+    "label": "VI Music",
     "genres": [
       "Reggaeton",
       "Hip Hop",
@@ -8854,7 +8854,7 @@
     "wikipedia": "Something Else by the Kinks",
     "cover": "https://coverartarchive.org/release-group/ab0ea2d3-a273-3d7f-855b-f9930a1395cf/front-500",
     "coverSource": "caa",
-    "label": "Pye Records",
+    "label": "Reprise Records",
     "genres": [
       "Pop Rock",
       "Baroque Pop",
@@ -8875,7 +8875,7 @@
     "wikipedia": "Amor Prohibido",
     "cover": "https://coverartarchive.org/release-group/bc5e0495-4db9-3dae-9883-104d5df6b2cc/front-500",
     "coverSource": "caa",
-    "label": "Capitol Records",
+    "label": "EMI Latin",
     "genres": [
       "Latin",
       "Cumbia",
@@ -8912,7 +8912,7 @@
     "wikipedia": "If You're Feeling Sinister",
     "cover": "https://coverartarchive.org/release-group/66be5deb-75d5-3737-9037-1c745891d3ec/front-500",
     "coverSource": "caa",
-    "label": "Spunk!",
+    "label": "The Enclave",
     "genres": [
       "Chamber Pop",
       "Twee Pop",
@@ -9001,7 +9001,7 @@
     "wikipedia": "Continuum (John Mayer album)",
     "cover": "https://coverartarchive.org/release-group/21e886f7-db66-3103-beb4-da9323adddc7/front-500",
     "coverSource": "caa",
-    "label": "Columbia",
+    "label": "Aware Records",
     "genres": [
       "Alternative Rock",
       "Blues",
@@ -9188,7 +9188,7 @@
     "wikipedia": "Dónde Están los Ladrones?",
     "cover": "https://coverartarchive.org/release-group/3197ee5d-696e-374f-8df3-042f1c0fd3a5/front-500",
     "coverSource": "caa",
-    "label": "Columbia",
+    "label": "Sony Latin",
     "genres": [
       "Latin",
       "Latin Pop",
@@ -9223,7 +9223,7 @@
     "wikipedia": "Suicide (1977 album)",
     "cover": "https://coverartarchive.org/release-group/702d4a53-9f00-3f57-a723-e5e267518454/front-500",
     "coverSource": "caa",
-    "label": "Bronze",
+    "label": "Red Star Records",
     "genres": [
       "Synth Punk",
       "Minimal Synth",
@@ -9999,7 +9999,7 @@
     "cover": "https://coverartarchive.org/release-group/e1133463-eef2-4d8f-a3c9-178fcf314a2e/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Canvasback"
+    "label": "Transgressive Records"
   },
   {
     "id": "4e554943-96d5-423c-88ac-8d4ae03ce014",
@@ -10161,7 +10161,7 @@
     "cover": "https://coverartarchive.org/release-group/dbef3d1e-5a5d-4571-b5b2-c5197f3436c4/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "John Legend Music"
+    "label": "Republic Records"
   },
   {
     "id": "4bfe0502-0f63-4167-8a78-bafc82865647",
@@ -10774,7 +10774,7 @@
     "cover": "https://coverartarchive.org/release-group/54be6365-1bc0-4825-b87e-505a2b48fade/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "EMI",
+    "label": "Modular Recordings",
     "genres": [
       "Broken Transmission",
       "Chillwave",
@@ -10946,7 +10946,7 @@
     "cover": "https://coverartarchive.org/release-group/6f1ee284-6a92-3840-8511-cf3e446f7ea2/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Polydor",
+    "label": "Capitol Records",
     "genres": [
       "Pop Rock",
       "Rock"
@@ -11053,7 +11053,7 @@
     "cover": "https://coverartarchive.org/release-group/32984f66-0224-4ab3-bd77-9f6bc3dfd33f/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Loose",
+    "label": "High Top Mountain Records",
     "genres": [
       "Outlaw Country",
       "Cosmic Country",
