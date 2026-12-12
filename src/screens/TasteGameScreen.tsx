@@ -25,8 +25,10 @@ interface Props {
 }
 
 const seedOf = (a: CatalogAlbum): AlbumSeed => ({ id: a.id, title: a.title, artist: a.artist, cover: a.cover });
-// Long enough for the picked cover to move forward and the other to be swiped away before the next pair.
-const NEXT_PAIR_MS = 640;
+// After a pick the other cover is swiped away and the chosen one comes to the middle, bigger, and stays
+// there for a couple of seconds (long enough to read it, or add it to your collection) before the next pair.
+const HOLD_MS = 2000;
+const NEXT_PAIR_MS = 640 + HOLD_MS;
 const promptKey = (uid: string) => `taste-game-prompt:${uid}`;
 
 export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
@@ -207,10 +209,10 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
                 })}
               </View>
 
-              <TouchableOpacity style={s.outlineBtn} onPress={() => next(pair.map(a => a.id))} disabled={!!chosen} accessibilityRole="button">
+              <TouchableOpacity style={[s.outlineBtn, !!chosen && { opacity: 0 }]} onPress={() => next(pair.map(a => a.id))} disabled={!!chosen} accessibilityRole="button">
                 <Text style={s.outlineText}>TWO NEW ALBUMS</Text>
               </TouchableOpacity>
-              <Text style={s.counter}>
+              <Text style={[s.counter, !!chosen && { opacity: 0 }]}>
                 {count === 0 ? 'Tap a cover to pick it.'
                   : count < MIN_PICKS_FOR_TASTE ? `${count} pick${count === 1 ? '' : 's'}. ${MIN_PICKS_FOR_TASTE - count} more and you can see your taste.`
                   : `${count} picks so far.`}
@@ -273,18 +275,21 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   );
 }
 
-// One of the two covers. It slides in when the pair appears; the one you pick comes forward, the other
-// is swiped off its own side of the screen. With "reduce motion" on, they only fade.
+// One of the two covers. It slides in when the pair appears; the one you pick moves to the middle and
+// grows, the other is swiped off its own side of the screen. With "reduce motion" on, they only fade.
 const OFFSCREEN = Dimensions.get('window').width;
+const COL_W = (OFFSCREEN - 40 - 16) / 2;   // the screen's 20pt margins and the 16pt gap between the covers
+const WIN_SCALE = 1.6;
 function PairCard({ side, role, reduceMotion, children }: { side: 0 | 1; role: 'idle' | 'won' | 'lost'; reduceMotion: boolean; children: React.ReactNode }) {
   const enter = useRef(new Animated.Value(0)).current;   // 0 just arrived, 1 settled
   const pop = useRef(new Animated.Value(0)).current;     // the pick coming forward
   const out = useRef(new Animated.Value(0)).current;     // the other one leaving
+  const [height, setHeight] = useState(0);
   useEffect(() => {
     Animated.timing(enter, { toValue: 1, duration: reduceMotion ? 120 : 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, []);
   useEffect(() => {
-    if (role === 'won') Animated.timing(pop, { toValue: 1, duration: reduceMotion ? 0 : 260, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }).start();
+    if (role === 'won') Animated.timing(pop, { toValue: 1, duration: reduceMotion ? 0 : 480, easing: Easing.out(Easing.back(1.1)), useNativeDriver: true }).start();
     if (role === 'lost') Animated.timing(out, { toValue: 1, duration: reduceMotion ? 200 : 340, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
   }, [role]);
   const dir = side === 0 ? -1 : 1;
@@ -293,15 +298,16 @@ function PairCard({ side, role, reduceMotion, children }: { side: 0 | 1; role: '
     enter.interpolate({ inputRange: [0, 1], outputRange: [dir * 40 * m, 0] }),
     Animated.add(
       out.interpolate({ inputRange: [0, 1], outputRange: [0, dir * OFFSCREEN * m] }),
-      pop.interpolate({ inputRange: [0, 1], outputRange: [0, -dir * 10 * m] }),
+      pop.interpolate({ inputRange: [0, 1], outputRange: [0, -dir * ((COL_W + 16) / 2) * m] }),
     ),
   );
   const scale = Animated.multiply(
-    pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + 0.07 * m] }),
+    pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + (WIN_SCALE - 1) * m] }),
     out.interpolate({ inputRange: [0, 1], outputRange: [1, 1 - 0.1 * m] }),
   );
   return (
     <Animated.View
+      onLayout={e => setHeight(e.nativeEvent.layout.height)}
       style={[
         s.col,
         {
@@ -309,7 +315,8 @@ function PairCard({ side, role, reduceMotion, children }: { side: 0 | 1; role: '
           opacity: Animated.multiply(enter, out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
           transform: [
             { translateX },
-            { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [0, -6 * m] }) },
+            // grows downward: its top edge stays put, so it doesn't cover the question above
+            { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [0, ((WIN_SCALE - 1) * height / 2) * m] }) },
             { rotate: out.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${dir * 14 * m}deg`] }) },
             { scale },
           ],
