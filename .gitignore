@@ -64,6 +64,7 @@ scripts/catalog/.editor-state.json
 tests/.build-search/
 tests/.build-mentions/
 tests/.build-taste/
+tests/.build-adventure/
 scripts/catalog/.bulk-cache.json
 scripts/catalog/bulk-review.csv
 scripts/catalog/.genres-cache.json
