@@ -137,6 +137,8 @@ export default function AppNavigator() {
   const [browseWeek, setBrowseWeek] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  // Taste. Maker. was opened from the profile (so it opens on your taste and goes back there).
+  const [tasteFromProfile, setTasteFromProfile] = useState(false);
   const [viewing, setViewing] = useState<{ uid: string; fallbackName?: string } | null>(null);
   const [finishSheet, setFinishSheet] = useState(false);
   // An album page open on top of whatever you were looking at (a profile, a search); back returns there.
@@ -311,6 +313,13 @@ export default function AppNavigator() {
           setActiveTab('connect');
           setCornersView('detail');
         }}
+        onOpenTaste={() => {
+          // Opens on the page about your taste; back returns here.
+          setProfileOpen(false);
+          setTasteFromProfile(true);
+          setActiveTab('discover');
+          setBrowseView('taste');
+        }}
       />
     );
   }
@@ -469,7 +478,17 @@ export default function AppNavigator() {
       return <MethodologyScreen onBack={() => setBrowseView('list')} />;
     }
     if (browseView === 'taste') {
-      return <TasteGameScreen uid={uid} onBack={() => setBrowseView('list')} onOpenAlbum={setAlbum} />;
+      return (
+        <TasteGameScreen
+          uid={uid}
+          startOn={tasteFromProfile ? 'taste' : 'play'}
+          onBack={() => {
+            setBrowseView('list');
+            if (tasteFromProfile) { setTasteFromProfile(false); setProfileOpen(true); }
+          }}
+          onOpenAlbum={setAlbum}
+        />
+      );
     }
     return (
       <BrowseScreen
@@ -481,7 +500,7 @@ export default function AppNavigator() {
         onOpenMethodology={() => setBrowseView('methodology')}
         onOpenSaved={() => setBrowseView('saved')}
         onOpenSearch={() => setBrowseView('search')}
-        onOpenTaste={() => setBrowseView('taste')}
+        onOpenTaste={() => { setTasteFromProfile(false); setBrowseView('taste'); }}
         week={browseWeek}
         onChangeWeek={setBrowseWeek}
       />

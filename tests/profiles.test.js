@@ -489,7 +489,11 @@ test('taste game: "that\'s not me" lists are saved with the picks, add and remov
   // A pick afterwards keeps them.
   await assertSucceeds(setDoc(picks(A), { picks: { x: [1030, 2, 0] }, updatedAt: 5 }, { merge: true }));
   assert.deepEqual((await assertSucceeds(getDoc(picks(A)))).data().hidden.eras, ['1990s']);
-  // Only these four lists, as lists, at most 100 names each; nobody else can write them.
+  // Albums dismissed from the suggestions go in the same place, up to 300.
+  await assertSucceeds(setDoc(picks(A), { hidden: { albums: arrayUnion('album-1') }, updatedAt: 5 }, { merge: true }));
+  await assertSucceeds(setDoc(picks(A), { hidden: { albums: Array.from({ length: 300 }, (_, i) => `a${i}`) }, updatedAt: 5 }, { merge: true }));
+  await assertFails(setDoc(picks(A), { hidden: { albums: Array.from({ length: 301 }, (_, i) => `a${i}`) }, updatedAt: 5 }, { merge: true }));
+  // Only these five lists, as lists, at most 100 names each (300 albums); nobody else can write them.
   await assertFails(setDoc(picks(A), { hidden: { moods: ['sad'] }, updatedAt: 6 }, { merge: true }));
   await assertFails(setDoc(picks(A), { hidden: { genres: 'Folk' }, updatedAt: 6 }, { merge: true }));
   await assertFails(setDoc(picks(A), { hidden: { genres: Array.from({ length: 101 }, (_, i) => `g${i}`) }, updatedAt: 6 }, { merge: true }));

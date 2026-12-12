@@ -17,11 +17,14 @@ import {
   Hidden, HiddenKind, Lean, MIN_PICKS_FOR_TASTE, NO_HIDDEN, TastePicks, adventureOf, applyPick, choosePair, choosePrompt, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
 } from '../utils/tasteGame';
 import { ArtistList, makeAdventure } from '../utils/adventure';
+import { MIN_PICKS_FOR_SUGGESTIONS, enoughForSuggestions, suggest } from '../utils/recommend';
 import topArtists from '../data/topArtists.json';
 import type { AlbumSeed } from './CatalogAlbumScreen';
 
 interface Props {
   uid: string;
+  // Which side opens first: the game, or the page about your taste (from the profile).
+  startOn?: 'play' | 'taste';
   onBack: () => void;
   onOpenAlbum: (album: AlbumSeed) => void;
 }
@@ -34,8 +37,8 @@ const NEXT_PAIR_MS = 640 + HOLD_MS;
 const promptKey = (uid: string) => `taste-game-prompt:${uid}`;
 const deepKey = (uid: string) => `taste-game-deep:${uid}`;
 
-export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
-  const [view, setView] = useState<'play' | 'taste'>('play');
+export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenAlbum }: Props) {
+  const [view, setView] = useState<'play' | 'taste'>(startOn);
   const [catalog, setCatalog] = useState<CatalogAlbum[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [picks, setPicks] = useState<TastePicks | null>(null);
@@ -145,6 +148,17 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   // How mainstream or adventurous your picks are (utils/adventure.ts).
   const score = useMemo(() => (catalog ? makeAdventure(catalog, topArtists as ArtistList) : null), [catalog]);
   const adventure = useMemo(() => (catalog && picks && score ? adventureOf(catalog, picks, score) : null), [catalog, picks, score]);
+
+  // Albums to suggest, once there are enough picks. Albums you already own are left out as of when the page
+  // opened (so adding one from the list doesn't make it vanish).
+  const ownedWhenOpened = useMemo(() => owned, [view, collection === undefined]);
+  const suggestions = useMemo(
+    () => (view === 'taste' && catalog && picks && score && enoughForSuggestions(picks)
+      ? suggest(catalog, picks, { hidden, owned: ownedWhenOpened, dismissed: new Set(hidden.albums), adventure, score })
+      : []),
+    [view, catalog, picks, score, hidden, ownedWhenOpened, adventure],
+  );
+  const notForMe = (albumId: string) => takeOff('albums', albumId);
 
   const takeOff = (kind: HiddenKind, name: string) =>
     hideTaste(db, uid, kind, name).catch(() => Alert.alert("Couldn't remove that", 'Check your connection and try again.'));
@@ -298,6 +312,28 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
                   ) : null}
                 </>
               ) : null}
+
+              <Text style={[s.sectionLabel, { marginTop: 32 }]}>ALBUMS YOU'D PROBABLY LIKE</Text>
+              {!enoughForSuggestions(picks ?? {}) ? (
+                <Text style={s.empty}>Make {MIN_PICKS_FOR_SUGGESTIONS - summary.picks} more pick{MIN_PICKS_FOR_SUGGESTIONS - summary.picks === 1 ? '' : 's'} and we'll start suggesting albums.</Text>
+              ) : suggestions.length === 0 ? (
+                <Text style={s.empty}>Nothing to suggest yet. A few more picks will give us something to go on.</Text>
+              ) : suggestions.map(sg => (
+                <TouchableOpacity key={sg.album.id} style={s.topRow} onPress={() => onOpenAlbum(seedOf(sg.album))} activeOpacity={0.75} accessibilityRole="button">
+                  {sg.album.cover ? <Image source={{ uri: sg.album.cover }} style={s.topCover} /> : <View style={[s.topCover, s.coverBlank]} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.albumTitle} numberOfLines={1}>{sg.album.title}</Text>
+                    <Text style={s.albumMeta} numberOfLines={1}>{sg.album.artist}{sg.album.year ? ` · ${sg.album.year}` : ''}</Text>
+                    <Text style={s.topPicked} numberOfLines={2}>{sg.because}</Text>
+                    <TouchableOpacity onPress={() => notForMe(sg.album.id)} hitSlop={hit} style={s.notForMe} accessibilityRole="button" accessibilityLabel={`Not for me: ${sg.album.title}`}>
+                      <Text style={s.notForMeText}>NOT FOR ME</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <TouchableOpacity onPress={() => toggleOwned(sg.album)} hitSlop={hit} accessibilityRole="button" accessibilityLabel={owned.has(sg.album.id) ? `Remove ${sg.album.title} from your collection` : `Add ${sg.album.title} to your collection`}>
+                    <Ionicons name={owned.has(sg.album.id) ? 'heart' : 'heart-outline'} size={22} color={Colors.rust} />
+                  </TouchableOpacity>
+                </TouchableOpacity>
+              ))}
 
               <Text style={[s.sectionLabel, { marginTop: 32 }]}>YOUR TOP ALBUMS</Text>
               {summary.top.map((t, i) => (
@@ -497,6 +533,8 @@ const s = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   topRank: { width: 20, fontFamily: Font.label, fontSize: 14, color: Colors.mutedText, textAlign: 'right' },
   topCover: { width: 56, height: 56, backgroundColor: Colors.darkBrown },
+  notForMe: { alignSelf: 'flex-start', marginTop: 6 },
+  notForMeText: { fontFamily: Font.label, fontSize: 11, color: Colors.mutedText, letterSpacing: 1 },
   topPicked: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 0.5, marginTop: 3 },
   barRow: { marginBottom: 14 },
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },

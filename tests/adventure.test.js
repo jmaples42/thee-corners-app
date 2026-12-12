@@ -6,9 +6,10 @@ const { execSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const out = path.join(__dirname, '.build-adventure');
-execSync(`npx tsc src/utils/adventure.ts src/utils/tasteGame.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`, { cwd: root, stdio: 'pipe' });
+execSync(`npx tsc src/utils/adventure.ts src/utils/tasteGame.ts src/utils/recommend.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`, { cwd: root, stdio: 'pipe' });
 const { normalizeArtist, artistRanker, makeAdventure } = require(path.join(out, 'adventure.js'));
-const { adventureOf } = require(path.join(out, 'tasteGame.js'));
+const { adventureOf, NO_HIDDEN } = require(path.join(out, 'tasteGame.js'));
+const { suggest, enoughForSuggestions, MIN_PICKS_FOR_SUGGESTIONS } = require(path.join(out, 'recommend.js'));
 
 const LIST = [['Taylor Swift', 3], ['Coldplay', 37], ['U2', 276], ['Beyoncé', 12], ['The Weeknd', 4]];
 
@@ -74,4 +75,77 @@ test('an even mix lands in the middle and is called a bit of both', () => {
   const r = adventureOf(catalog, mixed, score);
   assert.ok(Math.abs(r.position - 0.5) < 0.01);
   assert.equal(r.label, 'A bit of both');
+});
+
+// ── albums you'd probably like ─────────────────────────────────────────────────────────────────
+const rec = (id, artist, year, genres, rank, title) => ({ id, artist, year, genres, rank, title: title || id.toUpperCase() });
+const SUGGEST_CATALOG = [
+  // what the person has picked: post-punk wins, pop rock loses
+  rec('p1', 'Wire', 1979, ['Post-Punk', 'Art Punk'], 10), rec('p2', 'Gang of Four', 1979, ['Post-Punk'], 11),
+  rec('r1', 'Coldplay', 2002, ['Pop Rock'], 12), rec('r2', 'U2', 1987, ['Pop Rock'], 13),
+  // candidates
+  rec('c1', 'Bauhaus', 1981, ['Gothic Rock', 'Post-Punk'], 20), rec('c2', 'The Fall', 1979, ['Art Punk', 'Post-Punk'], 30),
+  rec('c3', 'Magazine', 1980, ['Post-Punk'], 40), rec('c4', 'Joy Division', 1979, ['Post-Punk'], 50),
+  rec('c5', 'Maroon 5', 2002, ['Pop Rock'], 5), rec('c6', 'Wire', 1978, ['Post-Punk'], 60, 'Chairs Missing'),
+  rec('c7', 'Cabaret Voltaire', 1980, ['Experimental Rock', 'Post-Punk'], 70, 'Live at the Roxy'),
+  rec('c8', 'Polka Kings', 1975, ['Polka'], 1), rec('c9', 'Wire', 1977, ['Post-Punk'], 80, 'Pink Flag'),
+  rec('c10', 'The Cure', 1980, ['Post-Punk'], 90), rec('c11', 'Siouxsie', 1981, ['Post-Punk'], 95),
+];
+const SUGGEST_PICKS = { p1: [1100, 6, 0], p2: [1090, 5, 0], r1: [900, 0, 5], r2: [910, 0, 4] };
+const suggestOpts = (extra = {}) => ({ hidden: NO_HIDDEN, owned: new Set(), dismissed: new Set(), adventure: null, score: () => 0.5, ...extra });
+
+test('suggestions follow what you pick: post-punk in, pop rock and polka out, nothing you have already met', () => {
+  const ids = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts()).map(s => s.album.id);
+  assert.ok(ids.includes('c1') && ids.includes('c2') && ids.includes('c3'));
+  assert.ok(!ids.includes('c5'), 'pop rock is what you pass over');
+  assert.ok(!ids.includes('c8'), 'a genre you have not met says nothing');
+  for (const id of ['p1', 'p2', 'r1', 'r2']) assert.ok(!ids.includes(id), `${id} was already picked between`);
+});
+
+test('one album per artist, and a few per genre', () => {
+  const out = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20 }));
+  const artists = out.map(s => s.album.artist);
+  assert.equal(new Set(artists).size, artists.length, 'no artist twice');
+  const primary = {};
+  for (const s of out) primary[s.album.genres[0]] = (primary[s.album.genres[0]] || 0) + 1;
+  assert.ok(Math.max(...Object.values(primary)) <= 3, JSON.stringify(primary));
+});
+
+test('owned, dismissed, and hidden things never come back', () => {
+  const base = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20 })).map(s => s.album.id);
+  assert.ok(base.includes('c1'), base.join());
+  assert.ok(!suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20, owned: new Set(['c1']) })).some(s => s.album.id === 'c1'));
+  assert.ok(!suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20, dismissed: new Set(['c1']) })).some(s => s.album.id === 'c1'));
+  const noGenre = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20, hidden: { ...NO_HIDDEN, genres: ['Post-Punk'] } }));
+  assert.ok(noGenre.every(s => s.album.genres[0] !== 'Post-Punk'));
+  const noEra = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20, hidden: { ...NO_HIDDEN, eras: ['1980s'] } }));
+  assert.ok(!noEra.some(s => s.album.id === 'c1'));
+  const noArtist = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20, hidden: { ...NO_HIDDEN, artists: ['Bauhaus'] } }));
+  assert.ok(!noArtist.some(s => s.album.artist === 'Bauhaus'));
+});
+
+test('each suggestion says why, and an artist you keep picking is named with the real numbers', () => {
+  const s = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20 }));
+  assert.equal(s.find(x => x.album.id === 'c1').because, 'Because you keep picking Post-Punk.');
+  // Wire won 6 of 6 across p1; another Wire album is suggested on that evidence once it has come up twice.
+  const twice = { ...SUGGEST_PICKS, p1: [1100, 6, 0] };
+  const wire = suggest(SUGGEST_CATALOG, twice, suggestOpts({ take: 20 })).find(x => x.album.id === 'c6');
+  assert.equal(wire.because, 'You picked Wire 6 of 6 times.');
+  assert.ok(s.every(x => x.because.length > 0));
+});
+
+test('an artist seen once does not count as a favourite; live albums rank below studio ones', () => {
+  const once = { p1: [1016, 1, 0], r1: [984, 0, 1] };
+  const s = suggest(SUGGEST_CATALOG, once, suggestOpts({ take: 20 }));
+  assert.ok(!s.some(x => /You picked/.test(x.because)));
+  const full = suggest(SUGGEST_CATALOG, SUGGEST_PICKS, suggestOpts({ take: 20 }));
+  const live = full.findIndex(x => x.album.id === 'c7'), studio = full.findIndex(x => x.album.id === 'c3');
+  assert.ok(studio >= 0 && (live === -1 || studio < live));
+});
+
+test('no picks, or picks that lean nowhere, give no suggestions; the minimum is 20 picks', () => {
+  assert.deepEqual(suggest(SUGGEST_CATALOG, {}, suggestOpts()), []);
+  assert.equal(MIN_PICKS_FOR_SUGGESTIONS, 20);
+  assert.equal(enoughForSuggestions({ a: [1000, 12, 20], b: [1000, 7, 3] }), false);   // 19 picks (a pick is one win)
+  assert.equal(enoughForSuggestions({ a: [1000, 12, 20], b: [1000, 8, 3] }), true);
 });

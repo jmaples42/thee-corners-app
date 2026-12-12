@@ -3,6 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView,
   KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Linking,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor, avatarSymbol } from '../theme/avatar';
@@ -50,9 +51,11 @@ interface Props {
   onOpenAlbum: (album: AlbumSeed) => void;
   // Open a corner's chat (from a mention).
   onOpenCorner: (corner: Corner) => void;
+  // Open Taste. Maker. on the page about your taste.
+  onOpenTaste: () => void;
 }
 
-export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum, onOpenCorner }: Props) {
+export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum, onOpenCorner, onOpenTaste }: Props) {
   // 'handle' opens from view or edit and returns there, so an edit in progress is kept.
   const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
   const handleFrom = useRef<'view' | 'edit'>('view');
@@ -342,6 +345,14 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
           </View>
         ) : null}
 
+        <TouchableOpacity style={s.tasteLink} onPress={onOpenTaste} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Your Taste Maker: what you keep picking, and albums you'd probably like">
+          <View style={{ flex: 1 }}>
+            <Text style={s.tasteLinkKicker}>TASTE. MAKER.</Text>
+            <Text style={s.tasteLinkTitle}>Your Taste Maker</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.rust} />
+        </TouchableOpacity>
+
         <SectionHeader label="FAVORITE ARTISTS" />
         <FavoriteArtists artists={favorites} editable onSlotPress={onFavoriteSlot} />
         {favorites.length === 0 ? (
@@ -504,6 +515,12 @@ const s = StyleSheet.create({
   pill: { borderWidth: 1, borderColor: Colors.olive, paddingHorizontal: 8, paddingVertical: 3 },
   pillText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
 
+  tasteLink: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.cardBg, borderWidth: 1, borderColor: Colors.border,
+    paddingVertical: 14, paddingHorizontal: 16, marginBottom: 28,
+  },
+  tasteLinkKicker: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 1 },
+  tasteLinkTitle: { fontFamily: Font.display, fontSize: 18, color: Colors.cream, marginTop: 3 },
   nudge: { backgroundColor: Colors.cardBg, borderLeftWidth: 3, borderLeftColor: Colors.rust, padding: 16, marginBottom: 28 },
   nudgeTitle: { fontFamily: Font.display, fontSize: 18, color: Colors.cream, marginBottom: 4 },
   nudgeBody: { fontFamily: Font.body, fontSize: 15, lineHeight: 21, color: Colors.mutedText, marginBottom: 12 },

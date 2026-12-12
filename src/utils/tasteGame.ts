@@ -19,6 +19,7 @@ export interface GameAlbum {
   cover?: string;
   label?: string;
   genres?: string[];
+  hidden?: boolean;
 }
 
 // The game draws from the first 1,000 albums in the catalog's own order (the Rolling Stone 500, then the
@@ -155,9 +156,9 @@ export function choosePair<T extends GameAlbum>(
 
 // Things a person has taken off their taste page ("that's not me"), by kind. Saved with their picks;
 // the page leaves them out and the next-best take their place.
-export interface Hidden { genres: string[]; eras: string[]; artists: string[]; labels: string[] }
+export interface Hidden { genres: string[]; eras: string[]; artists: string[]; labels: string[]; albums: string[] }
 export type HiddenKind = keyof Hidden;
-export const NO_HIDDEN: Hidden = { genres: [], eras: [], artists: [], labels: [] };
+export const NO_HIDDEN: Hidden = { genres: [], eras: [], artists: [], labels: [], albums: [] };
 
 // How often albums from a group (a genre, a decade, an artist, a label) won when they came up.
 export interface Lean { name: string; winRate: number; appearances: number; wins: number }

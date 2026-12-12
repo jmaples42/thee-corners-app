@@ -20,7 +20,7 @@ export function subscribeToTaste(
       const h = (data?.hidden ?? {}) as Partial<Hidden>;
       const list = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
       onPicks((data?.picks as TastePicks) ?? {}, {
-        genres: list(h.genres), eras: list(h.eras), artists: list(h.artists), labels: list(h.labels),
+        genres: list(h.genres), eras: list(h.eras), artists: list(h.artists), labels: list(h.labels), albums: list(h.albums),
       });
     },
     () => onError?.(),

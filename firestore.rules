@@ -126,15 +126,17 @@ service cloud.firestore {
 
     // A handle change: the new handle must be reserved for you in the same batch (usernames create
     // fails if it is taken) and the old reservation must be gone afterwards, so nobody holds two.
-    // The taste page's "that's not me" lists (genres, eras, artists, labels): optional, each at most 100 names.
+    // The taste page's "that's not me" lists (genres, eras, artists, labels) and the albums dismissed from the
+    // suggestions: optional, each at most 100 names (300 albums).
     function validTasteHidden(data) {
       return !('hidden' in data)
         || (data.hidden is map
-            && data.hidden.keys().hasOnly(['genres', 'eras', 'artists', 'labels'])
+            && data.hidden.keys().hasOnly(['genres', 'eras', 'artists', 'labels', 'albums'])
             && data.hidden.get('genres', []) is list && data.hidden.get('genres', []).size() <= 100
             && data.hidden.get('eras', []) is list && data.hidden.get('eras', []).size() <= 100
             && data.hidden.get('artists', []) is list && data.hidden.get('artists', []).size() <= 100
-            && data.hidden.get('labels', []) is list && data.hidden.get('labels', []).size() <= 100);
+            && data.hidden.get('labels', []) is list && data.hidden.get('labels', []).size() <= 100
+            && data.hidden.get('albums', []) is list && data.hidden.get('albums', []).size() <= 300);
     }
 
     function validReviewText(text) {
