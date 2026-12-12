@@ -25,6 +25,12 @@ const EDITABLE = ['title', 'artist', 'year', 'cover', 'label', 'hidden'];
 // Every album before overrides: the Rolling Stone 500 the build found, then the ones added by hand.
 const baseRows = () => [...readJson(FILES.auto, []), ...readJson(FILES.additions, [])];
 
+// Tags too broad to mean anything. They are dropped from every album, whatever brought them in
+// (a bulk import, genres.js, an override), so a re-import can't bring them back. The Rock family
+// in the app still finds albums by their specific tags (Hard Rock, Post-Rock, ...).
+const BANNED_GENRES = new Set(['Rock']);
+const withoutBanned = genres => (genres || []).filter(g => !BANNED_GENRES.has(g));
+
 // auto rows + overrides -> the catalog. Hidden albums stay in the file (so the editor can show and
 // restore them) but are marked, and publish leaves them out.
 function mergeOverrides(auto, overrides) {
@@ -35,10 +41,12 @@ function mergeOverrides(auto, overrides) {
     const withLabel = labels[row.id] ? { ...row, label: labels[row.id] } : { ...row };
     // Genres from genres.js fill in only where the album has none of its own (a bulk import brings its own).
     if (!(withLabel.genres && withLabel.genres.length) && genres[row.id] && genres[row.id].length) withLabel.genres = genres[row.id];
-    if (!o) return withLabel;
-    const out = { ...withLabel, ...o };
-    if (o.cover) out.coverSource = 'manual';
-    if (!o.hidden) delete out.hidden;
+    const out = o ? { ...withLabel, ...o } : withLabel;
+    if (o) {
+      if (o.cover) out.coverSource = 'manual';
+      if (!o.hidden) delete out.hidden;
+    }
+    if (out.genres) out.genres = withoutBanned(out.genres);
     return out;
   });
 }
@@ -50,4 +58,4 @@ function missingReport(rows) {
     + missing.map(r => `${String(r.rank).padStart(3)}  ${r.id}  ${r.artist} — ${r.title} (${r.year})`).join('\n') + '\n';
 }
 
-module.exports = { DIR, FILES, readJson, writeJson, EDITABLE, baseRows, mergeOverrides, missingReport };
+module.exports = { DIR, FILES, readJson, writeJson, EDITABLE, baseRows, mergeOverrides, missingReport, BANNED_GENRES };

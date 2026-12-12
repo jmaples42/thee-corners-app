@@ -143,7 +143,6 @@
       "Pop",
       "Pop Rock",
       "Funk",
-      "Rock",
       "Contemporary R&B",
       "Dance-Rock"
     ]
@@ -432,7 +431,6 @@
     "genres": [
       "Art Rock",
       "Experimental Rock",
-      "Rock",
       "Psychedelic Rock",
       "Proto-Punk",
       "Garage Rock"
@@ -549,7 +547,6 @@
     "label": "Apple Records",
     "genres": [
       "Pop Rock",
-      "Rock",
       "Blues Rock",
       "Psychedelic Rock",
       "Art Rock",
@@ -849,7 +846,6 @@
       "Contemporary R&B",
       "Pop Rock",
       "Minneapolis Sound",
-      "Rock",
       "Soul"
     ]
   },
@@ -958,7 +954,6 @@
     "coverSource": "caa",
     "label": "Chess",
     "genres": [
-      "Rock",
       "Rock And Roll",
       "Blues"
     ]
@@ -1085,7 +1080,6 @@
     "label": "Atlantic",
     "genres": [
       "Hard Rock",
-      "Rock",
       "Blues Rock",
       "Classic Rock",
       "Arena Rock",
@@ -1165,7 +1159,6 @@
     "label": "Geffen",
     "genres": [
       "Hard Rock",
-      "Rock",
       "Glam Metal",
       "Heavy Metal",
       "Metal",
@@ -1295,7 +1288,6 @@
     "coverSource": "caa",
     "label": "Maverick",
     "genres": [
-      "Rock",
       "Alternative Rock",
       "Post-Grunge",
       "Pop Rock",
@@ -1460,7 +1452,6 @@
     "label": "RCA Victor",
     "genres": [
       "Rock And Roll",
-      "Rock",
       "Pop"
     ]
   },
@@ -1498,7 +1489,6 @@
     "genres": [
       "Punk",
       "Punk Rock",
-      "Rock",
       "Blues"
     ]
   },
@@ -1571,7 +1561,6 @@
     "label": "Atlantic",
     "genres": [
       "Hard Rock",
-      "Rock",
       "Arena Rock",
       "Blues Rock",
       "Classic Rock",
@@ -1590,7 +1579,6 @@
     "coverSource": "caa",
     "label": "Apple Records",
     "genres": [
-      "Rock",
       "Pop Rock",
       "Contemporary Folk",
       "Singer-Songwriter",
@@ -2198,7 +2186,6 @@
     "label": "Asylum Records",
     "genres": [
       "Country Rock",
-      "Rock",
       "Classic Rock",
       "Soft Rock",
       "Pop Rock",
@@ -2221,7 +2208,6 @@
       "Psychedelic Soul",
       "Psychedelic",
       "Psychedelic Rock",
-      "Rock",
       "Soul"
     ]
   },
@@ -2617,7 +2603,6 @@
     "label": "Island",
     "genres": [
       "Reggae",
-      "Rock",
       "Roots Reggae"
     ]
   },
@@ -2815,7 +2800,6 @@
     "genres": [
       "Pop",
       "Pop Rock",
-      "Rock",
       "Dance-Pop",
       "Dance-Rock",
       "Downtempo"
@@ -3086,8 +3070,7 @@
     "label": "MCA Records",
     "genres": [
       "Rock And Roll",
-      "Pop Rock",
-      "Rock"
+      "Pop Rock"
     ]
   },
   {
@@ -3386,7 +3369,6 @@
     "coverSource": "caa",
     "label": "Warner Bros. Records",
     "genres": [
-      "Rock",
       "Soft Rock",
       "Folk",
       "Folk Pop",
@@ -3426,7 +3408,6 @@
     "genres": [
       "New Wave",
       "Pop Rock",
-      "Rock",
       "Pop",
       "Synth-Pop",
       "Electronic"
@@ -3663,7 +3644,6 @@
     "coverSource": "caa",
     "label": "Capitol Records",
     "genres": [
-      "Rock",
       "Rock And Roll",
       "Classic Rock",
       "Pop Rock"
@@ -3846,7 +3826,6 @@
     "coverSource": "caa",
     "label": "Asylum Records",
     "genres": [
-      "Rock",
       "Country Rock",
       "Soft Rock"
     ]
@@ -3886,8 +3865,7 @@
       "East Coast Hip Hop",
       "Hardcore Hip Hop",
       "Rap Rock",
-      "Electro",
-      "Rock"
+      "Electro"
     ]
   },
   {
@@ -4599,7 +4577,6 @@
       "Punk Rock",
       "Pop Punk",
       "Pop Rock",
-      "Rock",
       "Rock Opera"
     ]
   },
@@ -4635,8 +4612,7 @@
     "coverSource": "caa",
     "label": "I.R.S. Records",
     "genres": [
-      "Punk",
-      "Rock"
+      "Punk"
     ]
   },
   {
@@ -4674,8 +4650,7 @@
       "Post-Punk",
       "Art Punk",
       "Zolo",
-      "Synth Punk",
-      "Rock"
+      "Synth Punk"
     ]
   },
   {
@@ -4876,7 +4851,6 @@
     "coverSource": "caa",
     "label": "United Artists",
     "genres": [
-      "Rock",
       "Pop",
       "Pop Rock",
       "Beat Music",
@@ -4932,7 +4906,6 @@
     "coverSource": "caa",
     "label": "Capitol Records",
     "genres": [
-      "Rock",
       "Pop Rock",
       "Folk Rock",
       "Pop",
@@ -5055,7 +5028,6 @@
       "Experimental Rock",
       "Art Rock",
       "Proto-Punk",
-      "Rock",
       "Noise Rock",
       "Avant-Garde"
     ]
@@ -5092,7 +5064,6 @@
     "genres": [
       "Country Rock",
       "Folk Rock",
-      "Rock",
       "Country"
     ]
   },
@@ -5222,8 +5193,7 @@
       "Baroque Pop",
       "Pop Rock",
       "Piano Rock",
-      "Pop",
-      "Rock"
+      "Pop"
     ]
   },
   {
@@ -5294,7 +5264,6 @@
     "label": "PVC Records",
     "genres": [
       "Power Pop",
-      "Rock",
       "Art Rock",
       "Baroque Pop",
       "Folk Pop",
@@ -5314,7 +5283,6 @@
     "label": "Warner Bros. Records",
     "genres": [
       "Alternative Rock",
-      "Rock",
       "Funk Rock",
       "Funk Metal",
       "Pop Rock"
@@ -5500,7 +5468,6 @@
     "coverSource": "caa",
     "label": "Reprise Records",
     "genres": [
-      "Rock",
       "Folk Rock",
       "Hard Rock",
       "Acoustic Rock",
@@ -5578,7 +5545,6 @@
       "Country Rock",
       "Pop",
       "Pop Rock",
-      "Rock",
       "Contemporary Country"
     ]
   },
@@ -5674,8 +5640,7 @@
       "Glam Rock",
       "Pop Rock",
       "Glam Metal",
-      "Heavy Metal",
-      "Rock"
+      "Heavy Metal"
     ]
   },
   {
@@ -5726,7 +5691,6 @@
     "genres": [
       "Art Rock",
       "Glam Rock",
-      "Rock",
       "Glam",
       "Progressive Rock"
     ]
@@ -6011,7 +5975,6 @@
     "label": "Epic",
     "genres": [
       "Dub",
-      "Rock",
       "New Wave",
       "Post-Punk",
       "Dance-Punk",
@@ -6048,8 +6011,7 @@
     "coverSource": "caa",
     "label": "Rhino",
     "genres": [
-      "Rock And Roll",
-      "Rock"
+      "Rock And Roll"
     ]
   },
   {
@@ -6227,7 +6189,6 @@
     "label": "CBS",
     "genres": [
       "Folk Rock",
-      "Rock",
       "Country Rock",
       "Blues Rock",
       "Contemporary Folk",
@@ -6286,8 +6247,7 @@
       "Ambient",
       "Art Rock",
       "Experimental",
-      "Electronic",
-      "Rock"
+      "Electronic"
     ]
   },
   {
@@ -6379,8 +6339,7 @@
       "Funk",
       "Psychedelic Soul",
       "Soul",
-      "Pop Soul",
-      "Rock"
+      "Pop Soul"
     ]
   },
   {
@@ -6434,7 +6393,6 @@
     "genres": [
       "Alternative Rock",
       "Indie Rock",
-      "Rock",
       "Blues Rock",
       "Pop Rock",
       "Psychedelic Rock"
@@ -6622,7 +6580,6 @@
     "genres": [
       "New Orleans R&B",
       "Psychedelic Rock",
-      "Rock",
       "Blues",
       "Jazz",
       "Psychedelic Soul"
@@ -6663,7 +6620,6 @@
     "label": "Geffen",
     "genres": [
       "Pop",
-      "Rock",
       "Pop Punk",
       "Ballad",
       "Power Pop"
@@ -6810,7 +6766,6 @@
     "label": "Columbia",
     "genres": [
       "Hard Rock",
-      "Rock",
       "Arena Rock",
       "Blues Rock",
       "Classic Rock"
@@ -6918,7 +6873,6 @@
     "coverSource": "caa",
     "label": "Columbia",
     "genres": [
-      "Rock",
       "Psychedelic Rock",
       "Acid Rock",
       "Blues Rock",
@@ -7013,7 +6967,6 @@
     "label": "Interscope Records",
     "genres": [
       "Indie Rock",
-      "Rock",
       "Garage Rock Revival",
       "Alternative Rock",
       "Dance-Punk Revival",
@@ -7403,7 +7356,6 @@
     "coverSource": "caa",
     "label": "Geffen",
     "genres": [
-      "Rock",
       "Post-Punk",
       "New Wave",
       "Punk"
@@ -7425,8 +7377,7 @@
       "Chamber Pop",
       "Classic Rock",
       "Pop Rock",
-      "Psychedelic Rock",
-      "Rock"
+      "Psychedelic Rock"
     ]
   },
   {
@@ -7461,7 +7412,6 @@
     "label": "Private Stock",
     "genres": [
       "New Wave",
-      "Rock",
       "Pop Rock",
       "Pop",
       "Punk Rock",
@@ -7535,7 +7485,6 @@
     "genres": [
       "Garage Rock",
       "Psychedelic Rock",
-      "Rock",
       "Classic Rock",
       "Pop",
       "Pop Rock"
@@ -7628,7 +7577,6 @@
     "label": "Capitol Records",
     "genres": [
       "Pop",
-      "Rock",
       "Psychedelic",
       "Psychedelic Pop",
       "Sunshine Pop"
@@ -8019,7 +7967,6 @@
     "label": "Slash",
     "genres": [
       "Latin",
-      "Rock",
       "Blues",
       "Tex-Mex"
     ]
@@ -8473,7 +8420,6 @@
       "Ballad",
       "Blues",
       "Funk",
-      "Rock",
       "Smooth Soul"
     ]
   },
@@ -8490,7 +8436,6 @@
     "label": "Chrysalis",
     "genres": [
       "Alternative Rock",
-      "Rock",
       "Pop",
       "Pop Rock",
       "Folk Rock"
@@ -8583,8 +8528,7 @@
     "label": "A&M Records",
     "genres": [
       "Country Rock",
-      "Country",
-      "Rock"
+      "Country"
     ]
   },
   {
@@ -8688,7 +8632,6 @@
     "coverSource": "caa",
     "label": "Rolling Stones Records",
     "genres": [
-      "Rock",
       "Country Rock",
       "Hard Rock",
       "Roots Rock",
@@ -8711,8 +8654,7 @@
       "Latin",
       "Pop",
       "Downtempo",
-      "Electronic",
-      "Rock"
+      "Electronic"
     ]
   },
   {
@@ -8816,7 +8758,6 @@
     "coverSource": "caa",
     "label": "A&M Records",
     "genres": [
-      "Rock",
       "Alternative Rock",
       "Country Rock",
       "Pop Rock",
@@ -8839,8 +8780,7 @@
       "Glam Rock",
       "Art Pop",
       "Progressive Pop",
-      "Zolo",
-      "Rock"
+      "Zolo"
     ]
   },
   {
@@ -8874,7 +8814,6 @@
       "Pop Rock",
       "Baroque Pop",
       "Psychedelic Pop",
-      "Rock",
       "Sunshine Pop",
       "Music Hall",
       "Toytown Pop"
@@ -9002,8 +8941,7 @@
     "label": "Island",
     "genres": [
       "Folk Rock",
-      "Folk",
-      "Rock"
+      "Folk"
     ]
   },
   {
@@ -9020,7 +8958,6 @@
     "genres": [
       "Alternative Rock",
       "Blues",
-      "Rock",
       "Pop Rock",
       "Indie Rock",
       "Blues Rock"
@@ -9094,7 +9031,6 @@
     "label": "Capitol Records",
     "genres": [
       "Country Rock",
-      "Rock",
       "Soft Rock"
     ]
   },
@@ -9130,7 +9066,6 @@
     "label": "Capitol Records",
     "genres": [
       "Blues Rock",
-      "Rock",
       "Pop Rock",
       "Americana"
     ]
@@ -9169,8 +9104,7 @@
       "Brill Building",
       "Pop",
       "Pop Rock",
-      "Pop Soul",
-      "Rock"
+      "Pop Soul"
     ]
   },
   {
@@ -9207,7 +9141,6 @@
     "genres": [
       "Latin",
       "Latin Pop",
-      "Rock",
       "Pop",
       "Pop Rock",
       "Alternative Rock"
@@ -9298,8 +9231,7 @@
       "Hardcore Punk",
       "Punk",
       "Punk Blues",
-      "Punk Rock",
-      "Rock"
+      "Punk Rock"
     ]
   },
   {
@@ -9356,7 +9288,6 @@
       "Death Metal",
       "Melodic Death Metal",
       "Metal",
-      "Rock",
       "Viking Metal"
     ]
   },
@@ -9394,8 +9325,7 @@
     "genres": [
       "Dream Pop",
       "Indie Rock",
-      "Neo-Psychedelia",
-      "Rock"
+      "Neo-Psychedelia"
     ]
   },
   {
@@ -9571,7 +9501,10 @@
     "added": true,
     "label": "Capitol Records",
     "genres": [
-      "Rock"
+      "Folk Rock",
+      "Country Folk",
+      "Americana",
+      "Indie"
     ]
   },
   {
@@ -10146,8 +10079,7 @@
       "Alternative Rock",
       "Dark Wave",
       "Dream Pop",
-      "Gothic Rock",
-      "Rock"
+      "Gothic Rock"
     ]
   },
   {
@@ -10200,7 +10132,8 @@
     "added": true,
     "label": "Republic Records",
     "genres": [
-      "Rock"
+      "Hard Rock",
+      "Blues Rock"
     ]
   },
   {
@@ -10254,8 +10187,7 @@
     "genres": [
       "Electropop",
       "Exotica",
-      "J-Pop",
-      "Rock"
+      "J-Pop"
     ]
   },
   {
@@ -10418,7 +10350,6 @@
     "added": true,
     "label": "BMG",
     "genres": [
-      "Rock",
       "Alternative Rock"
     ]
   },
@@ -10523,7 +10454,8 @@
     "added": true,
     "label": "Concord Records",
     "genres": [
-      "Rock"
+      "Pop Rock",
+      "Indie Rock"
     ]
   },
   {
@@ -10720,7 +10652,6 @@
     "added": true,
     "label": "The Other Shoe Production",
     "genres": [
-      "Rock",
       "Folk Rock",
       "Country Rock",
       "Folk"
@@ -10741,7 +10672,6 @@
     "genres": [
       "Hard Rock",
       "Post-Grunge",
-      "Rock",
       "Pop Rock"
     ]
   },
@@ -10759,7 +10689,6 @@
     "label": "Sony Music UK",
     "genres": [
       "Alternative Rock",
-      "Rock",
       "Pop Rock",
       "Art Rock"
     ]
@@ -10884,7 +10813,8 @@
     "added": true,
     "label": "Matador",
     "genres": [
-      "Rock"
+      "Stoner Rock",
+      "Hard Rock"
     ]
   },
   {
@@ -10936,7 +10866,8 @@
     "coverSource": "deezer",
     "added": true,
     "genres": [
-      "Rock"
+      "Indie Folk",
+      "Indie Rock"
     ],
     "label": "Pulling Up Arrows"
   },
@@ -10955,7 +10886,6 @@
     "genres": [
       "Folk",
       "Folk Rock",
-      "Rock",
       "British Folk Rock"
     ]
   },
@@ -11027,7 +10957,6 @@
     "label": "Old Green Barn",
     "genres": [
       "Pop",
-      "Rock",
       "Americana",
       "Alternative Rock"
     ]
@@ -11103,8 +11032,7 @@
       "Experimental Hip Hop",
       "Neo Soul",
       "Psychedelic Rock",
-      "Psychedelic Soul",
-      "Rock"
+      "Psychedelic Soul"
     ]
   },
   {
@@ -11195,7 +11123,6 @@
     "added": true,
     "label": "Cooking Vinyl",
     "genres": [
-      "Rock",
       "Alternative Rock",
       "Indie Rock",
       "Soft Rock"
@@ -11317,7 +11244,6 @@
     "added": true,
     "label": "Island",
     "genres": [
-      "Rock",
       "Alternative Rock",
       "Pop Rock"
     ]
@@ -11372,8 +11298,7 @@
     "added": true,
     "label": "Capitol Records",
     "genres": [
-      "Pop Rock",
-      "Rock"
+      "Pop Rock"
     ]
   },
   {
@@ -11409,7 +11334,6 @@
     "genres": [
       "Country Rock",
       "Folk Rock",
-      "Rock",
       "Folk"
     ]
   },
@@ -11463,7 +11387,8 @@
     "added": true,
     "label": "Sire Records",
     "genres": [
-      "Rock"
+      "Alternative Rock",
+      "Heartland Rock"
     ]
   },
   {
@@ -37126,7 +37051,6 @@
       "Operetta",
       "Minimal Wave",
       "Electronic",
-      "Rock",
       "Zolo"
     ],
     "releaseDate": "1978-10",
@@ -53643,7 +53567,6 @@
       "Synthpop",
       "Zolo",
       "Techno",
-      "Rock",
       "Electro-Industrial",
       "Electropop"
     ],
@@ -63444,7 +63367,6 @@
     "coverSource": "caa",
     "added": true,
     "genres": [
-      "Rock",
       "Blues Rock",
       "Rock & Roll",
       "Blues Rock",
@@ -68038,7 +67960,6 @@
     "coverSource": "caa",
     "added": true,
     "genres": [
-      "Rock",
       "Soft Rock",
       "Blues Rock"
     ],
@@ -70959,7 +70880,6 @@
     "genres": [
       "Synthpop",
       "Zolo",
-      "Rock",
       "Electro-Industrial",
       "Techno"
     ],
@@ -86679,7 +86599,6 @@
     "coverSource": "caa",
     "added": true,
     "genres": [
-      "Rock",
       "Pop Rock",
       "Glam Rock",
       "Proto-Punk"
@@ -91850,7 +91769,6 @@
       "Minimal Wave",
       "Minimal Synth",
       "Zolo",
-      "Rock",
       "Industrial"
     ],
     "releaseDate": "1978-11-30",
@@ -117958,8 +117876,7 @@
     "added": true,
     "genres": [
       "Avant-Prog",
-      "Zolo",
-      "Rock"
+      "Zolo"
     ],
     "releaseDate": "1979-11",
     "label": "Atem"
@@ -169198,7 +169115,6 @@
       "Alternative Country",
       "Americana",
       "Blues Rock",
-      "Rock",
       "Roots Rock"
     ]
   },

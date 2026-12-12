@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const importer = require('./importer');
 const editor = require('./editor');
-const { FILES, readJson, writeJson } = require('./lib');
+const { FILES, readJson, writeJson, BANNED_GENRES } = require('./lib');
 const { readEntries, first } = require('./bulk');
 
 const CACHE = path.join(__dirname, '.genres-cache.json');
@@ -32,7 +32,7 @@ const pretty = g => g.split(/(\s+|-)/).map(w => (KEEP_UPPER.has(w.toLowerCase())
 
 async function fromMusicBrainz(mbid) {
   const j = await editor.getJson(`https://musicbrainz.org/ws/2/release-group/${mbid}?fmt=json&inc=genres`);
-  return (j.genres || []).sort((a, b) => (b.count || 0) - (a.count || 0)).map(g => pretty(g.name)).slice(0, MAX);
+  return (j.genres || []).sort((a, b) => (b.count || 0) - (a.count || 0)).map(g => pretty(g.name)).filter(g => !BANNED_GENRES.has(g)).slice(0, MAX);
 }
 
 async function artistGenres(a) {
@@ -51,7 +51,7 @@ async function artistGenres(a) {
     const j = await editor.getJson(`https://musicbrainz.org/ws/2/artist/${id}?fmt=json&inc=genres`);
     for (const g of j.genres || []) votes.set(g.name, (votes.get(g.name) || 0) + (g.count || 0));
   }
-  return [...votes].sort((x, y) => y[1] - x[1]).map(([g]) => pretty(g)).slice(0, 4);
+  return [...votes].sort((x, y) => y[1] - x[1]).map(([g]) => pretty(g)).filter(g => !BANNED_GENRES.has(g)).slice(0, 4);
 }
 
 async function main() {
