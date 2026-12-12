@@ -26,18 +26,30 @@ export const GAME_POOL_SIZE = 1000;
 // A genre is only offered as a filter if the pool has at least this many albums in it, so a filtered
 // game doesn't run dry.
 export const MIN_GENRE_ALBUMS = 12;
-const MAX_GENRE_OPTIONS = 16;
+const MAX_GENRE_OPTIONS = 6;
 
 // Broad families that sit first among the filters. Raw genre tags are too fine to browse by (an album
-// is "Post-Punk", not "Punk"), so each family matches every tag that belongs to it.
+// is "Post-Punk", not "Punk"), so each family matches every tag that belongs to it. An album can belong
+// to several (Post-Punk is in Punk and in Rock); a family only shows up if the pool has enough in it.
 export interface GenreFamily { name: string; has: (genre: string) => boolean }
 export const GENRE_FAMILIES: GenreFamily[] = [
+  { name: 'Rock', has: g => /rock/i.test(g) },
+  { name: 'Indie', has: g => /indie|alternative (rock|pop)|^alternative$|shoegaze|dream pop|grunge|britpop|slacker|jangle|noise pop|twee|\bemo\b/i.test(g) },
   { name: 'Punk', has: g => /punk/i.test(g) },
   // Hardcore punk and what grew from it; "Hardcore Hip Hop" is hip hop, not this.
   { name: 'Hardcore', has: g => /hardcore/i.test(g) && !/hip.?hop|rap/i.test(g) },
-  { name: 'Hip Hop', has: g => /hip.?hop|\brap\b|boom bap/i.test(g) },
+  { name: 'Metal', has: g => /metal|grindcore|\bdoom\b|sludge/i.test(g) },
+  { name: 'Pop', has: g => /\bpop\b|synth-?pop|new wave|sophisti/i.test(g) },
+  { name: 'Hip Hop', has: g => /hip.?hop|\brap\b|boom bap|trap/i.test(g) },
+  { name: 'Soul & R&B', has: g => /soul|r&b|rhythm & blues|funk|motown|new jack|doo.?wop|gospel/i.test(g) },
   // "Jazz Rap" is hip hop that borrows from jazz, so it stays out of Jazz.
   { name: 'Jazz', has: g => (/jazz|\bbop\b|bebop/i.test(g)) && !/jazz rap/i.test(g) },
+  { name: 'Blues', has: g => /blues/i.test(g) && !/rhythm/i.test(g) },
+  { name: 'Folk & Country', has: g => /folk|country|americana|bluegrass|honky|western|outlaw/i.test(g) },
+  { name: 'Electronic', has: g => /electr|techno|\bhouse\b|ambient|\bidm\b|downtempo|trip hop|drum and bass|dubstep|trance|glitch|synth|drone|dance|disco|jungle|industrial/i.test(g) },
+  { name: 'Experimental', has: g => /experimental|avant|progressive|\bprog\b|krautrock|post-rock|math rock|noise|plunderphonics|musique/i.test(g) },
+  { name: 'Reggae & World', has: g => /reggae|\bska\b|\bdub\b|afro|latin|world|samba|bossa|salsa|highlife|calypso|tropic|brazil|cumbia|african|flamenco|fado/i.test(g) },
+  { name: 'Classical', has: g => /classical|chamber music|orchestral|opera|soundtrack|film score|minimalis/i.test(g) },
 ];
 const familyOf = (name: string) => GENRE_FAMILIES.find(f => f.name === name);
 
