@@ -19,6 +19,7 @@
     "test:import": "node --test tests/importParse.test.js",
     "test:mentions": "node --test tests/mentions.test.js",
     "test:time": "node --test tests/time.test.js",
+    "test:adventure": "node --test tests/adventure.test.js",
     "test:taste": "node --test tests/taste.test.js",
     "test:bundle": "node --test tests/catalogBundle.test.js",
     "catalog:labels": "node scripts/catalog/labels.js",

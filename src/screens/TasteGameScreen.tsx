@@ -14,8 +14,10 @@ import { addToCollection, removeFromCollection } from '../firebase/profiles';
 import { hideTaste, recordPick, resetTaste, subscribeToTaste, unhideTaste } from '../firebase/taste';
 import { useCollection } from '../hooks/useCollection';
 import {
-  Hidden, HiddenKind, Lean, MIN_PICKS_FOR_TASTE, NO_HIDDEN, TastePicks, applyPick, choosePair, choosePrompt, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
+  Hidden, HiddenKind, Lean, MIN_PICKS_FOR_TASTE, NO_HIDDEN, TastePicks, adventureOf, applyPick, choosePair, choosePrompt, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
 } from '../utils/tasteGame';
+import { ArtistList, makeAdventure } from '../utils/adventure';
+import topArtists from '../data/topArtists.json';
 import type { AlbumSeed } from './CatalogAlbumScreen';
 
 interface Props {
@@ -30,6 +32,7 @@ const seedOf = (a: CatalogAlbum): AlbumSeed => ({ id: a.id, title: a.title, arti
 const HOLD_MS = 1000;
 const NEXT_PAIR_MS = 640 + HOLD_MS;
 const promptKey = (uid: string) => `taste-game-prompt:${uid}`;
+const deepKey = (uid: string) => `taste-game-deep:${uid}`;
 
 export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   const [view, setView] = useState<'play' | 'taste'>('play');
@@ -45,6 +48,8 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   const [round, setRound] = useState(0);
   // null = every album in the pool; otherwise only albums with this genre.
   const [genre, setGenre] = useState<string | null>(null);
+  // false = the first 1,000 albums (the well-known ones); true = the whole catalog, deep cuts included.
+  const [deep, setDeep] = useState(false);
   // The question above the pair; it changes each time the game is opened (see choosePrompt).
   const [prompt, setPrompt] = useState<string | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -59,6 +64,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   };
   useEffect(loadAlbums, []);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => { AsyncStorage.getItem(deepKey(uid)).then(v => { if (v === '1') setDeep(true); }).catch(() => {}); }, [uid]);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {}); }, []);
   useEffect(() => {
     let alive = true;
@@ -80,8 +86,8 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   // back) only refresh the numbers.
   useEffect(() => subscribeToTaste(db, uid, (p, h) => { picksRef.current = p; setPicks(p); setHidden(h); }, () => { setPicks(prev => prev ?? {}); }), [uid]);
 
-  // The first 1,000 albums, narrowed to the chosen genre.
-  const pool = useMemo(() => gamePool(catalog ?? []), [catalog]);
+  // The first 1,000 albums (or the whole catalog), narrowed to the chosen genre.
+  const pool = useMemo(() => (deep ? catalog ?? [] : gamePool(catalog ?? [])), [catalog, deep]);
   const genres = useMemo(() => genreOptions(pool), [pool]);
   const playable = useMemo(() => inGenre(pool, genre), [pool, genre]);
 
@@ -89,6 +95,14 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
     if (g === genre) return;
     if (timer.current) clearTimeout(timer.current);   // a pair queued from the old genre
     setGenre(g);
+  };
+
+  const chooseDepth = (d: boolean) => {
+    if (d === deep) return;
+    if (timer.current) clearTimeout(timer.current);
+    setGenre(null);   // the genres on offer differ between the two
+    setDeep(d);
+    AsyncStorage.setItem(deepKey(uid), d ? '1' : '0').catch(() => {});
   };
 
   const next = (avoid: string[] = []) => {
@@ -104,7 +118,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   const ready = !!catalog && picks !== null;
   useEffect(() => {
     if (ready) next();
-  }, [ready, genre]);
+  }, [ready, genre, deep]);
 
   const pick = (winner: CatalogAlbum, loser: CatalogAlbum) => {
     if (chosen) return;
@@ -127,6 +141,10 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
 
   const count = picks ? totalPicks(picks) : 0;
   const summary = useMemo(() => (catalog && picks ? summarize(catalog, picks, hidden) : null), [catalog, picks, hidden]);
+
+  // How mainstream or adventurous your picks are (utils/adventure.ts).
+  const score = useMemo(() => (catalog ? makeAdventure(catalog, topArtists as ArtistList) : null), [catalog]);
+  const adventure = useMemo(() => (catalog && picks && score ? adventureOf(catalog, picks, score) : null), [catalog, picks, score]);
 
   const takeOff = (kind: HiddenKind, name: string) =>
     hideTaste(db, uid, kind, name).catch(() => Alert.alert("Couldn't remove that", 'Check your connection and try again.'));
@@ -163,6 +181,19 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
 
       {view === 'play' ? (
         <ScrollView contentContainerStyle={s.inner} showsVerticalScrollIndicator={false}>
+          <View style={s.depthRow}>
+            {[false, true].map(d => (
+              <TouchableOpacity
+                key={String(d)}
+                style={[s.depthBtn, deep === d && s.depthBtnOn]}
+                onPress={() => chooseDepth(d)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: deep === d }}
+              >
+                <Text style={[s.depthText, deep === d && s.depthTextOn]}>{d ? 'WHOLE CATALOG' : 'TOP 1,000'}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           {genres.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={s.chipsScroll} keyboardShouldPersistTaps="handled">
               {[null, ...genres.map(g => g.name)].map(g => (
@@ -239,6 +270,35 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
             <>
               <Text style={s.tasteHead}>{headline(summary.genres[0]?.name, summary.decades[0]?.name)}</Text>
               <Text style={s.empty}>From {summary.picks} picks. The more you play, the sharper it gets.</Text>
+
+              {adventure ? (
+                <>
+                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>HOW ADVENTUROUS</Text>
+                  <Text style={s.advLabel}>{adventure.label}</Text>
+                  <View style={s.advTrack}>
+                    <View style={[s.advDot, { left: `${Math.round(adventure.position * 100)}%` }]} />
+                  </View>
+                  <View style={s.advEnds}>
+                    <Text style={s.advEnd}>CROWD-PLEASER</Text>
+                    <Text style={s.advEnd}>DEEP DIVER</Text>
+                  </View>
+                  {adventure.mostMainstream ? (
+                    <TouchableOpacity onPress={() => onOpenAlbum(seedOf(adventure.mostMainstream!))} accessibilityRole="button">
+                      <Text style={s.advPick}>Most mainstream pick: <Text style={s.advPickName}>{adventure.mostMainstream.artist}, {adventure.mostMainstream.title}</Text></Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {adventure.deepest ? (
+                    <TouchableOpacity onPress={() => onOpenAlbum(seedOf(adventure.deepest!))} accessibilityRole="button">
+                      <Text style={s.advPick}>Deepest cut: <Text style={s.advPickName}>{adventure.deepest.artist}, {adventure.deepest.title}</Text></Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {!deep ? (
+                    <TouchableOpacity onPress={() => { chooseDepth(true); setView('play'); }} style={s.outlineBtn} accessibilityRole="button">
+                      <Text style={s.outlineText}>GO DEEPER</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </>
+              ) : null}
 
               <Text style={[s.sectionLabel, { marginTop: 32 }]}>YOUR TOP ALBUMS</Text>
               {summary.top.map((t, i) => (
@@ -401,6 +461,18 @@ const s = StyleSheet.create({
   inner: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 56 },
   chipsScroll: { marginHorizontal: -20, marginBottom: 22, flexGrow: 0 },
   chips: { paddingHorizontal: 20, gap: 8 },
+  depthRow: { flexDirection: 'row', marginBottom: 14 },
+  depthBtn: { borderBottomWidth: 2, borderBottomColor: 'transparent', paddingVertical: 6, marginRight: 22 },
+  depthBtnOn: { borderBottomColor: Colors.rust },
+  depthText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
+  depthTextOn: { color: Colors.cream },
+  advLabel: { fontFamily: Font.display, fontSize: 22, color: Colors.cream, marginBottom: 16 },
+  advTrack: { height: 6, backgroundColor: Colors.darkBrown, marginHorizontal: 9, justifyContent: 'center' },
+  advDot: { position: 'absolute', width: 18, height: 18, borderRadius: 9, backgroundColor: Colors.rust, marginLeft: -9, top: -6 },
+  advEnds: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 14 },
+  advEnd: { fontFamily: Font.label, fontSize: 11, color: Colors.mutedText, letterSpacing: 1 },
+  advPick: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, lineHeight: 21, marginTop: 4 },
+  advPickName: { color: Colors.cream },
   chip: { borderWidth: 1, borderColor: Colors.border, paddingVertical: 8, paddingHorizontal: 12 },
   chipOn: { backgroundColor: Colors.rust, borderColor: Colors.rust },
   chipText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 0.5 },

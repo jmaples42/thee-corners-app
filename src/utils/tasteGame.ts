@@ -223,3 +223,48 @@ export function summarize<T extends GameAlbum>(catalog: T[], picks: TastePicks, 
     labels: leaders(labels, MIN_APPEARANCES.labels, TAKE.labels, hidden.labels ?? []),
   };
 }
+
+// ── how adventurous your picks are ─────────────────────────────────────────────────────────────
+// Where your picks sit between crowd-pleaser and deep cut, judged against what you were offered: the
+// albums you chose score higher or lower than the ones you passed over. `score` rates one album from
+// 0 (crowd-pleaser) to 1 (deep cut), see utils/adventure.ts. Early on the result stays near the middle,
+// since a few picks say little.
+export interface Adventure<T extends GameAlbum = GameAlbum> {
+  position: number;          // 0 = crowd-pleaser, 1 = deep diver
+  label: string;
+  mostMainstream?: T;        // among the albums you picked
+  deepest?: T;
+}
+
+const ADVENTURE_LABELS = ['Crowd-pleaser', 'Mostly mainstream', 'A bit of both', 'Adventurous', 'Deep diver'];
+// A tilt of this much (chosen albums that much deeper than passed-over ones) is the far end of the line.
+const FULL_TILT = 0.25;
+// Picks it takes to count for half: 15 picks say half as much as they would after many.
+const HALF_WEIGHT_PICKS = 15;
+
+export function adventureOf<T extends GameAlbum>(catalog: T[], picks: TastePicks, score: (a: T) => number): Adventure<T> | null {
+  const byId = new Map(catalog.map(a => [a.id, a]));
+  let winSum = 0, wins = 0, lossSum = 0, losses = 0;
+  const picked: { album: T; value: number }[] = [];
+  for (const [id, [, w, l]] of Object.entries(picks)) {
+    const album = byId.get(id);
+    if (!album) continue;
+    const value = score(album);
+    winSum += value * w; wins += w;
+    lossSum += value * l; losses += l;
+    if (w > 0) picked.push({ album, value });
+  }
+  if (wins === 0 || losses === 0) return null;
+  const tilt = winSum / wins - lossSum / losses;
+  const n = totalPicks(picks);
+  const strength = n / (n + HALF_WEIGHT_PICKS);
+  const position = Math.min(1, Math.max(0, 0.5 + (tilt / (2 * FULL_TILT)) * strength));
+  picked.sort((a, b) => a.value - b.value);
+  const fewest = picked[0], most = picked[picked.length - 1];
+  return {
+    position,
+    label: ADVENTURE_LABELS[Math.min(ADVENTURE_LABELS.length - 1, Math.floor(position * ADVENTURE_LABELS.length))],
+    mostMainstream: fewest && most && fewest.album.id !== most.album.id ? fewest.album : undefined,
+    deepest: fewest && most && fewest.album.id !== most.album.id ? most.album : undefined,
+  };
+}
