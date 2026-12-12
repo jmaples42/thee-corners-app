@@ -69,10 +69,11 @@ service cloud.firestore {
         allow read, delete: if isSignedIn() && request.auth.uid == uid;
         allow create, update: if isSignedIn() && request.auth.uid == uid
                               && docId == 'picks'
-                              && request.resource.data.keys().hasOnly(['picks', 'updatedAt'])
+                              && request.resource.data.keys().hasOnly(['picks', 'updatedAt', 'hidden'])
                               && request.resource.data.picks is map
                               && request.resource.data.picks.size() <= 1500
-                              && request.resource.data.updatedAt is number;
+                              && request.resource.data.updatedAt is number
+                              && validTasteHidden(request.resource.data);
       }
 
       // People this person has blocked, one doc per person (the id is their uid). Private to the
@@ -125,6 +126,17 @@ service cloud.firestore {
 
     // A handle change: the new handle must be reserved for you in the same batch (usernames create
     // fails if it is taken) and the old reservation must be gone afterwards, so nobody holds two.
+    // The taste page's "that's not me" lists (genres, eras, artists, labels): optional, each at most 100 names.
+    function validTasteHidden(data) {
+      return !('hidden' in data)
+        || (data.hidden is map
+            && data.hidden.keys().hasOnly(['genres', 'eras', 'artists', 'labels'])
+            && data.hidden.get('genres', []) is list && data.hidden.get('genres', []).size() <= 100
+            && data.hidden.get('eras', []) is list && data.hidden.get('eras', []).size() <= 100
+            && data.hidden.get('artists', []) is list && data.hidden.get('artists', []).size() <= 100
+            && data.hidden.get('labels', []) is list && data.hidden.get('labels', []).size() <= 100);
+    }
+
     function validReviewText(text) {
       return text is string && text.size() > 0 && text.size() <= 1000;
     }

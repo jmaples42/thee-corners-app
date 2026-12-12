@@ -473,3 +473,28 @@ test('taste game: your ranking is private; one doc; merges; can start over', asy
   await assertFails(setDoc(picks(A), { picks: 'lots', updatedAt: 1 }));
   await assertSucceeds(deleteDoc(picks(A)));
 });
+
+test('taste game: "that\'s not me" lists are saved with the picks, add and remove one name at a time, and stay small', async () => {
+  const picks = u => doc(as(u), 'profiles', A.uid, 'taste', 'picks');
+  await assertSucceeds(setDoc(picks(A), { picks: { x: [1016, 1, 0] }, updatedAt: 1 }));
+  await assertSucceeds(setDoc(picks(A), { hidden: { genres: arrayUnion('Post-Punk') }, updatedAt: 2 }, { merge: true }));
+  await assertSucceeds(setDoc(picks(A), { hidden: { genres: arrayUnion('Folk'), eras: arrayUnion('1990s') }, updatedAt: 3 }, { merge: true }));
+  let data = (await assertSucceeds(getDoc(picks(A)))).data();
+  assert.deepEqual(data.hidden.genres.sort(), ['Folk', 'Post-Punk']);
+  assert.deepEqual(data.hidden.eras, ['1990s']);
+  assert.deepEqual(data.picks, { x: [1016, 1, 0] });   // the ranking is untouched
+  await assertSucceeds(setDoc(picks(A), { hidden: { genres: arrayRemove('Folk') }, updatedAt: 4 }, { merge: true }));
+  data = (await assertSucceeds(getDoc(picks(A)))).data();
+  assert.deepEqual(data.hidden.genres, ['Post-Punk']);
+  // A pick afterwards keeps them.
+  await assertSucceeds(setDoc(picks(A), { picks: { x: [1030, 2, 0] }, updatedAt: 5 }, { merge: true }));
+  assert.deepEqual((await assertSucceeds(getDoc(picks(A)))).data().hidden.eras, ['1990s']);
+  // Only these four lists, as lists, at most 100 names each; nobody else can write them.
+  await assertFails(setDoc(picks(A), { hidden: { moods: ['sad'] }, updatedAt: 6 }, { merge: true }));
+  await assertFails(setDoc(picks(A), { hidden: { genres: 'Folk' }, updatedAt: 6 }, { merge: true }));
+  await assertFails(setDoc(picks(A), { hidden: { genres: Array.from({ length: 101 }, (_, i) => `g${i}`) }, updatedAt: 6 }, { merge: true }));
+  await assertFails(setDoc(picks(B), { hidden: { genres: ['Folk'] }, updatedAt: 1 }, { merge: true }));
+  // Starting over clears them too.
+  await assertSucceeds(deleteDoc(picks(A)));
+  assert.equal((await assertSucceeds(getDoc(picks(A)))).exists(), false);
+});

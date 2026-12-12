@@ -231,3 +231,47 @@ test('every line is reachable and the random edge cases stay in range', () => {
   assert.ok(PROMPTS.includes(choosePrompt(2, PROMPTS[0], () => 0.9999999)));
   assert.equal(new Set(PROMPTS).size, PROMPTS.length);   // no line is listed twice
 });
+
+// ── top genres, artists, and taking things off ─────────────────────────────────────────────────
+const tagged = (id, year, artist, genres, label) => ({ ...album(id, year, label), artist, genres });
+
+test('summary: the genres and artists you lean to, counted across every album that has them', () => {
+  const catalog = [
+    tagged('a', 1980, 'Minutemen', ['Post-Punk', 'Punk Rock']), tagged('b', 1981, 'Minutemen', ['Post-Punk']),
+    tagged('c', 1982, 'Minutemen', ['Hardcore Punk']), tagged('d', 2000, 'Coldplay', ['Pop Rock']),
+    tagged('e', 2002, 'Coldplay', ['Pop Rock']), tagged('f', 2008, 'U2', ['Pop Rock', 'Post-Punk']),
+  ];
+  const picks = { a: [1100, 5, 1], b: [1080, 4, 1], c: [1050, 3, 0], d: [900, 1, 5], e: [900, 1, 4], f: [950, 1, 3] };
+  const s = summarize(catalog, picks);
+  // Post-Punk: a, b, f = 10 wins of 18 appearances; Punk Rock: 5 of 6 (needs 5 appearances, has 6).
+  assert.deepEqual(s.genres.map(g => g.name), ['Punk Rock', 'Post-Punk']);
+  assert.equal(s.genres[0].wins, 5);
+  assert.deepEqual(s.artists.map(a => a.name), ['Minutemen']);   // Coldplay and U2 mostly lost
+  assert.equal(s.artists[0].wins, 12);
+  assert.equal(s.artists[0].appearances, 14);
+});
+
+test('summary: a genre needs five appearances, an artist three', () => {
+  const catalog = [tagged('a', 1980, 'X', ['Polka']), tagged('b', 1990, 'Y', ['Polka'])];
+  const s = summarize(catalog, { a: [1100, 3, 0], b: [1100, 1, 0] });
+  assert.deepEqual(s.genres, []);                   // 4 appearances
+  assert.deepEqual(s.artists.map(a => a.name), ['X']);   // 3 appearances, all wins
+});
+
+test('hidden names are left out and the next one moves up', () => {
+  const catalog = [
+    tagged('a', 1971, 'A', ['Folk'], 'L1'), tagged('b', 1972, 'B', ['Jazz'], 'L2'), tagged('c', 1995, 'C', ['Soul'], 'L3'),
+  ];
+  const picks = { a: [1100, 6, 0], b: [1080, 5, 0], c: [1060, 4, 0] };
+  assert.deepEqual(summarize(catalog, picks).genres.map(g => g.name), ['Folk', 'Jazz']);
+  const h = summarize(catalog, picks, { genres: ['Folk'], eras: ['1970s'], artists: ['B'], labels: ['L1'] });
+  assert.deepEqual(h.genres.map(g => g.name), ['Jazz']);
+  assert.deepEqual(h.decades.map(d => d.name), ['1990s']);   // the 1970s are hidden; the 1990s move up
+  assert.deepEqual(h.artists.map(a => a.name), ['A', 'C']);   // B hidden, C moves up
+  assert.deepEqual(h.labels.map(l => l.name), ['L2', 'L3']);   // L1 hidden
+  // Hiding doesn't touch the ranking or the top albums.
+  assert.deepEqual(h.top.map(t => t.album.id), ['a', 'b', 'c']);
+  assert.equal(h.picks, 15);
+  // Names that don't exist are harmless.
+  assert.deepEqual(summarize(catalog, picks, { genres: ['Polka'] }).genres.length, 2);
+});

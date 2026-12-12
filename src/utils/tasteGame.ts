@@ -18,6 +18,7 @@ export interface GameAlbum {
   year: number;
   cover?: string;
   label?: string;
+  genres?: string[];
 }
 
 // The game draws from the first 1,000 albums in the catalog's own order (the Rolling Stone 500, then the
@@ -152,28 +153,47 @@ export function choosePair<T extends GameAlbum>(
   return rand() < 0.5 ? [first, second] : [second, first];
 }
 
+// Things a person has taken off their taste page ("that's not me"), by kind. Saved with their picks;
+// the page leaves them out and the next-best take their place.
+export interface Hidden { genres: string[]; eras: string[]; artists: string[]; labels: string[] }
+export type HiddenKind = keyof Hidden;
+export const NO_HIDDEN: Hidden = { genres: [], eras: [], artists: [], labels: [] };
+
+// How often albums from a group (a genre, a decade, an artist, a label) won when they came up.
+export interface Lean { name: string; winRate: number; appearances: number; wins: number }
+
 export interface TasteSummary<T extends GameAlbum = GameAlbum> {
   picks: number;
   top: { album: T; rating: number; wins: number; losses: number }[];
-  // How often albums from this decade (or label) won when they came up.
-  decades: { name: string; winRate: number; appearances: number }[];
-  labels: { name: string; winRate: number; appearances: number }[];
+  genres: Lean[];
+  decades: Lean[];
+  artists: Lean[];
+  labels: Lean[];
 }
 
 type Group = { appearances: number; wins: number };
 
-function leaders(groups: Map<string, Group>, minAppearances: number, take: number) {
+// A group needs this many appearances before it counts as a lean, and only the ones that won more
+// often than they lost are listed. Hidden names are skipped before the list is cut, so the next one
+// moves up.
+const MIN_APPEARANCES = { genres: 5, decades: 4, artists: 3, labels: 4 };
+const TAKE = { genres: 8, decades: 5, artists: 8, labels: 3 };
+
+function leaders(groups: Map<string, Group>, minAppearances: number, take: number, hidden: string[]): Lean[] {
+  const skip = new Set(hidden);
   return [...groups.entries()]
-    .filter(([, g]) => g.appearances >= minAppearances)
-    .map(([name, g]) => ({ name, winRate: g.wins / g.appearances, appearances: g.appearances }))
+    .filter(([name, g]) => g.appearances >= minAppearances && !skip.has(name))
+    .map(([name, g]) => ({ name, winRate: g.wins / g.appearances, appearances: g.appearances, wins: g.wins }))
     .filter(g => g.winRate > 0.5)
-    .sort((a, b) => b.winRate - a.winRate || b.appearances - a.appearances)
+    .sort((a, b) => b.winRate - a.winRate || b.appearances - a.appearances || a.name.localeCompare(b.name))
     .slice(0, take);
 }
 
-export function summarize<T extends GameAlbum>(catalog: T[], picks: TastePicks): TasteSummary<T> {
+export function summarize<T extends GameAlbum>(catalog: T[], picks: TastePicks, hidden: Partial<Hidden> = {}): TasteSummary<T> {
   const byId = new Map(catalog.map(a => [a.id, a]));
+  const genres = new Map<string, Group>();
   const decades = new Map<string, Group>();
+  const artists = new Map<string, Group>();
   const labels = new Map<string, Group>();
   const top: TasteSummary<T>['top'] = [];
   const bump = (m: Map<string, Group>, key: string, wins: number, losses: number) => {
@@ -186,16 +206,20 @@ export function summarize<T extends GameAlbum>(catalog: T[], picks: TastePicks):
     const album = byId.get(id);
     if (!album || wins + losses === 0) continue;
     // Only albums you have actually picked can be among your favourites (but a loss still counts
-    // towards the decade and label patterns below).
+    // towards the patterns below).
     if (wins > 0) top.push({ album, rating, wins, losses });
+    for (const g of new Set(album.genres ?? [])) bump(genres, g, wins, losses);
     if (album.year) bump(decades, `${Math.floor(album.year / 10) * 10}s`, wins, losses);
+    if (album.artist) bump(artists, album.artist, wins, losses);
     if (album.label) bump(labels, album.label, wins, losses);
   }
   top.sort((a, b) => b.rating - a.rating || b.wins - a.wins);
   return {
     picks: totalPicks(picks),
     top: top.slice(0, 10),
-    decades: leaders(decades, 4, 3),
-    labels: leaders(labels, 4, 3),
+    genres: leaders(genres, MIN_APPEARANCES.genres, TAKE.genres, hidden.genres ?? []),
+    decades: leaders(decades, MIN_APPEARANCES.decades, TAKE.decades, hidden.eras ?? []),
+    artists: leaders(artists, MIN_APPEARANCES.artists, TAKE.artists, hidden.artists ?? []),
+    labels: leaders(labels, MIN_APPEARANCES.labels, TAKE.labels, hidden.labels ?? []),
   };
 }

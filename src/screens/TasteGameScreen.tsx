@@ -11,10 +11,10 @@ import { Font } from '../theme/typography';
 import { db } from '../firebase/config';
 import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
 import { addToCollection, removeFromCollection } from '../firebase/profiles';
-import { recordPick, resetTaste, subscribeToTaste } from '../firebase/taste';
+import { hideTaste, recordPick, resetTaste, subscribeToTaste, unhideTaste } from '../firebase/taste';
 import { useCollection } from '../hooks/useCollection';
 import {
-  MIN_PICKS_FOR_TASTE, TastePicks, applyPick, choosePair, choosePrompt, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
+  Hidden, HiddenKind, Lean, MIN_PICKS_FOR_TASTE, NO_HIDDEN, TastePicks, applyPick, choosePair, choosePrompt, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
 } from '../utils/tasteGame';
 import type { AlbumSeed } from './CatalogAlbumScreen';
 
@@ -37,6 +37,8 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [picks, setPicks] = useState<TastePicks | null>(null);
   const picksRef = useRef<TastePicks>({});
+  // What you've taken off the taste page ("that's not me").
+  const [hidden, setHidden] = useState<Hidden>(NO_HIDDEN);
   const [pair, setPair] = useState<[CatalogAlbum, CatalogAlbum] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   // Counts the pairs shown, so a card is always a fresh one even if an album comes straight back.
@@ -76,7 +78,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
 
   // Your ranking, live. The first answer starts the game; later answers (e.g. our own saves coming
   // back) only refresh the numbers.
-  useEffect(() => subscribeToTaste(db, uid, p => { picksRef.current = p; setPicks(p); }, () => { setPicks(prev => prev ?? {}); }), [uid]);
+  useEffect(() => subscribeToTaste(db, uid, (p, h) => { picksRef.current = p; setPicks(p); setHidden(h); }, () => { setPicks(prev => prev ?? {}); }), [uid]);
 
   // The first 1,000 albums, narrowed to the chosen genre.
   const pool = useMemo(() => gamePool(catalog ?? []), [catalog]);
@@ -124,7 +126,12 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   };
 
   const count = picks ? totalPicks(picks) : 0;
-  const summary = useMemo(() => (catalog && picks ? summarize(catalog, picks) : null), [catalog, picks]);
+  const summary = useMemo(() => (catalog && picks ? summarize(catalog, picks, hidden) : null), [catalog, picks, hidden]);
+
+  const takeOff = (kind: HiddenKind, name: string) =>
+    hideTaste(db, uid, kind, name).catch(() => Alert.alert("Couldn't remove that", 'Check your connection and try again.'));
+  const bringBack = (kind: HiddenKind, name: string) =>
+    unhideTaste(db, uid, kind, name).catch(() => Alert.alert("Couldn't bring that back", 'Check your connection and try again.'));
 
   const startOver = () => Alert.alert(
     'Start over?',
@@ -134,7 +141,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
         text: 'Start over', style: 'destructive',
         onPress: () => {
           resetTaste(db, uid)
-            .then(() => { seen.current.clear(); setView('play'); setPair(null); picksRef.current = {}; setPicks({}); })
+            .then(() => { seen.current.clear(); setView('play'); setPair(null); picksRef.current = {}; setPicks({}); setHidden(NO_HIDDEN); })
             .catch(() => Alert.alert("Couldn't start over", 'Check your connection and try again.'));
         },
       },
@@ -230,7 +237,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
             </View>
           ) : (
             <>
-              <Text style={s.tasteHead}>{headline(summary.decades[0]?.name, summary.labels[0]?.name)}</Text>
+              <Text style={s.tasteHead}>{headline(summary.genres[0]?.name, summary.decades[0]?.name)}</Text>
               <Text style={s.empty}>From {summary.picks} picks. The more you play, the sharper it gets.</Text>
 
               <Text style={[s.sectionLabel, { marginTop: 32 }]}>YOUR TOP ALBUMS</Text>
@@ -249,20 +256,12 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
                 </TouchableOpacity>
               ))}
 
-              {summary.decades.length > 0 ? (
-                <>
-                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>DECADES YOU LEAN TO</Text>
-                  {summary.decades.map(d => <Bar key={d.name} name={d.name} rate={d.winRate} />)}
-                </>
-              ) : null}
-              {summary.labels.length > 0 ? (
-                <>
-                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>LABELS YOU LEAN TO</Text>
-                  {summary.labels.map(d => <Bar key={d.name} name={d.name} rate={d.winRate} />)}
-                </>
-              ) : null}
-              {summary.decades.length === 0 && summary.labels.length === 0 ? (
-                <Text style={[s.empty, { marginTop: 28 }]}>No clear pattern in the decades or labels yet. A few more picks will show one.</Text>
+              <LeanSection title="YOUR TOP GENRES" kind="genres" rows={summary.genres} removed={hidden.genres} onRemove={takeOff} onRestore={bringBack} />
+              <LeanSection title="YOUR TOP ERAS" kind="eras" rows={summary.decades} removed={hidden.eras} onRemove={takeOff} onRestore={bringBack} />
+              <LeanSection title="YOUR TOP ARTISTS" kind="artists" rows={summary.artists} removed={hidden.artists} onRemove={takeOff} onRestore={bringBack} countStyle />
+              <LeanSection title="LABELS YOU LEAN TO" kind="labels" rows={summary.labels} removed={hidden.labels} onRemove={takeOff} onRestore={bringBack} />
+              {summary.genres.length + summary.decades.length + summary.artists.length + summary.labels.length === 0 ? (
+                <Text style={[s.empty, { marginTop: 28 }]}>No clear pattern yet. A few more picks will show one.</Text>
               ) : null}
             </>
           )}
@@ -328,21 +327,60 @@ function PairCard({ side, role, reduceMotion, children }: { side: 0 | 1; role: '
   );
 }
 
-function headline(decade?: string, label?: string) {
-  if (decade && label) return `You keep reaching for the ${decade} and ${label}.`;
+function headline(genre?: string, decade?: string) {
+  if (genre && decade) return `You keep reaching for ${genre} and the ${decade}.`;
+  if (genre) return `You keep reaching for ${genre}.`;
   if (decade) return `You keep reaching for the ${decade}.`;
-  if (label) return `You keep reaching for ${label}.`;
   return 'Your taste is still taking shape.';
 }
 
-// How often albums from this group won when they came up, as a bar.
-function Bar({ name, rate }: { name: string; rate: number }) {
+// One list on the taste page: how often each won when it came up, each with an × to take it off ("that's
+// not me"; the next one moves up). What you've removed sits underneath, a tap away from coming back.
+function LeanSection({ title, kind, rows, removed, onRemove, onRestore, countStyle }: {
+  title: string; kind: HiddenKind; rows: Lean[]; removed: string[];
+  onRemove: (kind: HiddenKind, name: string) => void; onRestore: (kind: HiddenKind, name: string) => void;
+  countStyle?: boolean;
+}) {
+  if (rows.length === 0 && removed.length === 0) return null;
+  return (
+    <>
+      <Text style={[s.sectionLabel, { marginTop: 32 }]}>{title}</Text>
+      {rows.map(r => (
+        <Bar
+          key={r.name}
+          name={r.name}
+          rate={r.winRate}
+          detail={countStyle ? `picked ${r.wins} of ${r.appearances} times` : `picked ${Math.round(r.winRate * 100)}% of the time`}
+          onRemove={() => onRemove(kind, r.name)}
+        />
+      ))}
+      {rows.length === 0 ? <Text style={s.empty}>Nothing left here yet.</Text> : null}
+      {removed.length > 0 ? (
+        <View style={s.removedWrap}>
+          <Text style={s.removedLabel}>REMOVED</Text>
+          {removed.map(name => (
+            <TouchableOpacity key={name} style={s.removedChip} onPress={() => onRestore(kind, name)} hitSlop={hit} accessibilityRole="button" accessibilityLabel={`Bring back ${name}`}>
+              <Text style={s.removedText} numberOfLines={1}>{name}</Text>
+              <Ionicons name="add" size={14} color={Colors.mutedText} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+// How often albums from this group won when they came up, as a bar, with an × to take it off the page.
+function Bar({ name, rate, detail, onRemove }: { name: string; rate: number; detail: string; onRemove: () => void }) {
   const pct = Math.round(rate * 100);
   return (
     <View style={s.barRow}>
       <View style={s.barHead}>
         <Text style={s.barName} numberOfLines={1}>{name}</Text>
-        <Text style={s.barPct}>picked {pct}% of the time</Text>
+        <Text style={s.barPct}>{detail}</Text>
+        <TouchableOpacity onPress={onRemove} hitSlop={hit} style={s.barX} accessibilityRole="button" accessibilityLabel={`Remove ${name} from your taste`}>
+          <Ionicons name="close" size={18} color={Colors.mutedText} />
+        </TouchableOpacity>
       </View>
       <View style={s.barTrack}><View style={[s.barFill, { width: `${pct}%` }]} /></View>
     </View>
@@ -391,9 +429,14 @@ const s = StyleSheet.create({
   topCover: { width: 56, height: 56, backgroundColor: Colors.darkBrown },
   topPicked: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 0.5, marginTop: 3 },
   barRow: { marginBottom: 14 },
-  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
+  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   barName: { flex: 1, fontFamily: Font.label, fontSize: 14, color: Colors.cream, marginRight: 12 },
   barPct: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText },
+  barX: { marginLeft: 10 },
+  removedWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
+  removedLabel: { fontFamily: Font.label, fontSize: 11, color: Colors.mutedText, letterSpacing: 1, marginRight: 4 },
+  removedChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed', paddingVertical: 5, paddingHorizontal: 9, maxWidth: 220 },
+  removedText: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText, textDecorationLine: 'line-through' },
   barTrack: { height: 8, backgroundColor: Colors.darkBrown },
   barFill: { height: 8, backgroundColor: Colors.rust },
   resetBtn: { alignSelf: 'center', marginTop: 48, paddingVertical: 12, paddingHorizontal: 8 },
