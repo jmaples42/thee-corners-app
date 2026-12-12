@@ -6,9 +6,10 @@ const { execSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const out = path.join(__dirname, '.build-adventure');
-execSync(`npx tsc src/utils/adventure.ts src/utils/tasteGame.ts src/utils/recommend.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`, { cwd: root, stdio: 'pipe' });
+execSync(`npx tsc src/utils/adventure.ts src/utils/tasteGame.ts src/utils/recommend.ts src/utils/persona.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`, { cwd: root, stdio: 'pipe' });
 const { normalizeArtist, artistRanker, makeAdventure } = require(path.join(out, 'adventure.js'));
-const { adventureOf, NO_HIDDEN } = require(path.join(out, 'tasteGame.js'));
+const { adventureOf, NO_HIDDEN, GENRE_FAMILIES } = require(path.join(out, 'tasteGame.js'));
+const { personaFor, ALL_PERSONAS, GENRE_PERSONAS, MIN_PICKS_FOR_PERSONA } = require(path.join(out, 'persona.js'));
 const { suggest, enoughForSuggestions, MIN_PICKS_FOR_SUGGESTIONS } = require(path.join(out, 'recommend.js'));
 
 const LIST = [['Taylor Swift', 3], ['Coldplay', 37], ['U2', 276], ['Beyoncé', 12], ['The Weeknd', 4]];
@@ -148,4 +149,72 @@ test('no picks, or picks that lean nowhere, give no suggestions; the minimum is 
   assert.equal(MIN_PICKS_FOR_SUGGESTIONS, 20);
   assert.equal(enoughForSuggestions({ a: [1000, 12, 20], b: [1000, 7, 3] }), false);   // 19 picks (a pick is one win)
   assert.equal(enoughForSuggestions({ a: [1000, 12, 20], b: [1000, 8, 3] }), true);
+});
+
+// ── taste maker personas ───────────────────────────────────────────────────────────────────────
+const mk = (id, year, genres, artist = `Artist ${id}`) => ({ id, title: id, artist, year, genres });
+// 10 albums that win 3 times each (30 picks) and 20 that lose, in the genre and decade given.
+function scenario(winGenres, winYear, loseGenres = ['Polka'], loseYear = 1975) {
+  const winners = Array.from({ length: 10 }, (_, i) => mk(`w${i}`, winYear, winGenres));
+  const losers = Array.from({ length: 20 }, (_, i) => mk(`l${i}`, loseYear, loseGenres));
+  const picks = {};
+  winners.forEach(a => { picks[a.id] = [1100, 3, 0]; });
+  losers.forEach(a => { picks[a.id] = [900, 0, 2]; });
+  return { catalog: [...winners, ...losers], picks };
+}
+
+test('there are 25 personas, each named once, and every genre family has its own', () => {
+  assert.equal(ALL_PERSONAS.length, 25);
+  assert.equal(new Set(ALL_PERSONAS.map(p => p.id)).size, 25);
+  assert.equal(new Set(ALL_PERSONAS.map(p => p.name)).size, 25);
+  for (const f of GENRE_FAMILIES) assert.ok(GENRE_PERSONAS[f.name], f.name);
+  for (const p of ALL_PERSONAS) assert.ok(p.pitch.length > 10 && !/\bbasic\b|\bboring\b/i.test(p.pitch), p.name);
+});
+
+test('you need 30 picks before there is a persona', () => {
+  assert.equal(MIN_PICKS_FOR_PERSONA, 30);
+  const { catalog } = scenario(['Punk Rock'], 1980);
+  assert.equal(personaFor(catalog, { w0: [1100, 29, 0], l0: [900, 0, 5] }, null), null);
+  assert.equal(personaFor(catalog, {}, null), null);
+});
+
+test('winning with one genre family far more than you lose with it makes you that genre\'s persona', () => {
+  for (const [genre, name] of [['Punk Rock', 'The Punk Heart'], ['Jazz Fusion', 'The Night Owl'], ['Boom Bap', 'The Rhythm Scholar'], ['Death Metal', 'The Riff Keeper']]) {
+    const { catalog, picks } = scenario([genre], 1983);
+    assert.equal(personaFor(catalog, picks, null).persona.name, name, genre);
+  }
+});
+
+test('winning with one era far more than the rest makes you that era\'s persona when no genre stands out', () => {
+  for (const [year, name] of [[1962, 'The Vintage Soul'], [1983, 'The Classicist'], [1995, 'The Nineties Keeper'], [2024, 'The Right-Now Ear']]) {
+    const { catalog, picks } = scenario(['Singer-Songwriter'], year, ['Singer-Songwriter'], 2005);
+    assert.equal(personaFor(catalog, picks, null).persona.name, name, String(year));
+  }
+});
+
+test('with nothing standing out, where you sit between the big names and the deep cuts decides', () => {
+  const flat = { catalog: Array.from({ length: 30 }, (_, i) => mk(`a${i}`, 2005, ['Singer-Songwriter'])), picks: {} };
+  flat.catalog.forEach((a, i) => { flat.picks[a.id] = i % 2 ? [1010, 3, 3] : [990, 3, 3]; });
+  const at = position => personaFor(flat.catalog, flat.picks, { position, label: '' });
+  assert.equal(at(0.1).persona.name, 'The Crowd Reader');
+  assert.equal(at(0.5).persona.name, 'The Connector');
+  assert.equal(at(0.95).persona.name, 'The Deep Diver');
+});
+
+test('an artist who takes a big share of your picks makes you a Loyalist', () => {
+  const catalog = [
+    ...['a', 'b', 'c'].flatMap(x => Array.from({ length: 3 }, (_, i) => mk(`${x}${i}`, 2000 + i * 4, ['Singer-Songwriter'], `Artist ${x}`))),
+    ...Array.from({ length: 12 }, (_, i) => mk(`o${i}`, 2003, ['Singer-Songwriter'], `Other ${i}`)),
+  ];
+  const picks = {};
+  ['a', 'b', 'c'].forEach(x => [0, 1, 2].forEach(i => { picks[`${x}${i}`] = [1050, 4, 3]; }));   // 36 wins across 3 artists
+  catalog.filter(a => a.id.startsWith('o')).forEach(a => { picks[a.id] = [1000, 1, 3]; });       // 12 wins elsewhere
+  assert.equal(personaFor(catalog, picks, { position: 0.5, label: '' }).persona.name, 'The Loyalist');
+});
+
+test('a runner-up is shown when it is nearly as strong', () => {
+  const { catalog, picks } = scenario(['Punk Rock', 'Post-Punk'], 1983);
+  const r = personaFor(catalog, picks, null);
+  assert.equal(r.persona.name, 'The Punk Heart');
+  assert.ok(r.also === undefined || r.also.id !== r.persona.id);
 });

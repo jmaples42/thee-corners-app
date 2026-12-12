@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Image, ScrollView, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
-  Animated, Easing, Dimensions, AccessibilityInfo,
+  Animated, Easing, Dimensions, AccessibilityInfo, Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -17,6 +17,8 @@ import {
   Hidden, HiddenKind, Lean, MIN_PICKS_FOR_TASTE, NO_HIDDEN, TastePicks, adventureOf, applyPick, choosePair, choosePrompt, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
 } from '../utils/tasteGame';
 import { ArtistList, makeAdventure } from '../utils/adventure';
+import TasteMakerCard from '../components/TasteMakerCard';
+import { MIN_PICKS_FOR_PERSONA, personaFor } from '../utils/persona';
 import { MIN_PICKS_FOR_SUGGESTIONS, enoughForSuggestions, suggest } from '../utils/recommend';
 import topArtists from '../data/topArtists.json';
 import type { AlbumSeed } from './CatalogAlbumScreen';
@@ -163,6 +165,26 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
   );
   const notForMe = (albumId: string) => takeOff('albums', albumId);
 
+  // Your Taste. Maker. persona (utils/persona.ts) and the card you can share.
+  const persona = useMemo(() => (view === 'taste' && catalog && picks ? personaFor(catalog, picks, adventure) : null), [view, catalog, picks, adventure]);
+  const cardRef = useRef<View>(null);
+  const shareCard = async () => {
+    if (!persona || !summary) return;
+    try {
+      // These two come with the newer builds; an older build falls through to sharing text.
+      const { captureRef } = require('react-native-view-shot');
+      const Sharing = require('expo-sharing');
+      if (cardRef.current && (await Sharing.isAvailableAsync())) {
+        const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share your taste' });
+        return;
+      }
+    } catch {}
+    const genres = summary.genres.slice(0, 3).map(g => g.name);
+    const lines = [`${persona.persona.name}: ${persona.persona.pitch}`, genres.length ? `Top genres: ${genres.join(', ')}` : '', 'Taste. Maker. on Corners'].filter(Boolean);
+    Share.share({ message: lines.join('\n') }).catch(() => {});
+  };
+
   const takeOff = (kind: HiddenKind, name: string) =>
     hideTaste(db, uid, kind, name).catch(() => Alert.alert("Couldn't remove that", 'Check your connection and try again.'));
   const bringBack = (kind: HiddenKind, name: string) =>
@@ -288,9 +310,27 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
               <Text style={s.tasteHead}>{headline(summary.genres[0]?.name, summary.decades[0]?.name)}</Text>
               <Text style={s.empty}>From {summary.picks} picks. The more you play, the sharper it gets.</Text>
 
+              {persona ? (
+                <>
+                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>YOUR TASTE MAKER</Text>
+                  <TasteMakerCard
+                    ref={cardRef}
+                    persona={persona.persona}
+                    also={persona.also}
+                    genres={summary.genres.slice(0, 3).map(g => g.name)}
+                    era={summary.decades[0]?.name}
+                    position={adventure ? adventure.position : null}
+                    topAlbum={summary.top[0] ? { title: summary.top[0].album.title, artist: summary.top[0].album.artist, cover: summary.top[0].album.cover } : undefined}
+                  />
+                  <TouchableOpacity onPress={shareCard} style={s.outlineBtn} accessibilityRole="button" accessibilityLabel="Share your Taste Maker card">
+                    <Text style={s.outlineText}>SHARE MY TASTE</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+
               {adventure ? (
                 <>
-                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>WHAT KIND OF TASTE MAKER ARE YOU?</Text>
+                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>{persona ? 'CROWD-PLEASER OR DEEP DIVER' : 'WHAT KIND OF TASTE MAKER ARE YOU?'}</Text>
                   <View style={s.advTrack}>
                     <View style={[s.advDot, { left: `${Math.round(adventure.position * 100)}%` }]} />
                   </View>
@@ -307,6 +347,9 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
                     <TouchableOpacity onPress={() => onOpenAlbum(seedOf(adventure.deepest!))} accessibilityRole="button">
                       <Text style={s.advPick}>Deepest cut: <Text style={s.advPickName}>{adventure.deepest.artist}, {adventure.deepest.title}</Text></Text>
                     </TouchableOpacity>
+                  ) : null}
+                  {!persona ? (
+                    <Text style={[s.empty, { marginTop: 10 }]}>Keep going: at {MIN_PICKS_FOR_PERSONA} picks we'll tell you what kind of taste maker you are.</Text>
                   ) : null}
                   {!deep ? (
                     <TouchableOpacity onPress={() => { chooseDepth(true); setView('play'); }} style={s.outlineBtn} accessibilityRole="button">

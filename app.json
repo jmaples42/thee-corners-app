@@ -61,7 +61,8 @@
         {
           "contactsPermission": "Corners lets you pick friends from your contacts to invite to a corner. Only the people you choose are shared."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "eas": {
