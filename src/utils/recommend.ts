@@ -9,7 +9,7 @@ import { Adventure, GameAlbum, Hidden, TastePicks, totalPicks } from './tasteGam
 
 // Suggestions begin after this many picks; before that there's too little to go on.
 export const MIN_PICKS_FOR_SUGGESTIONS = 20;
-export const SUGGESTION_COUNT = 10;
+export const SUGGESTION_COUNT = 5;
 const MAX_PER_GENRE = 3;
 
 export interface RecAlbum extends GameAlbum { rank: number }
