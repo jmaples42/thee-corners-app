@@ -173,7 +173,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
         <TouchableOpacity onPress={onBack} hitSlop={hit} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={s.backText}>←</Text>
         </TouchableOpacity>
-        <Text style={s.title}>THIS OR THAT</Text>
+        <Text style={s.title}>TASTE. MAKER.</Text>
         <TouchableOpacity onPress={() => setView(v => (v === 'play' ? 'taste' : 'play'))} hitSlop={hit} accessibilityRole="button">
           <Text style={s.topLink}>{view === 'play' ? 'YOUR TASTE' : 'PLAY'}</Text>
         </TouchableOpacity>
@@ -273,8 +273,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
 
               {adventure ? (
                 <>
-                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>HOW ADVENTUROUS</Text>
-                  <Text style={s.advLabel}>{adventure.label}</Text>
+                  <Text style={[s.sectionLabel, { marginTop: 32 }]}>WHAT KIND OF TASTE MAKER ARE YOU?</Text>
                   <View style={s.advTrack}>
                     <View style={[s.advDot, { left: `${Math.round(adventure.position * 100)}%` }]} />
                   </View>
@@ -466,8 +465,7 @@ const s = StyleSheet.create({
   depthBtnOn: { borderBottomColor: Colors.rust },
   depthText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   depthTextOn: { color: Colors.cream },
-  advLabel: { fontFamily: Font.display, fontSize: 22, color: Colors.cream, marginBottom: 16 },
-  advTrack: { height: 6, backgroundColor: Colors.darkBrown, marginHorizontal: 9, justifyContent: 'center' },
+  advTrack: { marginTop: 6, height: 6, backgroundColor: Colors.darkBrown, marginHorizontal: 9, justifyContent: 'center' },
   advDot: { position: 'absolute', width: 18, height: 18, borderRadius: 9, backgroundColor: Colors.rust, marginLeft: -9, top: -6 },
   advEnds: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 14 },
   advEnd: { fontFamily: Font.label, fontSize: 11, color: Colors.mutedText, letterSpacing: 1 },

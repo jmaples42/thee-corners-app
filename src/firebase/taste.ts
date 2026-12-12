@@ -1,7 +1,7 @@
 import { Firestore, arrayRemove, arrayUnion, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { Hidden, HiddenKind, NO_HIDDEN, TasteEntry, TastePicks, applyPick } from '../utils/tasteGame';
 
-// Your "This or that" ranking: one private doc, profiles/{uid}/taste/picks, holding
+// Your "Taste. Maker." ranking: one private doc, profiles/{uid}/taste/picks, holding
 // { picks: { albumId: [rating, wins, losses] }, hidden: { genres, eras, artists, labels } } (hidden = what
 // the person has taken off their taste page). One doc (not one per album) so opening the game
 // is a single read, and a pick is one small write.

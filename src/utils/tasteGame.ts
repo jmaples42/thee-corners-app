@@ -1,4 +1,4 @@
-// The "This or that" album game: pick the cover you'd rather own, and every pick moves two albums
+// The "Taste. Maker." album game: pick the cover you'd rather own, and every pick moves two albums
 // in a private ranking (Elo, like chess ratings: beating a well-rated album counts for more).
 // Pure functions only; saving lives in firebase/taste.ts.
 

@@ -118,9 +118,9 @@ export default function BrowseScreen({
               <Text style={s.dekLede}>Every Friday we publish a list of the week's most anticipated releases</Text>
               {' '}along with aggregated critical reception from leading music sources. Disagree? Add what you have to say about any release.
             </Text>
-            <TouchableOpacity style={s.tasteCard} onPress={onOpenTaste} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="This or that: pick the album cover you'd rather own">
+            <TouchableOpacity style={s.tasteCard} onPress={onOpenTaste} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Taste. Maker.: pick the album cover you'd rather own">
               <View style={{ flex: 1 }}>
-                <Text style={s.tasteKicker}>THIS OR THAT</Text>
+                <Text style={s.tasteKicker}>TASTE. MAKER.</Text>
                 <Text style={s.tasteTitle}>Find your taste, one cover at a time.</Text>
                 <Text style={s.tasteBody}>Two albums. Pick the one you'd rather own. See what you keep choosing.</Text>
               </View>
