@@ -172,6 +172,9 @@ export interface TasteSummary<T extends GameAlbum = GameAlbum> {
   labels: Lean[];
 }
 
+// Albums you've picked, best first. The page shows a few and opens up to this many.
+export const MAX_TOP_ALBUMS = 100;
+
 type Group = { appearances: number; wins: number };
 
 // A group needs this many appearances before it counts as a lean, and only the ones that won more
@@ -217,7 +220,7 @@ export function summarize<T extends GameAlbum>(catalog: T[], picks: TastePicks, 
   top.sort((a, b) => b.rating - a.rating || b.wins - a.wins);
   return {
     picks: totalPicks(picks),
-    top: top.slice(0, 10),
+    top: top.slice(0, MAX_TOP_ALBUMS),
     genres: leaders(genres, MIN_APPEARANCES.genres, TAKE.genres, hidden.genres ?? []),
     decades: leaders(decades, MIN_APPEARANCES.decades, TAKE.decades, hidden.eras ?? []),
     artists: leaders(artists, MIN_APPEARANCES.artists, TAKE.artists, hidden.artists ?? []),

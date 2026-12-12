@@ -34,6 +34,7 @@ const seedOf = (a: CatalogAlbum): AlbumSeed => ({ id: a.id, title: a.title, arti
 // there for a couple of seconds (long enough to read it, or add it to your collection) before the next pair.
 const HOLD_MS = 1000;
 const NEXT_PAIR_MS = 640 + HOLD_MS;
+const PICKS_SHOWN = 5;
 const promptKey = (uid: string) => `taste-game-prompt:${uid}`;
 const deepKey = (uid: string) => `taste-game-deep:${uid}`;
 
@@ -49,6 +50,8 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
   const [chosen, setChosen] = useState<string | null>(null);
   // Counts the pairs shown, so a card is always a fresh one even if an album comes straight back.
   const [round, setRound] = useState(0);
+  // The taste page lists your best few albums; this opens the rest.
+  const [allPicks, setAllPicks] = useState(false);
   // null = every album in the pool; otherwise only albums with this genre.
   const [genre, setGenre] = useState<string | null>(null);
   // false = the first 1,000 albums (the well-known ones); true = the whole catalog, deep cuts included.
@@ -173,7 +176,7 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
         text: 'Start over', style: 'destructive',
         onPress: () => {
           resetTaste(db, uid)
-            .then(() => { seen.current.clear(); setView('play'); setPair(null); picksRef.current = {}; setPicks({}); setHidden(NO_HIDDEN); })
+            .then(() => { seen.current.clear(); setView('play'); setPair(null); picksRef.current = {}; setPicks({}); setHidden(NO_HIDDEN); setAllPicks(false); })
             .catch(() => Alert.alert("Couldn't start over", 'Check your connection and try again.'));
         },
       },
@@ -336,7 +339,7 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
               ))}
 
               <Text style={[s.sectionLabel, { marginTop: 32 }]}>YOUR TOP ALBUMS</Text>
-              {summary.top.map((t, i) => (
+              {(allPicks ? summary.top : summary.top.slice(0, PICKS_SHOWN)).map((t, i) => (
                 <TouchableOpacity key={t.album.id} style={s.topRow} onPress={() => onOpenAlbum(seedOf(t.album))} activeOpacity={0.75} accessibilityRole="button">
                   <Text style={s.topRank}>{i + 1}</Text>
                   {t.album.cover ? <Image source={{ uri: t.album.cover }} style={s.topCover} /> : <View style={[s.topCover, s.coverBlank]} />}
@@ -350,6 +353,11 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
                   </TouchableOpacity>
                 </TouchableOpacity>
               ))}
+              {summary.top.length > PICKS_SHOWN ? (
+                <TouchableOpacity onPress={() => setAllPicks(v => !v)} hitSlop={hit} style={s.moreBtn} accessibilityRole="button">
+                  <Text style={s.moreText}>{allPicks ? 'SHOW LESS' : `SEE ALL MY ${summary.top.length} PICKS`}</Text>
+                </TouchableOpacity>
+              ) : null}
 
               <LeanSection title="YOUR TOP GENRES" kind="genres" rows={summary.genres} removed={hidden.genres} onRemove={takeOff} onRestore={bringBack} />
               <LeanSection title="YOUR TOP ERAS" kind="eras" rows={summary.decades} removed={hidden.eras} onRemove={takeOff} onRestore={bringBack} />
@@ -533,6 +541,8 @@ const s = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   topRank: { width: 20, fontFamily: Font.label, fontSize: 14, color: Colors.mutedText, textAlign: 'right' },
   topCover: { width: 56, height: 56, backgroundColor: Colors.darkBrown },
+  moreBtn: { alignSelf: 'flex-start', marginTop: 10 },
+  moreText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   notForMe: { alignSelf: 'flex-start', marginTop: 6 },
   notForMeText: { fontFamily: Font.label, fontSize: 11, color: Colors.mutedText, letterSpacing: 1 },
   topPicked: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 0.5, marginTop: 3 },
