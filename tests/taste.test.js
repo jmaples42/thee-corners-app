@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const out = path.join(__dirname, '.build-taste');
 execSync(`npx tsc src/utils/tasteGame.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`,
   { cwd: path.join(__dirname, '..'), stdio: 'pipe' });
-const { applyPick, choosePair, summarize, totalPicks, pairKey, entryOf, gamePool, genreOptions, inGenre, GAME_POOL_SIZE, GENRE_FAMILIES } = require(path.join(out, 'tasteGame.js'));
+const { applyPick, choosePair, summarize, totalPicks, pairKey, entryOf, gamePool, genreOptions, inGenre, GAME_POOL_SIZE, GENRE_FAMILIES, PROMPTS, FIRST_PROMPT, choosePrompt } = require(path.join(out, 'tasteGame.js'));
 
 const album = (id, year, label) => ({ id, title: id.toUpperCase(), artist: 'X', year, label });
 
@@ -209,4 +209,25 @@ test('the families come first among the options, with no duplicate of a family n
 test('the raw genres after the families are capped', () => {
   const pool = many(240, i => ['Raw' + (i % 20)]);   // 20 genres, 12 albums each, none in a family
   assert.equal(genreOptions(pool).length, 6);
+});
+
+// ── the question above the pair ────────────────────────────────────────────────────────────────
+test('a first visit gets the first line; after that a different line every time', () => {
+  assert.equal(choosePrompt(0, null), FIRST_PROMPT);
+  assert.equal(FIRST_PROMPT, 'Which turns your crank?');
+  for (const last of PROMPTS) {
+    for (let i = 0; i < 50; i++) {
+      const p = choosePrompt(3, last);
+      assert.notEqual(p, last);
+      assert.ok(PROMPTS.includes(p));
+    }
+  }
+});
+
+test('every line is reachable and the random edge cases stay in range', () => {
+  const seen = new Set();
+  for (let i = 0; i < PROMPTS.length; i++) seen.add(choosePrompt(2, null, () => i / PROMPTS.length));
+  assert.equal(seen.size, PROMPTS.length);
+  assert.ok(PROMPTS.includes(choosePrompt(2, PROMPTS[0], () => 0.9999999)));
+  assert.equal(new Set(PROMPTS).size, PROMPTS.length);   // no line is listed twice
 });

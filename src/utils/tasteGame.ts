@@ -53,6 +53,27 @@ export const GENRE_FAMILIES: GenreFamily[] = [
 ];
 const familyOf = (name: string) => GENRE_FAMILIES.find(f => f.name === name);
 
+// The question above the pair. A first visit always gets the first line; after that it changes every
+// time you open the game, and never repeats the line you saw last.
+export const FIRST_PROMPT = 'Which turns your crank?';
+export const PROMPTS = [
+  FIRST_PROMPT,
+  'Which is your ride or die?',
+  'Which speaks to you?',
+  'Which is your BFF?',
+  "Which one's going on repeat?",
+  "Which one's coming home with you?",
+  'Which one makes the mixtape?',
+  'Which one do you put on first?',
+  'Pick a side.',
+  'Desert island: this one or that one?',
+];
+export function choosePrompt(visits: number, last: string | null, rand: () => number = Math.random): string {
+  if (visits <= 0) return FIRST_PROMPT;
+  const options = PROMPTS.filter(p => p !== last);
+  return options[Math.min(options.length - 1, Math.floor(rand() * options.length))];
+}
+
 export const gamePool = <T extends GameAlbum>(catalog: T[]): T[] => catalog.slice(0, GAME_POOL_SIZE);
 
 // The filters to offer: the families first, then the most common single genres. { name, count } over

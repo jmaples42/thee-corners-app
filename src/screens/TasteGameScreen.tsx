@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Image, ScrollView, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
+  Animated, Easing, Dimensions, AccessibilityInfo,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { db } from '../firebase/config';
@@ -11,7 +14,7 @@ import { addToCollection, removeFromCollection } from '../firebase/profiles';
 import { recordPick, resetTaste, subscribeToTaste } from '../firebase/taste';
 import { useCollection } from '../hooks/useCollection';
 import {
-  MIN_PICKS_FOR_TASTE, TastePicks, applyPick, choosePair, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
+  MIN_PICKS_FOR_TASTE, TastePicks, applyPick, choosePair, choosePrompt, gamePool, genreOptions, inGenre, pairKey, summarize, totalPicks,
 } from '../utils/tasteGame';
 import type { AlbumSeed } from './CatalogAlbumScreen';
 
@@ -22,7 +25,9 @@ interface Props {
 }
 
 const seedOf = (a: CatalogAlbum): AlbumSeed => ({ id: a.id, title: a.title, artist: a.artist, cover: a.cover });
-const NEXT_PAIR_MS = 550;
+// Long enough for the picked cover to move forward and the other to be swiped away before the next pair.
+const NEXT_PAIR_MS = 640;
+const promptKey = (uid: string) => `taste-game-prompt:${uid}`;
 
 export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   const [view, setView] = useState<'play' | 'taste'>('play');
@@ -32,8 +37,13 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   const picksRef = useRef<TastePicks>({});
   const [pair, setPair] = useState<[CatalogAlbum, CatalogAlbum] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+  // Counts the pairs shown, so a card is always a fresh one even if an album comes straight back.
+  const [round, setRound] = useState(0);
   // null = every album in the pool; otherwise only albums with this genre.
   const [genre, setGenre] = useState<string | null>(null);
+  // The question above the pair; it changes each time the game is opened (see choosePrompt).
+  const [prompt, setPrompt] = useState<string | null>(null);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const seen = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const collection = useCollection(uid);
@@ -45,6 +55,22 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
   };
   useEffect(loadAlbums, []);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {}); }, []);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let visits = 0;
+      let last: string | null = null;
+      try {
+        const saved = JSON.parse((await AsyncStorage.getItem(promptKey(uid))) ?? 'null');
+        if (saved) { visits = Number(saved.visits) || 0; last = typeof saved.last === 'string' ? saved.last : null; }
+      } catch {}
+      const next = choosePrompt(visits, last);
+      if (alive) setPrompt(next);
+      AsyncStorage.setItem(promptKey(uid), JSON.stringify({ visits: visits + 1, last: next })).catch(() => {});
+    })();
+    return () => { alive = false; };
+  }, [uid]);
 
   // Your ranking, live. The first answer starts the game; later answers (e.g. our own saves coming
   // back) only refresh the numbers.
@@ -66,6 +92,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
     const p = choosePair(playable, picksRef.current, seen.current, avoid);
     if (p) seen.current.add(pairKey(p[0].id, p[1].id));
     setChosen(null);
+    setRound(r => r + 1);
     setPair(p);
   };
 
@@ -77,6 +104,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
 
   const pick = (winner: CatalogAlbum, loser: CatalogAlbum) => {
     if (chosen) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setChosen(winner.id);
     const before = picksRef.current;
     // Show the new ranking straight away; the save follows.
@@ -150,14 +178,14 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
             <View style={s.center}>{catalog && picks ? <Text style={s.empty}>Not enough albums to play yet.</Text> : <ActivityIndicator color={Colors.amber} />}</View>
           ) : (
             <>
-              <Text style={s.prompt}>Which would you rather own?</Text>
+              <Text style={s.prompt} accessibilityRole="header">{prompt ?? ' '}</Text>
               <View style={s.pairRow}>
                 {pair.map((a, i) => {
                   const other = pair[1 - i];
                   const isChosen = chosen === a.id;
-                  const dimmed = !!chosen && !isChosen;
+                  const role = !chosen ? 'idle' : isChosen ? 'won' : 'lost';
                   return (
-                    <View key={a.id} style={[s.col, dimmed && { opacity: 0.35 }]}>
+                    <PairCard key={`${round}:${a.id}`} side={i as 0 | 1} role={role} reduceMotion={reduceMotion}>
                       <Pressable
                         onPress={() => pick(a, other)}
                         accessibilityRole="button"
@@ -174,7 +202,7 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
                         <Ionicons name={owned.has(a.id) ? 'heart' : 'heart-outline'} size={16} color={Colors.rust} />
                         <Text style={s.heartText}>{owned.has(a.id) ? 'IN COLLECTION' : 'ADD TO COLLECTION'}</Text>
                       </TouchableOpacity>
-                    </View>
+                    </PairCard>
                   );
                 })}
               </View>
@@ -242,6 +270,54 @@ export default function TasteGameScreen({ uid, onBack, onOpenAlbum }: Props) {
         </ScrollView>
       )}
     </SafeAreaView>
+  );
+}
+
+// One of the two covers. It slides in when the pair appears; the one you pick comes forward, the other
+// is swiped off its own side of the screen. With "reduce motion" on, they only fade.
+const OFFSCREEN = Dimensions.get('window').width;
+function PairCard({ side, role, reduceMotion, children }: { side: 0 | 1; role: 'idle' | 'won' | 'lost'; reduceMotion: boolean; children: React.ReactNode }) {
+  const enter = useRef(new Animated.Value(0)).current;   // 0 just arrived, 1 settled
+  const pop = useRef(new Animated.Value(0)).current;     // the pick coming forward
+  const out = useRef(new Animated.Value(0)).current;     // the other one leaving
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: reduceMotion ? 120 : 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, []);
+  useEffect(() => {
+    if (role === 'won') Animated.timing(pop, { toValue: 1, duration: reduceMotion ? 0 : 260, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }).start();
+    if (role === 'lost') Animated.timing(out, { toValue: 1, duration: reduceMotion ? 200 : 340, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
+  }, [role]);
+  const dir = side === 0 ? -1 : 1;
+  const m = reduceMotion ? 0 : 1;
+  const translateX = Animated.add(
+    enter.interpolate({ inputRange: [0, 1], outputRange: [dir * 40 * m, 0] }),
+    Animated.add(
+      out.interpolate({ inputRange: [0, 1], outputRange: [0, dir * OFFSCREEN * m] }),
+      pop.interpolate({ inputRange: [0, 1], outputRange: [0, -dir * 10 * m] }),
+    ),
+  );
+  const scale = Animated.multiply(
+    pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + 0.07 * m] }),
+    out.interpolate({ inputRange: [0, 1], outputRange: [1, 1 - 0.1 * m] }),
+  );
+  return (
+    <Animated.View
+      style={[
+        s.col,
+        {
+          zIndex: role === 'won' ? 2 : 1,
+          opacity: Animated.multiply(enter, out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
+          transform: [
+            { translateX },
+            { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [0, -6 * m] }) },
+            { rotate: out.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${dir * 14 * m}deg`] }) },
+            { scale },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
   );
 }
 
