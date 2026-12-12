@@ -10,6 +10,9 @@
  * 1. The Rate Your Music list, when the album is in it (same title and artist): those are the same
  *    genres every other album page shows.
  * 2. MusicBrainz otherwise: the album's genre votes, most-voted first (about 1.1 s each, resumable).
+ * 3. Brand-new albums have no votes yet, so the artist's own genres stand in (the first three credited
+ *    artists, most-voted first); albums with no MusicBrainz id are matched to an artist by name, and
+ *    only when the match is exact. Those albums are listed at the end so they can be checked.
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,6 +33,25 @@ const pretty = g => g.split(/(\s+|-)/).map(w => (KEEP_UPPER.has(w.toLowerCase())
 async function fromMusicBrainz(mbid) {
   const j = await editor.getJson(`https://musicbrainz.org/ws/2/release-group/${mbid}?fmt=json&inc=genres`);
   return (j.genres || []).sort((a, b) => (b.count || 0) - (a.count || 0)).map(g => pretty(g.name)).slice(0, MAX);
+}
+
+async function artistGenres(a) {
+  let ids = [];
+  if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(a.id)) {
+    const j = await editor.getJson(`https://musicbrainz.org/ws/2/release-group/${a.id}?fmt=json&inc=artist-credits`);
+    ids = (j['artist-credit'] || []).map(c => c.artist && c.artist.id).filter(Boolean).slice(0, 3);
+  } else {
+    const q = encodeURIComponent(`artist:"${a.artist}"`);
+    const j = await editor.getJson(`https://musicbrainz.org/ws/2/artist?fmt=json&limit=3&query=${q}`);
+    const hit = (j.artists || []).find(x => x.name.toLowerCase() === a.artist.toLowerCase() && (x.score || 0) >= 95);
+    if (hit) ids = [hit.id];
+  }
+  const votes = new Map();
+  for (const id of ids) {
+    const j = await editor.getJson(`https://musicbrainz.org/ws/2/artist/${id}?fmt=json&inc=genres`);
+    for (const g of j.genres || []) votes.set(g.name, (votes.get(g.name) || 0) + (g.count || 0));
+  }
+  return [...votes].sort((x, y) => y[1] - x[1]).map(([g]) => pretty(g)).slice(0, 4);
 }
 
 async function main() {
@@ -67,6 +89,20 @@ async function main() {
   }
   writeJson(CACHE, cache);
   writeJson(FILES.genres, out);
+
+  // 3. the artist's genres for whatever is left
+  const left = todo.filter(a => !(out[a.id] && out[a.id].length));
+  const viaArtist = [];
+  for (const a of left) {
+    const key = `artist:${a.id}`;
+    try {
+      if (!(key in cache)) cache[key] = await artistGenres(a);
+      if (cache[key].length) { out[a.id] = cache[key]; viaArtist.push(`${a.artist} - ${a.title}: ${cache[key].join(', ')}`); }
+    } catch (e) { console.log(`  ${a.title}: ${e.message}`); }
+  }
+  writeJson(CACHE, cache);
+  writeJson(FILES.genres, out);
+  if (viaArtist.length) console.log(`\nGenres taken from the artist (${viaArtist.length}):\n  ${viaArtist.join('\n  ')}`);
   editor.rebuildFiles(editor.overrides());
   const after = readJson(FILES.albums, []).filter(a => !a.hidden && !(a.genres && a.genres.length)).length;
   console.log(`\nFilled in ${fromList} from the list and ${got} from MusicBrainz. ${after} albums still have no genres.`);

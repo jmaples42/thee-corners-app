@@ -3495,5 +3495,502 @@
   "f2a4d55d-a08f-4c2d-8180-95d9cc67172c": [
     "Bluegrass",
     "Progressive Bluegrass"
+  ],
+  "rs-patsy-cline-the-ultimate-collection": [
+    "Country",
+    "Honky Tonk",
+    "Nashville Sound",
+    "Traditional Country"
+  ],
+  "rs-merle-haggard-down-every-road-1962-19": [
+    "Country",
+    "Bakersfield Sound",
+    "Classic Country",
+    "Outlaw Country"
+  ],
+  "22bb1681-9435-451a-a1c4-4d15cef49388": [
+    "Pop",
+    "House"
+  ],
+  "ee5fbf2c-1892-4f21-9a16-739e523cc103": [
+    "Folktronica",
+    "Electronic",
+    "Experimental Electronic",
+    "Ambient"
+  ],
+  "72620a9e-f7a7-425e-89cd-4607f4a41cd1": [
+    "Indie Rock",
+    "Grunge",
+    "Alternative Rock",
+    "Dream Pop"
+  ],
+  "78df115d-dff1-4be5-aac4-476fa78360ce": [
+    "Alternative Pop",
+    "Alternative Rock",
+    "Indie Pop",
+    "Indie Rock"
+  ],
+  "f50db738-adc3-4986-928c-a2af7b9a097d": [
+    "Chamber Folk",
+    "Contemporary Folk",
+    "Indie Folk",
+    "Singer-Songwriter"
+  ],
+  "c1b19b07-44c0-4ee6-8a46-bff41da7367a": [
+    "Post-Rock",
+    "Instrumental Rock",
+    "Instrumental",
+    "Post-Metal"
+  ],
+  "b68907bf-4d58-48af-900a-82414bbb7655": [
+    "Bedroom Pop",
+    "Singer-Songwriter"
+  ],
+  "b3b8c8b2-cd18-477e-acbf-1b4a381bbb88": [
+    "Experimental",
+    "Jazz",
+    "Avant-Garde Jazz",
+    "Free Improvisation"
+  ],
+  "b7101327-b58c-4302-9c24-2368a5bbe65e": [
+    "Alternative Rock",
+    "Indie Rock",
+    "Post-Punk Revival",
+    "Pop Rock"
+  ],
+  "365da44e-5db1-4c77-a7f2-9bfaa61d46e3": [
+    "Alternative Rock",
+    "Indie Rock",
+    "Indie Pop",
+    "Indie Folk"
+  ],
+  "7fcca6d0-d696-44e3-90f2-a1ee59991b7e": [
+    "Singer-Songwriter",
+    "Electronica",
+    "Folk",
+    "Jazz"
+  ],
+  "eb6c0649-afd9-4f4d-bd2c-92b22d47eee4": [
+    "Ambient"
+  ],
+  "f9ade1f3-14b3-4d5b-a1f5-74524841b114": [
+    "Contemporary Folk",
+    "Dream Pop",
+    "Singer-Songwriter",
+    "Ambient"
+  ],
+  "312e09a9-d793-4c7f-acf3-51e7498925be": [
+    "Black Metal",
+    "Progressive Metal",
+    "Viking Metal"
+  ],
+  "57abbb77-2308-4813-8367-e17f34d99238": [
+    "Noise Rock",
+    "Post-Punk",
+    "Industrial",
+    "No Wave"
+  ],
+  "e1133463-eef2-4d8f-a3c9-178fcf314a2e": [
+    "Alternative Country",
+    "Indie Rock",
+    "Slacker Rock"
+  ],
+  "668ea253-7783-4844-93ff-516a21808115": [
+    "Post-Punk",
+    "Alternative Rock",
+    "Indie Rock",
+    "Noise Rock"
+  ],
+  "ea3b1348-3964-4f08-aa42-f0273b474b4d": [
+    "Bedroom Pop",
+    "Indie Pop"
+  ],
+  "bd0bc887-4e29-4559-a607-d5d245ab328e": [
+    "Electropop",
+    "Exotica",
+    "J-Pop",
+    "Rock"
+  ],
+  "5df27fb0-451d-4ef8-b3cc-a1af82c33e90": [
+    "Ambient Americana",
+    "Cumbia",
+    "Cumbia Mexicana",
+    "Instrumental Rock"
+  ],
+  "23801649-3bd5-4c21-ae8d-8ec66595fd1b": [
+    "Americana",
+    "Country Folk"
+  ],
+  "3c11ff61-1135-45d3-84de-1033fe6156dd": [
+    "Alternative Country",
+    "Country",
+    "Indie Folk",
+    "Indie Rock"
+  ],
+  "2aaa4386-131f-4502-94a6-2755d3d7211f": [
+    "Electronic",
+    "House",
+    "Acid House",
+    "Club"
+  ],
+  "91cfaa4a-8b07-43d2-b6f5-4eaef5c13783": [
+    "Blues",
+    "Folk",
+    "Alternative Rock",
+    "Indie Folk"
+  ],
+  "a51452d9-9b2a-458d-9da6-efe9b7041308": [
+    "Indie Rock",
+    "Singer-Songwriter",
+    "Hip Hop",
+    "Indie Pop"
+  ],
+  "dbef3d1e-5a5d-4571-b5b2-c5197f3436c4": [
+    "Soul",
+    "Neo Soul",
+    "R&B",
+    "Contemporary R&B"
+  ],
+  "4bfe0502-0f63-4167-8a78-bafc82865647": [
+    "Rock",
+    "Alternative Rock"
+  ],
+  "3996ccca-7631-45c2-a5b3-01a51f4be2f4": [
+    "Folk"
+  ],
+  "c1041b5e-fd7e-4649-aac7-814985004d6b": [
+    "Country"
+  ],
+  "577867f6-b618-4ea5-8f5c-d56f7d0be1bc": [
+    "Country",
+    "Contemporary Country",
+    "Country Pop",
+    "Pop"
+  ],
+  "32a36de8-6733-4681-b955-623957b79fb7": [
+    "Soul",
+    "Contemporary R&B",
+    "Jazz",
+    "Quiet Storm"
+  ],
+  "6bf5c44a-3f9c-418d-a027-0428c1fb5412": [
+    "R&B",
+    "Soul",
+    "Neo Soul",
+    "Regional Mexicano"
+  ],
+  "6733a1b9-037b-4113-9ca6-bc7f31b3c5e0": [
+    "Country",
+    "Contemporary Country",
+    "Bro-Country",
+    "Country Pop"
+  ],
+  "2f49bef5-9a27-48c5-922a-43f466a1a681": [
+    "Soul",
+    "Progressive Soul",
+    "Psychedelic Soul",
+    "Singer-Songwriter"
+  ],
+  "e1839fba-12d3-4e22-9d61-79b433511ef0": [
+    "Industrial Metal",
+    "Industrial Rock",
+    "Industrial",
+    "Synth-Pop"
+  ],
+  "1dd90467-9b76-41d5-8759-a96b9cc1d938": [
+    "Rock",
+    "Folk Rock",
+    "Country Rock",
+    "Folk"
+  ],
+  "061a652e-236e-4043-b4e7-c9fb33c2782a": [
+    "Hard Rock",
+    "Post-Grunge",
+    "Rock",
+    "Pop Rock"
+  ],
+  "ea6b57e7-74ec-438a-8947-a1650fd4bd36": [
+    "Alternative Rock",
+    "Rock",
+    "Pop Rock",
+    "Art Rock"
+  ],
+  "3fb7ef62-cf69-4293-800d-f18d68eb3c4f": [
+    "Electronic",
+    "Ambient Techno",
+    "Techno",
+    "Ambient House"
+  ],
+  "65e72e8a-36d4-4a6b-a411-3904a9943d71": [
+    "Alternative Country",
+    "Country",
+    "Alternative Rock",
+    "Indie Rock"
+  ],
+  "be9dd21b-deda-4c50-ac4e-a3355280e2a3": [
+    "Hip Hop"
+  ],
+  "f89b0a4b-898d-4474-8b1e-29ff639a0742": [
+    "Art Punk",
+    "Post-Hardcore"
+  ],
+  "bfcc8c05-39f5-4edd-b24c-e35c7f290646": [
+    "Grunge",
+    "Indie Rock",
+    "Punk"
+  ],
+  "add-reuben-and-the-dark-if-you-know-me-y": [
+    "Rock"
+  ],
+  "6c83f49a-e22d-4e99-8ae5-2e6440856ef2": [
+    "Folk",
+    "Folk Rock",
+    "Rock",
+    "British Folk Rock"
+  ],
+  "e9831594-a6bf-4ef0-a416-d65e39067516": [
+    "Dance-Punk",
+    "Electronic"
+  ],
+  "dd283e0f-056a-4263-969e-b137a46f84f7": [
+    "Bedroom Pop",
+    "Digicore",
+    "Hyperpop",
+    "Pop"
+  ],
+  "d08717bb-0376-4585-9cd2-70b4698b80f2": [
+    "Alternative Hip Hop",
+    "Experimental Hip Hop",
+    "Hip Hop"
+  ],
+  "07ae9d2f-e79f-4aa1-83c4-ef7bc9a6e9a0": [
+    "Pop",
+    "Rock",
+    "Americana",
+    "Alternative Rock"
+  ],
+  "d2a57b9f-6b4a-45f1-8cd9-fd202445c7eb": [
+    "Alternative R&B",
+    "Soul",
+    "Contemporary R&B",
+    "R&B"
+  ],
+  "58d15443-012e-4b91-9e9b-9bd6fb326cae": [
+    "Synth-Pop",
+    "Electronic",
+    "Minimal Synth",
+    "New Wave"
+  ],
+  "762c9862-5d58-4a98-bfec-b402800b34cc": [
+    "Pop Punk"
+  ],
+  "717c7b32-7164-437a-8b5e-b12cbc9ccbd3": [
+    "Indie Rock",
+    "Singer-Songwriter",
+    "Alternative Rock",
+    "Grunge"
+  ],
+  "587890dc-1016-40b6-866c-2bd434c6e780": [
+    "Alternative Rock",
+    "Jangle Pop",
+    "Power Pop",
+    "Indie Rock"
+  ],
+  "a6927b59-bf01-4cfc-adeb-be24c65ccb7c": [
+    "Rock",
+    "Alternative Rock",
+    "Indie Rock",
+    "Soft Rock"
+  ],
+  "73714ff9-11a6-4a71-8abf-af9466156b4c": [
+    "Alternative Rock",
+    "Dream Pop",
+    "Folk Rock",
+    "Indie Rock"
+  ],
+  "23068766-5d9d-498f-a014-7054be10610f": [
+    "Contemporary Country",
+    "Country",
+    "Country Pop",
+    "Country Rock"
+  ],
+  "c7501014-9475-4d1e-8c5a-9f900e8fd1ec": [
+    "Americana",
+    "Folk"
+  ],
+  "e11a11d7-1da4-4b6d-9ccb-6a258dcdb401": [
+    "Country",
+    "Country Rock"
+  ],
+  "3047a273-2097-4442-8910-bc3a3e7cce0b": [
+    "Country",
+    "Contemporary Country"
+  ],
+  "21e2bed8-9b02-4c5d-a27d-608c21f04f17": [
+    "Country",
+    "Honky Tonk",
+    "Neo-Traditional Country"
+  ],
+  "04963c94-b82d-4251-998f-3dea3646f70c": [
+    "Country"
+  ],
+  "00b9e6dc-1542-441c-a5de-28432c0f105e": [
+    "Country",
+    "Contemporary Country",
+    "Country Pop"
+  ],
+  "b32986fd-83dd-43d7-bea9-6aae6b403014": [
+    "Country",
+    "Contemporary Country",
+    "Country Pop",
+    "Singer-Songwriter"
+  ],
+  "8cfd8d4a-ab76-4a3a-bf63-567a43828f51": [
+    "Country",
+    "Contemporary Country",
+    "Country Pop",
+    "Alternative Country"
+  ],
+  "fb024c19-677a-47ad-afb2-8f37726bfe56": [
+    "Country",
+    "Contemporary Country"
+  ],
+  "7707891c-54fd-4855-955d-c7b0bc33e111": [
+    "Alternative Country",
+    "Country",
+    "Folk",
+    "Singer-Songwriter"
+  ],
+  "deaa166a-3776-47a2-aa6e-2dfc8fef0294": [
+    "Country"
+  ],
+  "rs-king-sunny-ad-the-best-of-the-classic": [
+    "Jùjú"
+  ],
+  "49e2c0e8-88e0-4282-ab92-0d1e51085b52": [
+    "Ambient",
+    "Experimental",
+    "Outsider House",
+    "Electronic"
+  ],
+  "89d1a299-a5c2-4751-bd03-1b803ef3c27a": [
+    "Hip Hop",
+    "R&B",
+    "Soul",
+    "Alternative Hip Hop"
+  ],
+  "86d936b7-0df0-4f2e-a509-438ac367bf35": [
+    "Dream Pop",
+    "Indie Rock",
+    "Neo-Psychedelia",
+    "Rock"
+  ],
+  "ead0a02b-d682-40f3-bcd1-efe4b6861902": [
+    "Jazz",
+    "Contemporary Jazz",
+    "Smooth Jazz"
+  ],
+  "38748a4c-ea87-417f-b805-02b87ee2ea33": [
+    "Jazz",
+    "Post-Bop",
+    "Third Stream"
+  ],
+  "91972ccc-0b6b-4566-acc3-2ff8a2012089": [
+    "Death Metal",
+    "Grindcore",
+    "Powerviolence",
+    "Deathgrind"
+  ],
+  "4efeedff-9031-4f36-a280-1c14d914ca17": [
+    "Folk Punk"
+  ],
+  "df01f263-6779-4be8-8d22-7417f632c9ac": [
+    "Americana",
+    "Country",
+    "Folk"
+  ],
+  "7da52c41-dbea-48d1-95f5-246a63578bd1": [
+    "Melodic Metalcore",
+    "Melodic Death Metal",
+    "Metalcore",
+    "Metal"
+  ],
+  "c3feda92-8bb2-4ebd-8933-ce2853568b93": [
+    "Indie Pop"
+  ],
+  "7ac04e64-6b47-4346-84b7-22cde1d90bf3": [
+    "Alternative R&B",
+    "Funk",
+    "Pop",
+    "R&B"
+  ],
+  "335aa3d4-00ca-4a7b-b6c3-72adbf371e85": [
+    "Americana",
+    "Alternative Country",
+    "Country"
+  ],
+  "6dfe5e50-9339-44f7-b147-3f9f6f8cace2": [
+    "Math Rock",
+    "Math Pop",
+    "Slacker Rock"
+  ],
+  "2a357d1a-3e53-4440-b758-3b00617069a8": [
+    "Americana",
+    "Neo-Traditional Country",
+    "Country"
+  ],
+  "4b9dd00a-23b8-452c-ba75-e41551b28bc0": [
+    "Dreamy Country",
+    "Country Pop",
+    "Soft Rock",
+    "Americana",
+    "Dream Pop"
+  ],
+  "773172c8-711d-4b20-89b1-164c651b4410": [
+    "Appalachian Folk",
+    "Appalachian Country",
+    "Americana",
+    "Indie Folk",
+    "Psychedelic Rock",
+    "Gothic Country"
+  ],
+  "bdb439bc-15b5-4bdd-b5d9-2344a0a7bfa2": [
+    "Experimental Jazz",
+    "Contemporary Jazz"
+  ],
+  "ff3cca9e-5377-4f07-a8c6-42ec4c5168d7": [
+    "Alternative Rock",
+    "Indie Rock",
+    "Post-Punk"
+  ],
+  "f58b0444-a0ed-460a-99a8-6ce19c8d80e3": [
+    "Indie Rock",
+    "Melancholic Pop",
+    "Indie Folk"
+  ],
+  "5004f56e-a5c1-4607-884c-259348b09c00": [
+    "Folk",
+    "Indie Folk"
+  ],
+  "add-doctor-jeep-dia-de-los-muertos": [
+    "UK Bass",
+    "Techno",
+    "Dubstep"
+  ],
+  "08789edc-e657-4c96-ab33-2ea5f7d32f0c": [
+    "IDM",
+    "Ambient",
+    "Leftfield Electronica"
+  ],
+  "4da1ddb4-fa70-4a43-b786-fdc41072a058": [
+    "Powerviolence",
+    "Grindcore",
+    "Synth-Punk",
+    "Mathcore"
+  ],
+  "db1c901e-4943-460c-b6c8-e39e44ebbbde": [
+    "Glam Rock",
+    "Art Pop",
+    "Post-Punk"
   ]
 }

@@ -4252,7 +4252,13 @@
     "mbid": null,
     "wikipedia": "The Ultimate Collection (2000 Patsy Cline album)",
     "cover": "https://firebasestorage.googleapis.com/v0/b/thee-corners.firebasestorage.app/o/catalog%2Frs-patsy-cline-the-ultimate-collection-1796847460355.jpg?alt=media&token=90a7d3ab-c766-4ac7-97b2-3dc86bb1d857",
-    "coverSource": "manual"
+    "coverSource": "manual",
+    "genres": [
+      "Country",
+      "Honky Tonk",
+      "Nashville Sound",
+      "Traditional Country"
+    ]
   },
   {
     "id": "0c482acd-35a2-466b-b833-ef5f2f1297d4",
@@ -5267,7 +5273,13 @@
     "mbid": null,
     "wikipedia": "Down Every Road 1962–1994",
     "cover": "https://firebasestorage.googleapis.com/v0/b/thee-corners.firebasestorage.app/o/catalog%2Frs-merle-haggard-down-every-road-1962-19-1796847493436.jpg?alt=media&token=d7f4dab4-5ab2-4b16-92c1-39622dce366b",
-    "coverSource": "manual"
+    "coverSource": "manual",
+    "genres": [
+      "Country",
+      "Bakersfield Sound",
+      "Classic Country",
+      "Outlaw Country"
+    ]
   },
   {
     "id": "c52726bf-b188-373a-8cf0-95c3ed422fba",
@@ -8626,7 +8638,10 @@
     "mbid": null,
     "wikipedia": "The Best of the Classic Years",
     "cover": "https://firebasestorage.googleapis.com/v0/b/thee-corners.firebasestorage.app/o/catalog%2Frs-king-sunny-ad-the-best-of-the-classic-1796847513654.jpg?alt=media&token=474a6342-37a9-4362-854e-0ec5e11583f6",
-    "coverSource": "manual"
+    "coverSource": "manual",
+    "genres": [
+      "Jùjú"
+    ]
   },
   {
     "id": "8b23e15c-c1bf-38c6-94d8-0208da2a6519",
@@ -9298,7 +9313,13 @@
     "cover": "https://coverartarchive.org/release-group/49e2c0e8-88e0-4282-ab92-0d1e51085b52/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Ninja Tune"
+    "label": "Ninja Tune",
+    "genres": [
+      "Ambient",
+      "Experimental",
+      "Outsider House",
+      "Electronic"
+    ]
   },
   {
     "id": "3a999c03-e959-4908-be9a-abfd1619a8de",
@@ -9350,7 +9371,13 @@
     "cover": "https://coverartarchive.org/release-group/89d1a299-a5c2-4751-bd03-1b803ef3c27a/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "APESHIT"
+    "label": "APESHIT",
+    "genres": [
+      "Hip Hop",
+      "R&B",
+      "Soul",
+      "Alternative Hip Hop"
+    ]
   },
   {
     "id": "86d936b7-0df0-4f2e-a509-438ac367bf35",
@@ -9363,7 +9390,13 @@
     "cover": "https://coverartarchive.org/release-group/86d936b7-0df0-4f2e-a509-438ac367bf35/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Sonic Cathedral"
+    "label": "Sonic Cathedral",
+    "genres": [
+      "Dream Pop",
+      "Indie Rock",
+      "Neo-Psychedelia",
+      "Rock"
+    ]
   },
   {
     "id": "b3f074d0-dc64-43d2-999c-1592d0a4df6c",
@@ -9410,7 +9443,15 @@
     "cover": "https://coverartarchive.org/release-group/773172c8-711d-4b20-89b1-164c651b4410/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Gar Hole Records"
+    "label": "Gar Hole Records",
+    "genres": [
+      "Appalachian Folk",
+      "Appalachian Country",
+      "Americana",
+      "Indie Folk",
+      "Psychedelic Rock",
+      "Gothic Country"
+    ]
   },
   {
     "id": "bdb439bc-15b5-4bdd-b5d9-2344a0a7bfa2",
@@ -9423,7 +9464,11 @@
     "cover": "https://coverartarchive.org/release-group/bdb439bc-15b5-4bdd-b5d9-2344a0a7bfa2/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Northern Spy"
+    "label": "Northern Spy",
+    "genres": [
+      "Experimental Jazz",
+      "Contemporary Jazz"
+    ]
   },
   {
     "id": "8ec7ac16-5003-42d3-9f5e-1475f9a9d428",
@@ -9455,7 +9500,12 @@
     "cover": "https://coverartarchive.org/release-group/f58b0444-a0ed-460a-99a8-6ce19c8d80e3/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Nettwerk Music Group"
+    "label": "Nettwerk Music Group",
+    "genres": [
+      "Indie Rock",
+      "Melancholic Pop",
+      "Indie Folk"
+    ]
   },
   {
     "id": "3335bf9a-04e1-400b-b2c2-ed1d74a3ba5a",
@@ -9485,7 +9535,12 @@
     "cover": "https://coverartarchive.org/release-group/ff3cca9e-5377-4f07-a8c6-42ec4c5168d7/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "LAB Records"
+    "label": "LAB Records",
+    "genres": [
+      "Alternative Rock",
+      "Indie Rock",
+      "Post-Punk"
+    ]
   },
   {
     "id": "074aa5b0-712e-4d6c-8d14-8aedc43e84fd",
@@ -9530,7 +9585,11 @@
     "cover": "https://coverartarchive.org/release-group/22bb1681-9435-451a-a1c4-4d15cef49388/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Polydor"
+    "label": "Polydor",
+    "genres": [
+      "Pop",
+      "House"
+    ]
   },
   {
     "id": "ee5fbf2c-1892-4f21-9a16-739e523cc103",
@@ -9543,7 +9602,13 @@
     "cover": "https://coverartarchive.org/release-group/ee5fbf2c-1892-4f21-9a16-739e523cc103/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Warp"
+    "label": "Warp",
+    "genres": [
+      "Folktronica",
+      "Electronic",
+      "Experimental Electronic",
+      "Ambient"
+    ]
   },
   {
     "id": "72620a9e-f7a7-425e-89cd-4607f4a41cd1",
@@ -9556,7 +9621,13 @@
     "cover": "https://coverartarchive.org/release-group/72620a9e-f7a7-425e-89cd-4607f4a41cd1/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Partisan Records"
+    "label": "Partisan Records",
+    "genres": [
+      "Indie Rock",
+      "Grunge",
+      "Alternative Rock",
+      "Dream Pop"
+    ]
   },
   {
     "id": "78df115d-dff1-4be5-aac4-476fa78360ce",
@@ -9569,7 +9640,13 @@
     "cover": "https://coverartarchive.org/release-group/78df115d-dff1-4be5-aac4-476fa78360ce/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Distiller Records"
+    "label": "Distiller Records",
+    "genres": [
+      "Alternative Pop",
+      "Alternative Rock",
+      "Indie Pop",
+      "Indie Rock"
+    ]
   },
   {
     "id": "ead0a02b-d682-40f3-bcd1-efe4b6861902",
@@ -9582,7 +9659,12 @@
     "cover": "https://coverartarchive.org/release-group/ead0a02b-d682-40f3-bcd1-efe4b6861902/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Concord Jazz"
+    "label": "Concord Jazz",
+    "genres": [
+      "Jazz",
+      "Contemporary Jazz",
+      "Smooth Jazz"
+    ]
   },
   {
     "id": "38748a4c-ea87-417f-b805-02b87ee2ea33",
@@ -9595,7 +9677,12 @@
     "cover": "https://coverartarchive.org/release-group/38748a4c-ea87-417f-b805-02b87ee2ea33/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Nonesuch"
+    "label": "Nonesuch",
+    "genres": [
+      "Jazz",
+      "Post-Bop",
+      "Third Stream"
+    ]
   },
   {
     "id": "91972ccc-0b6b-4566-acc3-2ff8a2012089",
@@ -9608,7 +9695,13 @@
     "cover": "https://coverartarchive.org/release-group/91972ccc-0b6b-4566-acc3-2ff8a2012089/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Prosthetic Records"
+    "label": "Prosthetic Records",
+    "genres": [
+      "Death Metal",
+      "Grindcore",
+      "Powerviolence",
+      "Deathgrind"
+    ]
   },
   {
     "id": "4efeedff-9031-4f36-a280-1c14d914ca17",
@@ -9621,7 +9714,10 @@
     "cover": "https://coverartarchive.org/release-group/4efeedff-9031-4f36-a280-1c14d914ca17/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Lesser Known Records"
+    "label": "Lesser Known Records",
+    "genres": [
+      "Folk Punk"
+    ]
   },
   {
     "id": "54dc12a7-c1db-47bf-80b2-e7e3953113a5",
@@ -9651,7 +9747,12 @@
     "cover": "https://coverartarchive.org/release-group/df01f263-6779-4be8-8d22-7417f632c9ac/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "New West Records"
+    "label": "New West Records",
+    "genres": [
+      "Americana",
+      "Country",
+      "Folk"
+    ]
   },
   {
     "id": "f50db738-adc3-4986-928c-a2af7b9a097d",
@@ -9664,7 +9765,13 @@
     "cover": "https://coverartarchive.org/release-group/f50db738-adc3-4986-928c-a2af7b9a097d/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Partisan Records"
+    "label": "Partisan Records",
+    "genres": [
+      "Chamber Folk",
+      "Contemporary Folk",
+      "Indie Folk",
+      "Singer-Songwriter"
+    ]
   },
   {
     "id": "b012a117-afa3-4ea3-879f-eeb61b974b0a",
@@ -9698,7 +9805,13 @@
     "cover": "https://coverartarchive.org/release-group/c1b19b07-44c0-4ee6-8a46-bff41da7367a/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Wax Bodega"
+    "label": "Wax Bodega",
+    "genres": [
+      "Post-Rock",
+      "Instrumental Rock",
+      "Instrumental",
+      "Post-Metal"
+    ]
   },
   {
     "id": "982ba426-5c20-499f-9e69-8b6ca40de414",
@@ -9727,7 +9840,11 @@
     "cover": "https://coverartarchive.org/release-group/b68907bf-4d58-48af-900a-82414bbb7655/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Dead Oceans"
+    "label": "Dead Oceans",
+    "genres": [
+      "Bedroom Pop",
+      "Singer-Songwriter"
+    ]
   },
   {
     "id": "b3b8c8b2-cd18-477e-acbf-1b4a381bbb88",
@@ -9740,7 +9857,13 @@
     "cover": "https://coverartarchive.org/release-group/b3b8c8b2-cd18-477e-acbf-1b4a381bbb88/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Invada"
+    "label": "Invada",
+    "genres": [
+      "Experimental",
+      "Jazz",
+      "Avant-Garde Jazz",
+      "Free Improvisation"
+    ]
   },
   {
     "id": "7da52c41-dbea-48d1-95f5-246a63578bd1",
@@ -9753,7 +9876,13 @@
     "cover": "https://coverartarchive.org/release-group/7da52c41-dbea-48d1-95f5-246a63578bd1/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "MNRK Heavy"
+    "label": "MNRK Heavy",
+    "genres": [
+      "Melodic Metalcore",
+      "Melodic Death Metal",
+      "Metalcore",
+      "Metal"
+    ]
   },
   {
     "id": "5004f56e-a5c1-4607-884c-259348b09c00",
@@ -9766,7 +9895,11 @@
     "cover": "https://coverartarchive.org/release-group/5004f56e-a5c1-4607-884c-259348b09c00/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Capitol Records"
+    "label": "Capitol Records",
+    "genres": [
+      "Folk",
+      "Indie Folk"
+    ]
   },
   {
     "id": "0053519b-1604-42b6-b744-37ea4923a553",
@@ -9797,6 +9930,11 @@
     "cover": "https://f4.bcbits.com/img/a1006145232_5.jpg",
     "coverSource": "deezer",
     "added": true,
+    "genres": [
+      "UK Bass",
+      "Techno",
+      "Dubstep"
+    ],
     "label": "KAIZEN"
   },
   {
@@ -9810,7 +9948,13 @@
     "cover": "https://coverartarchive.org/release-group/b7101327-b58c-4302-9c24-2368a5bbe65e/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Play It Again Sam"
+    "label": "Play It Again Sam",
+    "genres": [
+      "Alternative Rock",
+      "Indie Rock",
+      "Post-Punk Revival",
+      "Pop Rock"
+    ]
   },
   {
     "id": "365da44e-5db1-4c77-a7f2-9bfaa61d46e3",
@@ -9823,7 +9967,13 @@
     "cover": "https://coverartarchive.org/release-group/365da44e-5db1-4c77-a7f2-9bfaa61d46e3/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "E Works Records"
+    "label": "E Works Records",
+    "genres": [
+      "Alternative Rock",
+      "Indie Rock",
+      "Indie Pop",
+      "Indie Folk"
+    ]
   },
   {
     "id": "08789edc-e657-4c96-ab33-2ea5f7d32f0c",
@@ -9836,7 +9986,12 @@
     "cover": "https://coverartarchive.org/release-group/08789edc-e657-4c96-ab33-2ea5f7d32f0c/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Dekmantel"
+    "label": "Dekmantel",
+    "genres": [
+      "IDM",
+      "Ambient",
+      "Leftfield Electronica"
+    ]
   },
   {
     "id": "7fcca6d0-d696-44e3-90f2-a1ee59991b7e",
@@ -9849,7 +10004,13 @@
     "cover": "https://coverartarchive.org/release-group/7fcca6d0-d696-44e3-90f2-a1ee59991b7e/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Nuclear Blast Records"
+    "label": "Nuclear Blast Records",
+    "genres": [
+      "Singer-Songwriter",
+      "Electronica",
+      "Folk",
+      "Jazz"
+    ]
   },
   {
     "id": "218f9a69-6915-4b16-94bd-702fdeda8837",
@@ -9878,7 +10039,10 @@
     "cover": "https://coverartarchive.org/release-group/eb6c0649-afd9-4f4d-bd2c-92b22d47eee4/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "PLANCHA"
+    "label": "PLANCHA",
+    "genres": [
+      "Ambient"
+    ]
   },
   {
     "id": "f9ade1f3-14b3-4d5b-a1f5-74524841b114",
@@ -9891,7 +10055,13 @@
     "cover": "https://coverartarchive.org/release-group/f9ade1f3-14b3-4d5b-a1f5-74524841b114/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Errant Child"
+    "label": "Errant Child",
+    "genres": [
+      "Contemporary Folk",
+      "Dream Pop",
+      "Singer-Songwriter",
+      "Ambient"
+    ]
   },
   {
     "id": "28e69048-f963-4b2d-9f83-4683603ed3f1",
@@ -9920,7 +10090,12 @@
     "cover": "https://coverartarchive.org/release-group/312e09a9-d793-4c7f-acf3-51e7498925be/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Nuclear Blast Records"
+    "label": "Nuclear Blast Records",
+    "genres": [
+      "Black Metal",
+      "Progressive Metal",
+      "Viking Metal"
+    ]
   },
   {
     "id": "e62a93e2-52b1-4d94-94a7-ee11746ebb04",
@@ -9986,7 +10161,13 @@
     "cover": "https://coverartarchive.org/release-group/57abbb77-2308-4813-8367-e17f34d99238/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Rough Trade"
+    "label": "Rough Trade",
+    "genres": [
+      "Noise Rock",
+      "Post-Punk",
+      "Industrial",
+      "No Wave"
+    ]
   },
   {
     "id": "e1133463-eef2-4d8f-a3c9-178fcf314a2e",
@@ -9999,7 +10180,12 @@
     "cover": "https://coverartarchive.org/release-group/e1133463-eef2-4d8f-a3c9-178fcf314a2e/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Transgressive Records"
+    "label": "Transgressive Records",
+    "genres": [
+      "Alternative Country",
+      "Indie Rock",
+      "Slacker Rock"
+    ]
   },
   {
     "id": "4e554943-96d5-423c-88ac-8d4ae03ce014",
@@ -10028,7 +10214,13 @@
     "cover": "https://coverartarchive.org/release-group/668ea253-7783-4844-93ff-516a21808115/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Play It Again Sam"
+    "label": "Play It Again Sam",
+    "genres": [
+      "Post-Punk",
+      "Alternative Rock",
+      "Indie Rock",
+      "Noise Rock"
+    ]
   },
   {
     "id": "ea3b1348-3964-4f08-aa42-f0273b474b4d",
@@ -10041,7 +10233,11 @@
     "cover": "https://coverartarchive.org/release-group/ea3b1348-3964-4f08-aa42-f0273b474b4d/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "ALTER Music"
+    "label": "ALTER Music",
+    "genres": [
+      "Bedroom Pop",
+      "Indie Pop"
+    ]
   },
   {
     "id": "bd0bc887-4e29-4559-a607-d5d245ab328e",
@@ -10054,7 +10250,13 @@
     "cover": "https://coverartarchive.org/release-group/bd0bc887-4e29-4559-a607-d5d245ab328e/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Ghostly International"
+    "label": "Ghostly International",
+    "genres": [
+      "Electropop",
+      "Exotica",
+      "J-Pop",
+      "Rock"
+    ]
   },
   {
     "id": "5df27fb0-451d-4ef8-b3cc-a1af82c33e90",
@@ -10067,7 +10269,13 @@
     "cover": "https://coverartarchive.org/release-group/5df27fb0-451d-4ef8-b3cc-a1af82c33e90/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Easy Eye Sound"
+    "label": "Easy Eye Sound",
+    "genres": [
+      "Ambient Americana",
+      "Cumbia",
+      "Cumbia Mexicana",
+      "Instrumental Rock"
+    ]
   },
   {
     "id": "23801649-3bd5-4c21-ae8d-8ec66595fd1b",
@@ -10080,7 +10288,11 @@
     "cover": "https://coverartarchive.org/release-group/23801649-3bd5-4c21-ae8d-8ec66595fd1b/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Lock13 Records"
+    "label": "Lock13 Records",
+    "genres": [
+      "Americana",
+      "Country Folk"
+    ]
   },
   {
     "id": "446e691c-d0be-4225-9654-0f24e4e174d9",
@@ -10109,7 +10321,13 @@
     "cover": "https://coverartarchive.org/release-group/3c11ff61-1135-45d3-84de-1033fe6156dd/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Desert Folklore"
+    "label": "Desert Folklore",
+    "genres": [
+      "Alternative Country",
+      "Country",
+      "Indie Folk",
+      "Indie Rock"
+    ]
   },
   {
     "id": "2aaa4386-131f-4502-94a6-2755d3d7211f",
@@ -10122,7 +10340,13 @@
     "cover": "https://coverartarchive.org/release-group/2aaa4386-131f-4502-94a6-2755d3d7211f/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "LUCKYME®"
+    "label": "LUCKYME®",
+    "genres": [
+      "Electronic",
+      "House",
+      "Acid House",
+      "Club"
+    ]
   },
   {
     "id": "91cfaa4a-8b07-43d2-b6f5-4eaef5c13783",
@@ -10135,7 +10359,13 @@
     "cover": "https://coverartarchive.org/release-group/91cfaa4a-8b07-43d2-b6f5-4eaef5c13783/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Thirty Tigers"
+    "label": "Thirty Tigers",
+    "genres": [
+      "Blues",
+      "Folk",
+      "Alternative Rock",
+      "Indie Folk"
+    ]
   },
   {
     "id": "a51452d9-9b2a-458d-9da6-efe9b7041308",
@@ -10148,7 +10378,13 @@
     "cover": "https://coverartarchive.org/release-group/a51452d9-9b2a-458d-9da6-efe9b7041308/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Polydor"
+    "label": "Polydor",
+    "genres": [
+      "Indie Rock",
+      "Singer-Songwriter",
+      "Hip Hop",
+      "Indie Pop"
+    ]
   },
   {
     "id": "dbef3d1e-5a5d-4571-b5b2-c5197f3436c4",
@@ -10161,7 +10397,13 @@
     "cover": "https://coverartarchive.org/release-group/dbef3d1e-5a5d-4571-b5b2-c5197f3436c4/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Republic Records"
+    "label": "Republic Records",
+    "genres": [
+      "Soul",
+      "Neo Soul",
+      "R&B",
+      "Contemporary R&B"
+    ]
   },
   {
     "id": "4bfe0502-0f63-4167-8a78-bafc82865647",
@@ -10174,7 +10416,11 @@
     "cover": "https://coverartarchive.org/release-group/4bfe0502-0f63-4167-8a78-bafc82865647/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "BMG"
+    "label": "BMG",
+    "genres": [
+      "Rock",
+      "Alternative Rock"
+    ]
   },
   {
     "id": "3996ccca-7631-45c2-a5b3-01a51f4be2f4",
@@ -10187,7 +10433,10 @@
     "cover": "https://coverartarchive.org/release-group/3996ccca-7631-45c2-a5b3-01a51f4be2f4/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Concord Records"
+    "label": "Concord Records",
+    "genres": [
+      "Folk"
+    ]
   },
   {
     "id": "10317701-b863-4e30-b159-f54c63ac5de7",
@@ -10216,7 +10465,10 @@
     "cover": "https://coverartarchive.org/release-group/c1041b5e-fd7e-4649-aac7-814985004d6b/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Republic Records"
+    "label": "Republic Records",
+    "genres": [
+      "Country"
+    ]
   },
   {
     "id": "577867f6-b618-4ea5-8f5c-d56f7d0be1bc",
@@ -10229,7 +10481,13 @@
     "cover": "https://coverartarchive.org/release-group/577867f6-b618-4ea5-8f5c-d56f7d0be1bc/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "HEY NOW Records"
+    "label": "HEY NOW Records",
+    "genres": [
+      "Country",
+      "Contemporary Country",
+      "Country Pop",
+      "Pop"
+    ]
   },
   {
     "id": "ba960708-8bc3-4158-a4a9-50c4e745a0d9",
@@ -10279,7 +10537,12 @@
     "cover": "https://coverartarchive.org/release-group/6dfe5e50-9339-44f7-b147-3f9f6f8cace2/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Exploding in Sound Records"
+    "label": "Exploding in Sound Records",
+    "genres": [
+      "Math Rock",
+      "Math Pop",
+      "Slacker Rock"
+    ]
   },
   {
     "id": "32a36de8-6733-4681-b955-623957b79fb7",
@@ -10292,7 +10555,13 @@
     "cover": "https://coverartarchive.org/release-group/32a36de8-6733-4681-b955-623957b79fb7/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "SoNo Recording Group"
+    "label": "SoNo Recording Group",
+    "genres": [
+      "Soul",
+      "Contemporary R&B",
+      "Jazz",
+      "Quiet Storm"
+    ]
   },
   {
     "id": "727a8f6d-92ad-4f80-96ec-61415ac4a8ca",
@@ -10321,7 +10590,13 @@
     "cover": "https://coverartarchive.org/release-group/6bf5c44a-3f9c-418d-a027-0428c1fb5412/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Columbia"
+    "label": "Columbia",
+    "genres": [
+      "R&B",
+      "Soul",
+      "Neo Soul",
+      "Regional Mexicano"
+    ]
   },
   {
     "id": "4da1ddb4-fa70-4a43-b786-fdc41072a058",
@@ -10334,7 +10609,13 @@
     "cover": "https://coverartarchive.org/release-group/4da1ddb4-fa70-4a43-b786-fdc41072a058/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "TODO"
+    "label": "TODO",
+    "genres": [
+      "Powerviolence",
+      "Grindcore",
+      "Synth-Punk",
+      "Mathcore"
+    ]
   },
   {
     "id": "6733a1b9-037b-4113-9ca6-bc7f31b3c5e0",
@@ -10347,7 +10628,13 @@
     "cover": "https://coverartarchive.org/release-group/6733a1b9-037b-4113-9ca6-bc7f31b3c5e0/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Capitol Records Nashville"
+    "label": "Capitol Records Nashville",
+    "genres": [
+      "Country",
+      "Contemporary Country",
+      "Bro-Country",
+      "Country Pop"
+    ]
   },
   {
     "id": "2f49bef5-9a27-48c5-922a-43f466a1a681",
@@ -10360,7 +10647,13 @@
     "cover": "https://coverartarchive.org/release-group/2f49bef5-9a27-48c5-922a-43f466a1a681/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Polydor"
+    "label": "Polydor",
+    "genres": [
+      "Soul",
+      "Progressive Soul",
+      "Psychedelic Soul",
+      "Singer-Songwriter"
+    ]
   },
   {
     "id": "3526d8b7-0536-4fc9-b42d-c147c7626882",
@@ -10389,7 +10682,13 @@
     "cover": "https://coverartarchive.org/release-group/e1839fba-12d3-4e22-9d61-79b433511ef0/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Cleopatra"
+    "label": "Cleopatra",
+    "genres": [
+      "Industrial Metal",
+      "Industrial Rock",
+      "Industrial",
+      "Synth-Pop"
+    ]
   },
   {
     "id": "658150db-909b-4c96-98e8-c10bdee302e0",
@@ -10419,7 +10718,13 @@
     "cover": "https://coverartarchive.org/release-group/1dd90467-9b76-41d5-8759-a96b9cc1d938/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "The Other Shoe Production"
+    "label": "The Other Shoe Production",
+    "genres": [
+      "Rock",
+      "Folk Rock",
+      "Country Rock",
+      "Folk"
+    ]
   },
   {
     "id": "061a652e-236e-4043-b4e7-c9fb33c2782a",
@@ -10432,7 +10737,13 @@
     "cover": "https://coverartarchive.org/release-group/061a652e-236e-4043-b4e7-c9fb33c2782a/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Virgin Music Group"
+    "label": "Virgin Music Group",
+    "genres": [
+      "Hard Rock",
+      "Post-Grunge",
+      "Rock",
+      "Pop Rock"
+    ]
   },
   {
     "id": "ea6b57e7-74ec-438a-8947-a1650fd4bd36",
@@ -10445,7 +10756,13 @@
     "cover": "https://coverartarchive.org/release-group/ea6b57e7-74ec-438a-8947-a1650fd4bd36/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Sony Music UK"
+    "label": "Sony Music UK",
+    "genres": [
+      "Alternative Rock",
+      "Rock",
+      "Pop Rock",
+      "Art Rock"
+    ]
   },
   {
     "id": "3fb7ef62-cf69-4293-800d-f18d68eb3c4f",
@@ -10458,7 +10775,13 @@
     "cover": "https://coverartarchive.org/release-group/3fb7ef62-cf69-4293-800d-f18d68eb3c4f/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "London Records"
+    "label": "London Records",
+    "genres": [
+      "Electronic",
+      "Ambient Techno",
+      "Techno",
+      "Ambient House"
+    ]
   },
   {
     "id": "65e72e8a-36d4-4a6b-a411-3904a9943d71",
@@ -10471,7 +10794,13 @@
     "cover": "https://coverartarchive.org/release-group/65e72e8a-36d4-4a6b-a411-3904a9943d71/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Warner Records"
+    "label": "Warner Records",
+    "genres": [
+      "Alternative Country",
+      "Country",
+      "Alternative Rock",
+      "Indie Rock"
+    ]
   },
   {
     "id": "be9dd21b-deda-4c50-ac4e-a3355280e2a3",
@@ -10484,7 +10813,10 @@
     "cover": "https://coverartarchive.org/release-group/be9dd21b-deda-4c50-ac4e-a3355280e2a3/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "three times LOUDER"
+    "label": "three times LOUDER",
+    "genres": [
+      "Hip Hop"
+    ]
   },
   {
     "id": "f89b0a4b-898d-4474-8b1e-29ff639a0742",
@@ -10497,7 +10829,11 @@
     "cover": "https://coverartarchive.org/release-group/f89b0a4b-898d-4474-8b1e-29ff639a0742/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Ernest Jenning Record Co."
+    "label": "Ernest Jenning Record Co.",
+    "genres": [
+      "Art Punk",
+      "Post-Hardcore"
+    ]
   },
   {
     "id": "3a52c2ee-6634-44f7-bf56-1462753e08f3",
@@ -10528,7 +10864,12 @@
     "cover": "https://coverartarchive.org/release-group/bfcc8c05-39f5-4edd-b24c-e35c7f290646/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Dirty Hit"
+    "label": "Dirty Hit",
+    "genres": [
+      "Grunge",
+      "Indie Rock",
+      "Punk"
+    ]
   },
   {
     "id": "b835704b-05f4-4572-ae8f-d0bb9d8a8f95",
@@ -10594,6 +10935,9 @@
     "cover": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3c/4d/87/3c4d877e-35dc-e3b6-7b88-ebdad10deed0/820233885348.jpg/632x632bb.webp",
     "coverSource": "deezer",
     "added": true,
+    "genres": [
+      "Rock"
+    ],
     "label": "Pulling Up Arrows"
   },
   {
@@ -10607,7 +10951,13 @@
     "cover": "https://coverartarchive.org/release-group/6c83f49a-e22d-4e99-8ae5-2e6440856ef2/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "New West Records"
+    "label": "New West Records",
+    "genres": [
+      "Folk",
+      "Folk Rock",
+      "Rock",
+      "British Folk Rock"
+    ]
   },
   {
     "id": "e9831594-a6bf-4ef0-a416-d65e39067516",
@@ -10620,7 +10970,11 @@
     "cover": "https://coverartarchive.org/release-group/e9831594-a6bf-4ef0-a416-d65e39067516/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "section1"
+    "label": "section1",
+    "genres": [
+      "Dance-Punk",
+      "Electronic"
+    ]
   },
   {
     "id": "dd283e0f-056a-4263-969e-b137a46f84f7",
@@ -10633,7 +10987,13 @@
     "cover": "https://coverartarchive.org/release-group/dd283e0f-056a-4263-969e-b137a46f84f7/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Lauren Records"
+    "label": "Lauren Records",
+    "genres": [
+      "Bedroom Pop",
+      "Digicore",
+      "Hyperpop",
+      "Pop"
+    ]
   },
   {
     "id": "d08717bb-0376-4585-9cd2-70b4698b80f2",
@@ -10646,7 +11006,12 @@
     "cover": "https://coverartarchive.org/release-group/d08717bb-0376-4585-9cd2-70b4698b80f2/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Sub Pop Records"
+    "label": "Sub Pop Records",
+    "genres": [
+      "Alternative Hip Hop",
+      "Experimental Hip Hop",
+      "Hip Hop"
+    ]
   },
   {
     "id": "07ae9d2f-e79f-4aa1-83c4-ef7bc9a6e9a0",
@@ -10659,7 +11024,13 @@
     "cover": "https://coverartarchive.org/release-group/07ae9d2f-e79f-4aa1-83c4-ef7bc9a6e9a0/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Old Green Barn"
+    "label": "Old Green Barn",
+    "genres": [
+      "Pop",
+      "Rock",
+      "Americana",
+      "Alternative Rock"
+    ]
   },
   {
     "id": "d2a57b9f-6b4a-45f1-8cd9-fd202445c7eb",
@@ -10672,7 +11043,13 @@
     "cover": "https://coverartarchive.org/release-group/d2a57b9f-6b4a-45f1-8cd9-fd202445c7eb/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Feels Run Free"
+    "label": "Feels Run Free",
+    "genres": [
+      "Alternative R&B",
+      "Soul",
+      "Contemporary R&B",
+      "R&B"
+    ]
   },
   {
     "id": "58d15443-012e-4b91-9e9b-9bd6fb326cae",
@@ -10685,7 +11062,13 @@
     "cover": "https://coverartarchive.org/release-group/58d15443-012e-4b91-9e9b-9bd6fb326cae/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Republic of Music"
+    "label": "Republic of Music",
+    "genres": [
+      "Synth-Pop",
+      "Electronic",
+      "Minimal Synth",
+      "New Wave"
+    ]
   },
   {
     "id": "762c9862-5d58-4a98-bfec-b402800b34cc",
@@ -10698,7 +11081,10 @@
     "cover": "https://coverartarchive.org/release-group/762c9862-5d58-4a98-bfec-b402800b34cc/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Virgin Music Group"
+    "label": "Virgin Music Group",
+    "genres": [
+      "Pop Punk"
+    ]
   },
   {
     "id": "d90e6f7f-8510-463d-8111-c59c5c1ba05e",
@@ -10732,7 +11118,13 @@
     "cover": "https://coverartarchive.org/release-group/717c7b32-7164-437a-8b5e-b12cbc9ccbd3/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Saddle Creek Records"
+    "label": "Saddle Creek Records",
+    "genres": [
+      "Indie Rock",
+      "Singer-Songwriter",
+      "Alternative Rock",
+      "Grunge"
+    ]
   },
   {
     "id": "ec4465c8-7590-4455-a095-599af468a73e",
@@ -10761,7 +11153,13 @@
     "cover": "https://coverartarchive.org/release-group/587890dc-1016-40b6-866c-2bd434c6e780/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Merge Records"
+    "label": "Merge Records",
+    "genres": [
+      "Alternative Rock",
+      "Jangle Pop",
+      "Power Pop",
+      "Indie Rock"
+    ]
   },
   {
     "id": "54be6365-1bc0-4825-b87e-505a2b48fade",
@@ -10795,7 +11193,13 @@
     "cover": "https://coverartarchive.org/release-group/a6927b59-bf01-4cfc-adeb-be24c65ccb7c/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Cooking Vinyl"
+    "label": "Cooking Vinyl",
+    "genres": [
+      "Rock",
+      "Alternative Rock",
+      "Indie Rock",
+      "Soft Rock"
+    ]
   },
   {
     "id": "25b19d3b-fc81-4391-b91a-8a58c975c688",
@@ -10825,7 +11229,13 @@
     "cover": "https://coverartarchive.org/release-group/73714ff9-11a6-4a71-8abf-af9466156b4c/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Merge Records"
+    "label": "Merge Records",
+    "genres": [
+      "Alternative Rock",
+      "Dream Pop",
+      "Folk Rock",
+      "Indie Rock"
+    ]
   },
   {
     "id": "c3feda92-8bb2-4ebd-8933-ce2853568b93",
@@ -10838,7 +11248,10 @@
     "cover": "https://coverartarchive.org/release-group/c3feda92-8bb2-4ebd-8933-ce2853568b93/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "Matador"
+    "label": "Matador",
+    "genres": [
+      "Indie Pop"
+    ]
   },
   {
     "id": "744372c3-6396-4994-b09b-b24a4d7ea358",
@@ -10920,7 +11333,13 @@
     "cover": "https://coverartarchive.org/release-group/7ac04e64-6b47-4346-84b7-22cde1d90bf3/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "RCA"
+    "label": "RCA",
+    "genres": [
+      "Alternative R&B",
+      "Funk",
+      "Pop",
+      "R&B"
+    ]
   },
   {
     "id": "db1c901e-4943-460c-b6c8-e39e44ebbbde",
@@ -10933,7 +11352,12 @@
     "cover": "https://coverartarchive.org/release-group/db1c901e-4943-460c-b6c8-e39e44ebbbde/front-500",
     "coverSource": "caa",
     "added": true,
-    "label": "EMI North"
+    "label": "EMI North",
+    "genres": [
+      "Glam Rock",
+      "Art Pop",
+      "Post-Punk"
+    ]
   },
   {
     "id": "6f1ee284-6a92-3840-8511-cf3e446f7ea2",
@@ -168572,6 +168996,13 @@
         "year": 2026,
         "rank": null
       }
+    ],
+    "genres": [
+      "Dreamy Country",
+      "Country Pop",
+      "Soft Rock",
+      "Americana",
+      "Dream Pop"
     ]
   },
   {
@@ -168591,6 +169022,11 @@
         "year": 2026,
         "rank": null
       }
+    ],
+    "genres": [
+      "Americana",
+      "Alternative Country",
+      "Country"
     ]
   },
   {
@@ -168611,7 +169047,13 @@
         "rank": null
       }
     ],
-    "label": "Warner Records Nashville"
+    "label": "Warner Records Nashville",
+    "genres": [
+      "Contemporary Country",
+      "Country",
+      "Country Pop",
+      "Country Rock"
+    ]
   },
   {
     "id": "c7501014-9475-4d1e-8c5a-9f900e8fd1ec",
@@ -168631,7 +169073,11 @@
         "rank": null
       }
     ],
-    "label": "Rounder"
+    "label": "Rounder",
+    "genres": [
+      "Americana",
+      "Folk"
+    ]
   },
   {
     "id": "e11a11d7-1da4-4b6d-9ccb-6a258dcdb401",
@@ -168651,7 +169097,11 @@
         "rank": null
       }
     ],
-    "label": "RCA"
+    "label": "RCA",
+    "genres": [
+      "Country",
+      "Country Rock"
+    ]
   },
   {
     "id": "3047a273-2097-4442-8910-bc3a3e7cce0b",
@@ -168671,7 +169121,11 @@
         "rank": null
       }
     ],
-    "label": "Columbia"
+    "label": "Columbia",
+    "genres": [
+      "Country",
+      "Contemporary Country"
+    ]
   },
   {
     "id": "fff42f9d-dced-4c60-bc26-aa4ed12cf9a1",
@@ -168714,7 +169168,12 @@
         "rank": null
       }
     ],
-    "label": "Cut a Shine Records"
+    "label": "Cut a Shine Records",
+    "genres": [
+      "Americana",
+      "Neo-Traditional Country",
+      "Country"
+    ]
   },
   {
     "id": "95970ab5-003f-41fa-a1e2-8557aa41ac04",
@@ -168761,7 +169220,12 @@
         "rank": null
       }
     ],
-    "label": "Blue Highway Records"
+    "label": "Blue Highway Records",
+    "genres": [
+      "Country",
+      "Honky Tonk",
+      "Neo-Traditional Country"
+    ]
   },
   {
     "id": "04963c94-b82d-4251-998f-3dea3646f70c",
@@ -168780,6 +169244,9 @@
         "year": 2026,
         "rank": null
       }
+    ],
+    "genres": [
+      "Country"
     ]
   },
   {
@@ -168800,7 +169267,12 @@
         "rank": null
       }
     ],
-    "label": "MCA Nashville"
+    "label": "MCA Nashville",
+    "genres": [
+      "Country",
+      "Contemporary Country",
+      "Country Pop"
+    ]
   },
   {
     "id": "b32986fd-83dd-43d7-bea9-6aae6b403014",
@@ -168820,7 +169292,13 @@
         "rank": null
       }
     ],
-    "label": "Vanner Records"
+    "label": "Vanner Records",
+    "genres": [
+      "Country",
+      "Contemporary Country",
+      "Country Pop",
+      "Singer-Songwriter"
+    ]
   },
   {
     "id": "8cfd8d4a-ab76-4a3a-bf63-567a43828f51",
@@ -168840,7 +169318,13 @@
         "rank": null
       }
     ],
-    "label": "Lost Highway"
+    "label": "Lost Highway",
+    "genres": [
+      "Country",
+      "Contemporary Country",
+      "Country Pop",
+      "Alternative Country"
+    ]
   },
   {
     "id": "50827cae-43e7-46f8-a724-f72c193d0165",
@@ -168883,7 +169367,11 @@
         "rank": null
       }
     ],
-    "label": "Stoney Creek Records"
+    "label": "Stoney Creek Records",
+    "genres": [
+      "Country",
+      "Contemporary Country"
+    ]
   },
   {
     "id": "7707891c-54fd-4855-955d-c7b0bc33e111",
@@ -168903,7 +169391,13 @@
         "rank": null
       }
     ],
-    "label": "Signature Sounds"
+    "label": "Signature Sounds",
+    "genres": [
+      "Alternative Country",
+      "Country",
+      "Folk",
+      "Singer-Songwriter"
+    ]
   },
   {
     "id": "f2a4d55d-a08f-4c2d-8180-95d9cc67172c",
@@ -168947,7 +169441,10 @@
         "rank": null
       }
     ],
-    "label": "Mountainrose Sparrow, LLC"
+    "label": "Mountainrose Sparrow, LLC",
+    "genres": [
+      "Country"
+    ]
   },
   {
     "id": "0da774d3-40be-3971-bb40-68361009a3b4",
