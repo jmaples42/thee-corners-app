@@ -27,7 +27,7 @@ interface Props {
 const seedOf = (a: CatalogAlbum): AlbumSeed => ({ id: a.id, title: a.title, artist: a.artist, cover: a.cover });
 // After a pick the other cover is swiped away and the chosen one comes to the middle, bigger, and stays
 // there for a couple of seconds (long enough to read it, or add it to your collection) before the next pair.
-const HOLD_MS = 2000;
+const HOLD_MS = 1000;
 const NEXT_PAIR_MS = 640 + HOLD_MS;
 const promptKey = (uid: string) => `taste-game-prompt:${uid}`;
 
