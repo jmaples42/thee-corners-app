@@ -384,6 +384,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Corners' artist catalog: one doc per artist, id = their Spotify artist id. Built by
+    // scripts/catalog/artists.js from the Chartmetric top 1,000 and written only with the admin key.
+    match /artists/{artistId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
     match /catalog/{albumId} {
       allow read: if isSignedIn();
       allow write: if false;

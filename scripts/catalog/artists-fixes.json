@@ -1,0 +1,42 @@
+{
+  "_about": "Hand fixes for artists.js. exclude: names left out of the artists collection, with why. keep: names kept even though their Spotify profile has under 1,000 followers (big where Spotify isn't). rename: Chartmetric's name -> the name to show.",
+  "exclude": {
+    "Grand Theft Auto VI": "a video game",
+    "League of Legends": "a video game",
+    "The Hunger Games": "a film franchise",
+    "Marvel": "a film franchise",
+    "Disney": "a company",
+    "Cast - Frozen": "a film cast",
+    "Cast of Frozen 2": "a film cast",
+    "CoComelon": "a children's TV brand",
+    "LooLoo Kids": "a children's TV brand",
+    "El Payaso Plim Plim": "a children's TV character",
+    "Real Madrid": "a football club",
+    "Neymar": "a footballer",
+    "IShowSpeed": "a streamer",
+    "Kai Cenat": "a streamer",
+    "Carryminati": "a YouTuber",
+    "German Garmendia": "a YouTuber",
+    "Ria Ricis": "a YouTuber",
+    "Atta Halilintar": "a YouTuber",
+    "Ivana Alawi": "an actor and YouTuber",
+    "Kevin Hart": "a comedian",
+    "Dwayne Johnson": "an actor",
+    "Salman Khan": "an actor",
+    "God": "not a real artist profile",
+    "Roddy Blacks": "an impostor profile",
+    "Allan Jackson": "an impostor profile",
+    "Noah Preminger": "a stream-farm profile (Chill Tone)",
+    "Max Light": "a stream-farm profile (Chill Tone)",
+    "Muspace Lofi": "a playlist-filler profile",
+    "BCD Studio": "a playlist-filler profile",
+    "Aurelien Froissart": "a playlist-filler profile",
+    "Ye": "a second profile of Kanye West"
+  },
+  "keep": ["Shilpi Singh", "G.V. Prakash Kumar", "Дмитрий Масленников", "Mont Pantoja"],
+  "rename": {
+    "P.Tchaikowisky": "Pyotr Ilyich Tchaikovsky",
+    "Beethoven Ludwig Van": "Ludwig van Beethoven",
+    "Frediric François Chopin": "Frédéric Chopin"
+  }
+}

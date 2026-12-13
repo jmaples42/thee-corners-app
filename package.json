@@ -26,7 +26,9 @@
     "catalog:releases": "node scripts/catalog/releases.js",
     "catalog:bulk": "node scripts/catalog/bulk.js",
     "test:delete": "firebase emulators:exec --only firestore --project rules-test \"node --test tests/deleteData.test.js\"",
-    "catalog:genres": "node scripts/catalog/genres.js"
+    "catalog:genres": "node scripts/catalog/genres.js",
+    "catalog:artists": "node scripts/catalog/artists.js",
+    "catalog:artists:publish": "node scripts/catalog/publish-artists.js"
   },
   "dependencies": {
     "@expo-google-fonts/inter-tight": "^0.4.2",
