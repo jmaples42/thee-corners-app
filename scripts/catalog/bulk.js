@@ -8,7 +8,7 @@
  *   npm run catalog:bulk -- file.csv                 # match everything (resumable) and write bulk-review.csv
  *   npm run catalog:bulk -- file.csv --add           # ...and add the clean matches to the catalog files
  *   npm run catalog:bulk -- file.csv --add --limit 500   # only the first 500 rows (testing)
- *   add --retry-review to look the review ones up again
+ *   add --retry-review to look the review ones up again; --review chartmetric-review.csv writes the review list there
  *
  * What it adds: albums that matched cleanly (same title and artist, MusicBrainz score 80+), are studio
  * albums, EPs or live albums (compilations, remixes and DJ mixes are left out), and have a cover (Cover
@@ -34,7 +34,7 @@ const RETRY_REVIEW = args.includes('--retry-review');   // look the 'no clean ma
 const LIMIT = Number(flag('--limit', 0)) || 0;
 const SAMPLE = Number(flag('--sample', 0)) || 0;
 const CACHE = path.join(__dirname, '.bulk-cache.json');
-const REVIEW = path.join(__dirname, 'bulk-review.csv');
+const REVIEW = flag('--review') ? path.resolve(flag('--review')) : path.join(__dirname, 'bulk-review.csv');   // --review other.csv keeps another list's review file
 const WORKERS = 4;
 
 // ── CSV ─────────────────────────────────────────────────────────────────────────────────────
