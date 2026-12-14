@@ -21,6 +21,7 @@ import { Person, mentionedUids } from '../utils/mentions';
 import Avatar from '../components/Avatar';
 import ReplyQuote, { snippetOf, rq } from '../components/ReplyQuote';
 import { messageTime } from '../utils/time';
+import { threadRows } from '../utils/thread';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
 
@@ -45,14 +46,16 @@ function MemberChip({ uid }: { uid: string }) {
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
-// A message continues the previous one's group when the same person sent both within a few minutes.
-// A reply never does: it starts a group, so its quote sits under a name and time.
-const continuesGroup = (m: Message, older?: Message) =>
-  !!older && !m.replyToId && older.uid === m.uid && m.createdAt - older.createdAt < GROUP_GAP_MS;
+// A message continues the one above it when the same person sent both within a few minutes. A reply never
+// does (it starts with a name and time), and neither does a message that follows a thread's replies.
+const continuesGroup = (m: Message, older?: { message: Message; reply: boolean }) =>
+  !!older && !older.reply && !m.replyToId && older.message.uid === m.uid && m.createdAt - older.message.createdAt < GROUP_GAP_MS;
 
 // A plain chat message: avatar and handle on the first of a group, then just the text.
-function TextRow({ message, showHeader, currentUid, cornerId, original, originalHidden, canReply, onReply, onJump }: {
-  message: TextMessage; showHeader: boolean; currentUid: string; cornerId: string;
+function TextRow({ message, showHeader, showQuote, currentUid, cornerId, original, originalHidden, canReply, onReply, onJump }: {
+  message: TextMessage; showHeader: boolean;
+  // A reply sits under the message it answers, so it only repeats a quote when it answers a different one.
+  showQuote: boolean; currentUid: string; cornerId: string;
   // The message this one answers (undefined = deleted), whether it's hidden from you, and what tapping does.
   original?: Message; originalHidden?: boolean;
   canReply: boolean; onReply: () => void; onJump: (id: string) => void;
@@ -95,7 +98,7 @@ function TextRow({ message, showHeader, currentUid, cornerId, original, original
             <Text style={s.msgTime}>{messageTime(message.createdAt)}</Text>
           </TouchableOpacity>
         ) : null}
-        {message.replyToId ? <ReplyQuote original={original} hidden={originalHidden} onPress={() => onJump(message.replyToId!)} /> : null}
+        {message.replyToId && showQuote ? <ReplyQuote original={original} hidden={originalHidden} onPress={() => onJump(message.replyToId!)} /> : null}
         <MentionText text={message.text} mentions={message.mentions} style={s.msgText} />
       </View>
     </Pressable>
@@ -163,11 +166,13 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
   const messages = allMessages.filter(m => m.uid === currentUid || (!blocked.has(m.uid) && !reported.has(reportKey('post', corner.id, m.id))));
   // Every message by id, so a reply can find what it answers (it holds only the id).
   const byId = useMemo(() => new Map(allMessages.map(m => [m.id, m])), [allMessages]);
+  // Replies sit under the message they answer (utils/thread.ts), not at the bottom.
+  const rows = useMemo(() => threadRows(messages), [messages]);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
-  const listRef = useRef<FlatList<Message>>(null);
+  const listRef = useRef<FlatList<ReturnType<typeof threadRows<Message>>[number]>>(null);
   const isHidden = (m: Message) => m.uid !== currentUid && (blocked.has(m.uid) || reported.has(reportKey('post', corner.id, m.id)));
   const jumpTo = (id: string) => {
-    const index = messages.findIndex(m => m.id === id);
+    const index = rows.findIndex(r => r.message.id === id);
     if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
   };
   const [draft, setDraft] = useState('');
@@ -231,8 +236,8 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
         <FlatList
           ref={listRef}
           inverted
-          data={messages}
-          keyExtractor={m => m.id}
+          data={rows}
+          keyExtractor={r => r.message.id}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingVertical: 12 }}
@@ -241,16 +246,19 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
             listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
             setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }), 300);
           }}
-          renderItem={({ item, index }) => {
-            const grouped = continuesGroup(item, messages[index + 1]);
+          renderItem={({ item: row, index }) => {
+            const item = row.message;
+            const grouped = continuesGroup(item, rows[index + 1]);
             const original = item.replyToId ? byId.get(item.replyToId) : undefined;
-            return isTextMessage(item)
+            const content = isTextMessage(item)
               ? <TextRow
-                  message={item} showHeader={!grouped} currentUid={currentUid} cornerId={corner.id}
+                  message={item} showHeader={!grouped} showQuote={!row.reply || item.replyToId !== row.rootId}
+                  currentUid={currentUid} cornerId={corner.id}
                   original={original} originalHidden={!!original && isHidden(original)}
                   canReply={isMember} onReply={() => setReplyingTo(item)} onJump={jumpTo}
                 />
               : <PostCard post={item} currentUid={currentUid} cornerId={corner.id} hideAuthor={grouped} readOnly={!isMember} onReply={isMember ? () => setReplyingTo(item) : undefined} />;
+            return row.reply ? <View style={s.thread}>{content}</View> : content;
           }}
           ListEmptyComponent={
             <View style={[s.empty, { transform: [{ scaleY: -1 }] }]}>
@@ -339,6 +347,8 @@ const s = StyleSheet.create({
   empty: { padding: 48, alignItems: 'center' },
   emptyTitle: { fontFamily: Font.display, fontSize: 20, color: Colors.cream, marginBottom: 8 },
   emptyBody: { fontFamily: Font.body, fontSize: 16, color: Colors.mutedText },
+  // A reply sits under what it answers, set in with a line down the side.
+  thread: { marginLeft: 38, borderLeftWidth: 2, borderLeftColor: Colors.border },
   msgRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 2 },
   msgRowFirst: { paddingTop: 12 },
   msgGutter: { width: 36, marginRight: 12 },

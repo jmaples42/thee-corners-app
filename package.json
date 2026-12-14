@@ -21,6 +21,7 @@
     "test:time": "node --test tests/time.test.js",
     "test:adventure": "node --test tests/adventure.test.js",
     "test:taste": "node --test tests/taste.test.js",
+    "test:thread": "node --test tests/thread.test.js",
     "test:bundle": "node --test tests/catalogBundle.test.js",
     "catalog:labels": "node scripts/catalog/labels.js",
     "catalog:releases": "node scripts/catalog/releases.js",

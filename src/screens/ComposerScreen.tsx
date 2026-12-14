@@ -21,6 +21,7 @@ import {
 
 function detectSource(url: string): LinkMeta['source'] {
   if (url.includes('spotify.com')) return 'spotify';
+  if (url.includes('music.apple.com') || url.includes('itunes.apple.com')) return 'apple';
   if (url.includes('bandcamp.com')) return 'bandcamp';
   if (url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
   if (url.includes('soundcloud.com')) return 'soundcloud';
@@ -31,6 +32,7 @@ function parseTitle(url: string): string {
   // Placeholder until the lookup returns (and the fallback if it fails): never a bare id.
   const sp = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist|episode|show|artist)\//);
   if (sp) return `Spotify ${sp[1]}`;
+  if (/music\.apple\.com/.test(url)) return 'Apple Music';
   try {
     const u = new URL(url);
     const parts = u.pathname.split('/').filter(Boolean);
@@ -113,7 +115,7 @@ export default function ComposerScreen({
     }
     const source = detectSource(val);
     setLinkMeta({ source, title: parseTitle(val), url: val });
-    // The real name and cover art for Spotify / SoundCloud / Bandcamp links.
+    // The real name and cover art for Spotify / Apple Music / SoundCloud / Bandcamp links.
     fetchLinkMeta(val, source).then(info => {
       if (info && seq === linkSeq.current) {
         setLinkMeta(m => (m ? { ...m, title: info.title, ...(info.thumbnail ? { thumbnail: info.thumbnail } : {}) } : m));
@@ -273,7 +275,7 @@ export default function ComposerScreen({
 
           <View style={s.section}>
             <Text style={s.label}>{YOUTUBE_API_KEY ? 'OR PASTE A LINK' : 'THE LINK'}</Text>
-            <Text style={s.hint}>Spotify · Bandcamp · YouTube · SoundCloud</Text>
+            <Text style={s.hint}>Spotify · Apple Music · Bandcamp · YouTube · SoundCloud</Text>
             <TextInput
               style={s.linkInput}
               value={linkMeta?.source === 'corners' ? '' : link}
