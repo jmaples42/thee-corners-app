@@ -275,3 +275,36 @@ test('hidden names are left out and the next one moves up', () => {
   // Names that don't exist are harmless.
   assert.deepEqual(summarize(catalog, picks, { genres: ['Polka'] }).genres.length, 2);
 });
+
+// ---- the share link (src/utils/tasteShare.ts) ----
+execSync(`npx tsc src/utils/tasteShare.ts src/utils/persona.ts --outDir ${out} --module commonjs --target es2020 --skipLibCheck`,
+  { cwd: path.join(__dirname, '..'), stdio: 'pipe' });
+const { tasteShareUrl, tasteShareMessage, TASTE_SHARE_BASE } = require(path.join(out, 'tasteShare.js'));
+const { ALL_PERSONAS } = require(path.join(out, 'persona.js'));
+
+test('the share message names the persona and asks them to try their own', () => {
+  assert.equal(tasteShareMessage('The Hook Hunter'), "Corners thinks I'm The Hook Hunter. Check it out and try your own.");
+});
+
+test('the share link carries the persona and the snapshot, and nothing else', () => {
+  const id = 'c1fa4d2c-ec62-37d5-b01d-6df7f8fd2c90';
+  const url = tasteShareUrl({ personaId: 'hook-hunter', from: ' Jonee ', genres: ['Pop', 'Soul & R&B', 'Hip Hop', 'Jazz'], era: '1990s', position: 0.624, albumId: id });
+  assert.equal(url, `${TASTE_SHARE_BASE}/hook-hunter?from=Jonee&g=Pop%2CSoul%20%26%20R%26B%2CHip%20Hop&e=1990s&p=62&a=${id}`);
+});
+
+test('the share link leaves out what is missing or not valid', () => {
+  assert.equal(tasteShareUrl({ personaId: 'deep-diver' }), `${TASTE_SHARE_BASE}/deep-diver`);
+  const url = tasteShareUrl({ personaId: 'deep-diver', from: '   ', era: 'the nineties', position: null, albumId: 'not an id', genres: ['', ' '] });
+  assert.equal(url, `${TASTE_SHARE_BASE}/deep-diver`);
+});
+
+test('a long name is cut, and the position stays between 0 and 100', () => {
+  const url = tasteShareUrl({ personaId: 'x', from: 'a'.repeat(80), position: 3 });
+  assert.ok(url.includes(`from=${'a'.repeat(30)}&`));
+  assert.ok(url.endsWith('p=100'));
+});
+
+test('every persona id is safe to put in a link', () => {
+  for (const p of ALL_PERSONAS) assert.match(p.id, /^[a-z0-9-]+$/);
+  assert.equal(new Set(ALL_PERSONAS.map(p => p.id)).size, ALL_PERSONAS.length);
+});

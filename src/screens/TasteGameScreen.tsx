@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Image, ScrollView, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ActivityIndicator, Alert,
-  Animated, Easing, Dimensions, AccessibilityInfo, Share,
+  Animated, Easing, Dimensions, AccessibilityInfo, Share, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -19,6 +19,8 @@ import {
 import { ArtistList, makeAdventure } from '../utils/adventure';
 import TasteMakerCard from '../components/TasteMakerCard';
 import { MIN_PICKS_FOR_PERSONA, personaFor } from '../utils/persona';
+import { tasteShareMessage, tasteShareUrl } from '../utils/tasteShare';
+import { useProfile } from '../hooks/useProfile';
 import { MIN_PICKS_FOR_SUGGESTIONS, enoughForSuggestions, suggest } from '../utils/recommend';
 import topArtists from '../data/topArtists.json';
 import type { AlbumSeed } from './CatalogAlbumScreen';
@@ -167,22 +169,22 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
 
   // Your Taste. Maker. persona (utils/persona.ts) and the card you can share.
   const persona = useMemo(() => (view === 'taste' && catalog && picks ? personaFor(catalog, picks, adventure) : null), [view, catalog, picks, adventure]);
-  const cardRef = useRef<View>(null);
-  const shareCard = async () => {
+  // Sharing sends a link to a page on the Corners site (utils/tasteShare.ts) that says who you are and shows
+  // this snapshot, with a button to play it themselves.
+  const me = useProfile(uid);
+  const shareCard = () => {
     if (!persona || !summary) return;
-    try {
-      // These two come with the newer builds; an older build falls through to sharing text.
-      const { captureRef } = require('react-native-view-shot');
-      const Sharing = require('expo-sharing');
-      if (cardRef.current && (await Sharing.isAvailableAsync())) {
-        const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share your taste' });
-        return;
-      }
-    } catch {}
-    const genres = summary.genres.slice(0, 3).map(g => g.name);
-    const lines = [`${persona.persona.name}: ${persona.persona.pitch}`, genres.length ? `Top genres: ${genres.join(', ')}` : '', 'Taste. Maker. on Corners'].filter(Boolean);
-    Share.share({ message: lines.join('\n') }).catch(() => {});
+    const url = tasteShareUrl({
+      personaId: persona.persona.id,
+      from: me?.displayName || me?.username,
+      genres: summary.genres.slice(0, 3).map(g => g.name),
+      era: summary.decades[0]?.name,
+      position: adventure ? adventure.position : null,
+      albumId: summary.top[0]?.album.id,
+    });
+    const message = tasteShareMessage(persona.persona.name);
+    // iOS takes the link on its own (so Messages shows a preview of the page); Android only takes text.
+    Share.share(Platform.OS === 'ios' ? { message, url } : { message: `${message}\n${url}` }).catch(() => {});
   };
 
   const takeOff = (kind: HiddenKind, name: string) =>
@@ -314,7 +316,6 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
                 <>
                   <Text style={[s.sectionLabel, { marginTop: 32 }]}>YOUR TASTE MAKER</Text>
                   <TasteMakerCard
-                    ref={cardRef}
                     persona={persona.persona}
                     also={persona.also}
                     genres={summary.genres.slice(0, 3).map(g => g.name)}
@@ -322,7 +323,7 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
                     position={adventure ? adventure.position : null}
                     topAlbum={summary.top[0] ? { title: summary.top[0].album.title, artist: summary.top[0].album.artist, cover: summary.top[0].album.cover } : undefined}
                   />
-                  <TouchableOpacity onPress={shareCard} style={s.outlineBtn} accessibilityRole="button" accessibilityLabel="Share your Taste Maker card">
+                  <TouchableOpacity onPress={shareCard} style={s.outlineBtn} accessibilityRole="button" accessibilityLabel="Share your Taste Maker result">
                     <Text style={s.outlineText}>SHARE MY TASTE</Text>
                   </TouchableOpacity>
                 </>
