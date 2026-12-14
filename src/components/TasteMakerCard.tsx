@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useState } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
@@ -16,10 +16,17 @@ interface Props {
 }
 
 // The shareable card: what kind of taste maker someone is. It is what gets turned into a picture when
-// they share, so it holds only what they'd want to post (no name, no email), at a fixed 4:5 shape.
+// they share, so it holds only what they'd want to post (no name, no email), at least 4:5.
 const TasteMakerCard = forwardRef<View, Props>(function TasteMakerCard({ persona, also, genres, era, position, topAlbum }, ref) {
+  // At least 4:5, but it grows when a long description needs the room, so nothing is cut off in the shared picture.
+  const [width, setWidth] = useState(0);
   return (
-    <View ref={ref} collapsable={false} style={s.card}>
+    <View
+      ref={ref}
+      collapsable={false}
+      onLayout={e => setWidth(e.nativeEvent.layout.width)}
+      style={[s.card, width ? { minHeight: width * 1.25 } : null]}
+    >
       <View style={s.top}>
         {/* the Corners lockup (mark + wordmark), dark on the card's light background; 3.83:1 */}
         <Image source={require('../../assets/logo-lockup.png')} style={s.lockup} accessibilityLabel="Corners" />
@@ -65,6 +72,7 @@ const TasteMakerCard = forwardRef<View, Props>(function TasteMakerCard({ persona
           </View>
         </View>
       ) : null}
+      <Text style={s.link}>corners.thefanlab.com/taste</Text>
     </View>
   );
 });
@@ -73,7 +81,7 @@ export default TasteMakerCard;
 
 const s = StyleSheet.create({
   card: {
-    aspectRatio: 4 / 5, backgroundColor: Colors.darkBrown, borderWidth: 1, borderColor: Colors.rust,
+    backgroundColor: Colors.darkBrown, borderWidth: 1, borderColor: Colors.rust,
     padding: 22, justifyContent: 'space-between',
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -95,5 +103,6 @@ const s = StyleSheet.create({
   track: { height: 4, backgroundColor: Colors.border, marginHorizontal: 7, justifyContent: 'center' },
   dot: { position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: Colors.rust, marginLeft: -7, top: -5 },
   ends: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  link: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 1, textAlign: 'center' },
   end: { fontFamily: Font.label, fontSize: 9, color: Colors.mutedText, letterSpacing: 1 },
 });
