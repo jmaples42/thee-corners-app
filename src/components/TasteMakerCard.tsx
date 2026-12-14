@@ -21,8 +21,8 @@ const TasteMakerCard = forwardRef<View, Props>(function TasteMakerCard({ persona
   return (
     <View ref={ref} collapsable={false} style={s.card}>
       <View style={s.top}>
-        {/* the cream Corners lockup (mark + wordmark) for dark backgrounds; 3.83:1 */}
-        <Image source={require('../../assets/lockup-cream.png')} style={s.lockup} accessibilityLabel="Corners" />
+        {/* the Corners lockup (mark + wordmark), dark on the card's light background; 3.83:1 */}
+        <Image source={require('../../assets/logo-lockup.png')} style={s.lockup} accessibilityLabel="Corners" />
         <Text style={s.brand}>TASTE. MAKER.</Text>
       </View>
       <View style={s.middle}>
