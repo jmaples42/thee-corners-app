@@ -20,7 +20,11 @@ interface Props {
 const TasteMakerCard = forwardRef<View, Props>(function TasteMakerCard({ persona, also, genres, era, position, topAlbum }, ref) {
   return (
     <View ref={ref} collapsable={false} style={s.card}>
-      <Text style={s.brand}>TASTE. MAKER.</Text>
+      <View style={s.top}>
+        {/* the cream Corners lockup (mark + wordmark) for dark backgrounds; 3.83:1 */}
+        <Image source={require('../../assets/lockup-cream.png')} style={s.lockup} accessibilityLabel="Corners" />
+        <Text style={s.brand}>TASTE. MAKER.</Text>
+      </View>
       <View style={s.middle}>
         <Text style={s.name}>{persona.name}</Text>
         <Text style={s.pitch}>{persona.pitch}</Text>
@@ -72,6 +76,8 @@ const s = StyleSheet.create({
     aspectRatio: 4 / 5, backgroundColor: Colors.darkBrown, borderWidth: 1, borderColor: Colors.rust,
     padding: 22, justifyContent: 'space-between',
   },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  lockup: { width: 92, height: 24 },
   brand: { fontFamily: Font.label, fontSize: 13, color: Colors.amberText, letterSpacing: 3 },
   middle: { gap: 12 },
   name: { fontFamily: Font.display, fontSize: 36, lineHeight: 40, color: Colors.cream },
