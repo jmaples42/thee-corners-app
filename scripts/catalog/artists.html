@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corners artists</title>
+<style>
+  :root { --bone:#f1e9cf; --cream:#f8f1d6; --ink:#1a120e; --muted:#6e5f4a; --rule:#c5b790; --rose:#a82a5a; --olive:#5b6a33; --ochre:#8a4f0c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bone); color:var(--ink); font:15px/1.4 -apple-system, "Inter Tight", system-ui, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bone); border-bottom:1px solid var(--rule); padding:14px 24px; }
+  .bar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; max-width:1100px; margin:0 auto; }
+  h1 { font-size:18px; margin:0 8px 0 0; letter-spacing:-.01em; }
+  input[type=search], select { font:inherit; padding:8px 10px; border:1px solid var(--rule); background:var(--cream); color:var(--ink); }
+  input[type=search] { width:240px; }
+  select { max-width:200px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font:600 12px/1 inherit; letter-spacing:.06em; text-transform:uppercase; padding:8px 10px; border:1px solid var(--rule); background:transparent; color:var(--ink); cursor:pointer; }
+  .chip.on { background:var(--ink); border-color:var(--ink); color:var(--bone); }
+  .spacer { flex:1; }
+  .btn { font-weight:600; font-size:12px; letter-spacing:.06em; text-transform:uppercase; padding:9px 12px; border:1px solid var(--ink); color:var(--ink); text-decoration:none; }
+  main { max-width:1100px; margin:0 auto; padding:8px 24px 80px; }
+  .count { color:var(--muted); font-size:13px; padding:10px 0; }
+  .row { border-bottom:1px solid var(--rule); }
+  .head { display:grid; grid-template-columns:44px 64px 1fr auto; gap:14px; align-items:center; padding:10px 0; cursor:pointer; }
+  .head:hover .name { color:var(--rose); }
+  .rank { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; text-align:right; }
+  .thumb { width:64px; height:64px; background:#e5d9b3; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:10px; text-align:center; }
+  .thumb img { width:64px; height:64px; object-fit:cover; display:block; }
+  .name { font-weight:700; font-size:16px; }
+  .meta { color:var(--muted); font-size:14px; }
+  .tags { margin-top:4px; display:flex; gap:4px; flex-wrap:wrap; }
+  .tag { font-size:11px; padding:2px 6px; border:1px solid var(--rule); color:var(--muted); }
+  .n { font-size:13px; color:var(--muted); text-align:right; white-space:nowrap; }
+  .n b { color:var(--ink); font-size:16px; }
+  .n.none b { color:var(--rose); }
+  .panel { background:var(--cream); border:1px solid var(--rule); padding:16px; margin:0 0 14px; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:12px 20px; }
+  .facts label { display:block; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ochre); margin-bottom:2px; }
+  .facts .wide { grid-column:1 / -1; }
+  .facts a { color:var(--rose); }
+  .facts > div { min-width:0; overflow-wrap:anywhere; }
+  .facts code { font-size:12px; }
+  h3 { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ochre); margin:16px 0 8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px,1fr)); gap:12px; }
+  .alb img, .alb .ph { width:100%; aspect-ratio:1; object-fit:cover; display:block; background:#e5d9b3; }
+  .alb span { display:block; font-size:12px; line-height:1.3; margin-top:4px; }
+  .alb em { font-style:normal; color:var(--muted); }
+  .empty { color:var(--muted); font-size:14px; }
+  .ex { display:grid; grid-template-columns:1fr 2fr; gap:12px; padding:8px 0; border-bottom:1px solid var(--rule); }
+  .ex span { color:var(--muted); }
+  .note { color:var(--muted); font-size:13px; }
+  .err { color:var(--rose); padding:20px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Corners artists</h1>
+    <input id="q" type="search" placeholder="Search artists" autocomplete="off">
+    <select id="country"><option value="">Every country</option></select>
+    <select id="stage"><option value="">Every career stage</option></select>
+    <select id="genre"><option value="">Every genre</option></select>
+    <select id="sort">
+      <option value="rank">Sort: rank</option>
+      <option value="albums">Sort: most albums</option>
+      <option value="name">Sort: name</option>
+      <option value="first">Sort: first release</option>
+    </select>
+    <div class="chips" id="chips"></div>
+    <div class="spacer"></div>
+    <a class="btn" href="/">Albums</a>
+  </div>
+</header>
+<main>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+</main>
+<script>
+const FILTERS = [['all', 'All'], ['with', 'With albums'], ['without', 'No albums'], ['excluded', 'Left out']];
+let data = { artists: [], albums: {}, excluded: {} };
+let filter = 'all';
+const open = new Set();
+const PAGE = 150;
+let limit = PAGE;
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+}
+const $ = id => document.getElementById(id);
+const year = d => (d ? d.slice(0, 4) : null);
+const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function options(sel, values) {
+  for (const [v, n] of values) sel.append(h('option', { value: v }, `${v} (${n})`));
+}
+function tally(list) {
+  const m = new Map();
+  for (const v of list) if (v) m.set(v, (m.get(v) || 0) + 1);
+  return [...m.entries()];
+}
+
+async function load() {
+  const res = await fetch('/api/artists');
+  const json = await res.json();
+  if (!res.ok) { $('list').replaceChildren(h('div', { class: 'err' }, json.error || 'Could not load the artists.')); return; }
+  data = json;
+  const A = data.artists;
+  options($('country'), tally(A.map(a => a.country)).sort((x, y) => y[1] - x[1]));
+  const STAGES = ['Legendary', 'Superstar', 'Mainstream', 'Mid-Level', 'Developing'];
+  options($('stage'), tally(A.map(a => a.careerStage)).sort((x, y) => STAGES.indexOf(x[0]) - STAGES.indexOf(y[0])));
+  options($('genre'), tally(A.flatMap(a => a.genres)).filter(([, n]) => n >= 3).sort((x, y) => x[0].localeCompare(y[0])));
+  $('chips').replaceChildren(...FILTERS.map(([k, label]) =>
+    h('button', { class: 'chip' + (k === filter ? ' on' : ''), onclick: () => { filter = k; limit = PAGE; load.chips(); render(); } }, label)));
+  render();
+}
+load.chips = () => [...$('chips').children].forEach((c, i) => c.classList.toggle('on', FILTERS[i][0] === filter));
+
+function render() {
+  if (filter === 'excluded') return renderExcluded();
+  const q = fold($('q').value.trim());
+  const c = $('country').value, s = $('stage').value, g = $('genre').value;
+  let shown = data.artists.filter(a =>
+    (!q || fold(a.name).includes(q)) && (!c || a.country === c) && (!s || a.careerStage === s) && (!g || a.genres.includes(g)) &&
+    (filter === 'all' || (filter === 'with' ? a.albumCount > 0 : a.albumCount === 0)));
+  const sort = $('sort').value;
+  if (sort === 'albums') shown.sort((x, y) => y.albumCount - x.albumCount || x.rank - y.rank);
+  if (sort === 'name') shown.sort((x, y) => x.name.localeCompare(y.name));
+  if (sort === 'first') shown.sort((x, y) => (x.firstRelease || '9999').localeCompare(y.firstRelease || '9999'));
+  const all = data.artists, withAlbums = all.filter(a => a.albumCount).length;
+  $('count').textContent = `${shown.length} shown · ${all.length} artists · ${withAlbums} with albums in the catalog · ${all.length - withAlbums} without`;
+  const rows = shown.slice(0, limit).map(row);
+  if (shown.length > limit) rows.push(h('button', { class: 'chip', style: 'margin:14px 0', onclick: () => { limit += PAGE * 2; render(); } }, `Show more (${shown.length - limit} left)`));
+  $('list').replaceChildren(...rows);
+}
+
+function renderExcluded() {
+  const ex = Object.entries(data.excluded);
+  $('count').textContent = `${ex.length} names left out by hand (artists-fixes.json). Profiles with under 1,000 Spotify followers and duplicates are left out too; the build prints those.`;
+  $('list').replaceChildren(...ex.map(([n, why]) => h('div', { class: 'ex' }, h('b', {}, n), h('span', {}, why))));
+}
+
+function firstCover(a) {
+  for (const id of a.albumIds) { const al = data.albums[id]; if (al && al.cover) return al.cover; }
+  return null;
+}
+
+function row(a) {
+  const cover = firstCover(a);
+  const meta = [a.country, a.type === 'group' ? 'Group' : a.type === 'solo' ? 'Solo' : null, a.careerStage, a.firstRelease ? `since ${year(a.firstRelease)}` : null].filter(Boolean).join(' · ');
+  const el = h('div', { class: 'row' },
+    h('div', { class: 'head', onclick: () => { open.has(a.id) ? open.delete(a.id) : open.add(a.id); el.replaceWith(row(a)); } },
+      h('div', { class: 'rank' }, `#${a.rank}`),
+      h('div', { class: 'thumb' }, cover ? h('img', { src: cover, loading: 'lazy', decoding: 'async', alt: '' }) : 'no albums'),
+      h('div', {},
+        h('div', { class: 'name' }, a.name),
+        h('div', { class: 'meta' }, meta || '—'),
+        a.genres.length ? h('div', { class: 'tags' }, a.genres.map(g => h('span', { class: 'tag' }, g))) : null),
+      h('div', { class: 'n' + (a.albumCount ? '' : ' none') }, h('b', {}, String(a.albumCount)), a.albumCount === 1 ? ' album' : ' albums')));
+  if (open.has(a.id)) el.append(panel(a));
+  return el;
+}
+
+function fact(label, value, cls) {
+  return h('div', { class: cls }, h('label', {}, label), value || h('span', { class: 'note' }, '—'));
+}
+
+function panel(a) {
+  const spotify = a.spotifyIds.flatMap((id, i) => [i ? ', ' : null, h('a', { href: `https://open.spotify.com/artist/${id}`, target: '_blank', rel: 'noopener' }, i ? `profile ${i + 1}` : 'Spotify')]);
+  const albums = a.albumIds.map(id => data.albums[id]).filter(Boolean);
+  return h('div', { class: 'panel' },
+    h('div', { class: 'facts' },
+      fact('Region', [a.region, a.continent].filter(Boolean).join(', ')),
+      fact('Label now', a.label),
+      fact('First release', a.firstRelease),
+      fact('Latest release', a.latestRelease),
+      fact('Links', h('span', {}, spotify)),
+      fact('Catalog id', h('code', {}, a.id)),
+      fact('Moods', a.moods.join(', '), 'wide'),
+      fact('Activities', a.activities.join(', '), 'wide')),
+    h('h3', {}, `In the catalog (${albums.length})`),
+    albums.length
+      ? h('div', { class: 'grid' }, albums.map(al => h('div', { class: 'alb' },
+          al.cover ? h('img', { src: al.cover, loading: 'lazy', alt: '' }) : h('div', { class: 'ph' }),
+          h('span', {}, al.title, ' ', h('em', {}, al.year ? String(al.year) : '')),
+          al.artist !== a.name ? h('span', {}, h('em', {}, al.artist)) : null)))
+      : h('div', { class: 'empty' }, 'None of their albums are in the catalog yet.'));
+}
+
+for (const id of ['q', 'country', 'stage', 'genre', 'sort']) $(id).addEventListener(id === 'q' ? 'input' : 'change', () => { limit = PAGE; render(); });
+load();
+</script>
+</body>
+</html>

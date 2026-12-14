@@ -45,6 +45,10 @@ npm run catalog:releases           # add the weekly new releases from Discover t
   tagged with the list name and their rank in it (`lists` on the album). From a page it reads only rank, artist
   and album title (no review text or images), makes one request, identifies itself, and refuses pages the
   site's `robots.txt` disallows; the paste box is the fallback for any site.
+- **Artists** (or http://localhost:4747/artists) shows the artist catalog (`artists.json`, from `npm run catalog:artists`):
+  search, filter by country, career stage, genre, with or without albums in the catalog, and the names left out by hand;
+  open an artist for their facts, moods, Spotify links and their albums in the catalog. Look only: fix names in
+  `artists-fixes.json`, rebuild, then `npm run catalog:artists:publish`.
 - A field you leave equal to the automatic value isn't saved as a fix.
 - **Publish** writes the catalog to Firestore (with `--prune`, so hidden albums disappear). Saving only
   changes the local files; nothing reaches the app until you publish.

@@ -500,6 +500,22 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/') {
       return send(res, 200, fs.readFileSync(path.join(__dirname, 'editor.html'), 'utf8'), 'text/html; charset=utf-8');
     }
+    // The artist catalog (artists.json, built by artists.js): look only, no editing here.
+    if (req.method === 'GET' && url.pathname === '/artists') {
+      return send(res, 200, fs.readFileSync(path.join(__dirname, 'artists.html'), 'utf8'), 'text/html; charset=utf-8');
+    }
+    if (req.method === 'GET' && url.pathname === '/api/artists') {
+      const artists = readJson(path.join(__dirname, 'artists.json'), null);
+      if (!artists) return send(res, 500, { error: 'No artist catalog yet. Run: npm run catalog:artists -- <Chartmetric artists CSV>' });
+      const fixes = readJson(path.join(__dirname, 'artists-fixes.json'), { exclude: {} });
+      // Each artist's albums as they are in the catalog now (title, year, cover), keyed by id.
+      const wanted = new Set(artists.flatMap(a => a.albumIds || []));
+      const albums = {};
+      for (const al of readJson(FILES.albums, [])) {
+        if (wanted.has(al.id) && !al.hidden) albums[al.id] = { title: al.title, artist: al.artist, year: al.year || null, cover: al.cover || null };
+      }
+      return send(res, 200, { artists, albums, excluded: fixes.exclude || {} });
+    }
     if (req.method === 'GET' && url.pathname === '/api/state') {
       if (!auto()) return send(res, 500, { error: 'No catalog yet. Run: npm run catalog:build' });
       const ov = overrides();
