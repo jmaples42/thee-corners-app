@@ -4,6 +4,8 @@ import { decodeEntities } from './youtube';
 export interface FetchedMeta {
   title: string;
   thumbnail?: string;
+  // Bandcamp only
+  embed?: { type: 'album' | 'track'; id: number };
 }
 
 // What a pasted link is called, so a post says "FMB: Cosmic Desert Jams (Vol. I)" instead of the
@@ -28,8 +30,24 @@ function ogTag(html: string, prop: string): string | undefined {
   return m ? decodeEntities(m[1]) : undefined;
 }
 
+// Both sites word a title "Title by Artist"; a drop reads "Artist - Title", the way a record is named.
+const artistFirst = (t: string, by: string) => {
+  const i = t.lastIndexOf(by);
+  return i > 0 && i + by.length < t.length ? `${t.slice(i + by.length)} - ${t.slice(0, i)}` : t;
+};
 // Apple Music's page title is "Revolver by The Beatles on Apple Music"; the tail is just the service's name.
-export const appleTitle = (t: string) => t.replace(/\s+on Apple Music$/i, '').trim();
+export const appleTitle = (t: string) => artistFirst(t.replace(/\s+on Apple Music$/i, '').trim(), ' by ');
+// Bandcamp's is "The Ascension, by Sufjan Stevens".
+export const bandcampTitle = (t: string) => artistFirst(t.trim(), ', by ');
+// The page's own record of what it is: {"item_type":"a"|"t","item_id":123}, in a meta tag.
+export function bandcampEmbed(html: string): FetchedMeta['embed'] {
+  const m = html.match(/bc-page-properties[^>]*content=["']([^"']*)["']/i);
+  if (!m) return undefined;
+  const props = decodeEntities(m[1]);
+  const type = props.match(/"item_type"\s*:\s*"([at])"/);
+  const id = props.match(/"item_id"\s*:\s*(\d+)/);
+  return type && id ? { type: type[1] === 'a' ? 'album' : 'track', id: Number(id[1]) } : undefined;
+}
 // Its share picture is a wide 1200x630 banner; the same address with a size in it gives the square cover.
 export const appleArt = (img?: string) => (img ? img.replace(/\/\d+x\d+[a-z-]*\d*\.(jpg|png|webp)$/i, '/600x600bb.jpg') : undefined);
 
@@ -59,7 +77,7 @@ async function load(url: string, source: LinkMeta['source']): Promise<FetchedMet
       if (!res.ok) return null;
       const html = await res.text();
       const title = ogTag(html, 'title');
-      return title ? { title, thumbnail: ogTag(html, 'image') } : null;
+      return title ? { title: bandcampTitle(title), thumbnail: ogTag(html, 'image'), embed: bandcampEmbed(html) } : null;
     } catch {
       return null;
     }
@@ -80,5 +98,7 @@ export function fetchLinkMeta(url: string, source: LinkMeta['source']): Promise<
 
 // Posts made before this existed carry a URL-derived title and no art.
 export function needsLinkMeta(meta: LinkMeta): boolean {
-  return (meta.source === 'spotify' || meta.source === 'apple' || meta.source === 'soundcloud' || meta.source === 'bandcamp') && !meta.thumbnail;
+  // Bandcamp drops also need the player's id (older ones don't have it).
+  if (meta.source === 'bandcamp') return !meta.thumbnail || !meta.embed;
+  return (meta.source === 'spotify' || meta.source === 'apple' || meta.source === 'soundcloud') && !meta.thumbnail;
 }

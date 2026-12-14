@@ -69,6 +69,8 @@ export interface LinkMeta {
   source: 'spotify' | 'apple' | 'bandcamp' | 'youtube' | 'soundcloud' | 'corners' | 'other';
   url: string;
   albumId?: string;
+  // Bandcamp: the page's own album or track id, which its embeddable player needs.
+  embed?: { type: 'album' | 'track'; id: number };
 }
 
 export type PostTag = 'On Rotation' | 'Digging This Week' | 'Recent Discovery';
@@ -110,7 +112,13 @@ export interface TextMessage {
   // The message or drop this one answers (shown as a quote above it). Only the id is stored, so a
   // deleted, blocked or reported original is never copied into someone else's message.
   replyToId?: string;
+  // A take: an opinion about an album from Corners' catalog, shown with a small card that opens the album.
+  // It stays a plain text message (kind 'text') so older builds still show the words.
+  album?: TakeAlbum;
 }
+
+// The album a take is about; what the card needs, so showing it never needs another lookup.
+export interface TakeAlbum { id: string; title: string; artist: string; cover?: string }
 
 export type Message = Post | TextMessage;
 export const isTextMessage = (m: Message): m is TextMessage => m.kind === 'text';
@@ -445,7 +453,7 @@ export const subscribeToCornerPosts = (
 
 export const createCornerMessage = async (
   cornerId: string,
-  message: Pick<TextMessage, 'uid' | 'username' | 'text' | 'mentions' | 'replyToId'>
+  message: Pick<TextMessage, 'uid' | 'username' | 'text' | 'mentions' | 'replyToId' | 'album'>
 ): Promise<void> => {
   await addDoc(collection(db, COLLECTIONS.CORNERS, cornerId, 'posts'), {
     cornerId,
@@ -454,6 +462,8 @@ export const createCornerMessage = async (
     text: message.text,
     ...(message.mentions?.length ? { mentions: message.mentions } : {}),
     ...(message.replyToId ? { replyToId: message.replyToId } : {}),
+    // Firestore refuses undefined fields, so a missing cover is left out.
+    ...(message.album ? { album: { id: message.album.id, title: message.album.title, artist: message.album.artist, ...(message.album.cover ? { cover: message.album.cover } : {}) } } : {}),
     kind: 'text',
     reactions: {},
     createdAt: Date.now(),

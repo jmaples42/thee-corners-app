@@ -5,6 +5,7 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { Post, toggleReaction } from '../firebase/firestore';
 import YouTubeTile from './YouTubeTile';
+import BandcampTile from './BandcampTile';
 import Avatar from './Avatar';
 import MentionText from './MentionText';
 import { db } from '../firebase/config';
@@ -58,6 +59,7 @@ export default function PostCard({
   }, [post.link]);
   const title = fetched?.title ?? meta.title;
   const thumbnail = meta.thumbnail ?? fetched?.thumbnail;
+  const bandcampEmbed = meta.source === 'bandcamp' ? (meta.embed ?? fetched?.embed) : undefined;
 
   const handleToggleReaction = (emoji: string) => {
     const current = reactions[emoji] ?? [];
@@ -105,6 +107,8 @@ export default function PostCard({
 
       {videoId ? (
         <YouTubeTile videoId={videoId} meta={meta} />
+      ) : bandcampEmbed ? (
+        <BandcampTile embed={bandcampEmbed} title={title} thumbnail={thumbnail} url={post.link} />
       ) : (
         // Opens in the source's own app when it's installed (Spotify, Apple Music, SoundCloud).
         <TouchableOpacity

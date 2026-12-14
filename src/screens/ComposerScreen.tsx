@@ -118,7 +118,7 @@ export default function ComposerScreen({
     // The real name and cover art for Spotify / Apple Music / SoundCloud / Bandcamp links.
     fetchLinkMeta(val, source).then(info => {
       if (info && seq === linkSeq.current) {
-        setLinkMeta(m => (m ? { ...m, title: info.title, ...(info.thumbnail ? { thumbnail: info.thumbnail } : {}) } : m));
+        setLinkMeta(m => (m ? { ...m, title: info.title, ...(info.thumbnail ? { thumbnail: info.thumbnail } : {}), ...(info.embed ? { embed: info.embed } : {}) } : m));
       }
     });
   };

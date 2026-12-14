@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, FlatList, TextInput, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ScrollView,
+  View, Text, Image, FlatList, TextInput, TouchableOpacity, Pressable, StyleSheet, SafeAreaView, ScrollView,
   KeyboardAvoidingView, Platform, Alert,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import {
-  Corner, Message, TextMessage, isTextMessage, subscribeToCornerMessages, createCornerMessage,
+  Corner, Message, TextMessage, TakeAlbum, isTextMessage, subscribeToCornerMessages, createCornerMessage,
   requestToJoin, removeJoinRequest, subscribeToMyJoinRequest,
 } from '../firebase/firestore';
 import PostCard from '../components/PostCard';
@@ -20,6 +20,8 @@ import MentionSuggestions from '../components/MentionSuggestions';
 import { Person, mentionedUids } from '../utils/mentions';
 import Avatar from '../components/Avatar';
 import ReplyQuote, { snippetOf, rq } from '../components/ReplyQuote';
+import AlbumPickerSheet from '../components/AlbumPickerSheet';
+import type { CatalogAlbum } from '../firebase/catalog';
 import { messageTime } from '../utils/time';
 import { threadRows } from '../utils/thread';
 import { useProfile } from '../hooks/useProfile';
@@ -100,6 +102,22 @@ function TextRow({ message, showHeader, showQuote, currentUid, cornerId, origina
         ) : null}
         {message.replyToId && showQuote ? <ReplyQuote original={original} hidden={originalHidden} onPress={() => onJump(message.replyToId!)} /> : null}
         <MentionText text={message.text} mentions={message.mentions} style={s.msgText} />
+        {message.album ? (
+          <TouchableOpacity
+            style={s.takeAlbum}
+            activeOpacity={0.75}
+            onPress={() => me?.openAlbum({ id: message.album!.id, title: message.album!.title, artist: message.album!.artist, cover: message.album!.cover })}
+            disabled={!me}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${message.album.title} by ${message.album.artist}`}
+          >
+            {message.album.cover ? <Image source={{ uri: message.album.cover }} style={s.takeCover} /> : <View style={s.takeCover} />}
+            <View style={{ flex: 1 }}>
+              <Text style={s.takeTitle} numberOfLines={2}>{message.album.title}</Text>
+              <Text style={s.takeArtist} numberOfLines={1}>{message.album.artist}</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -115,6 +133,22 @@ function ReplyingTo({ message, onCancel }: { message: Message; onCancel: () => v
         <Text style={s.replyBarText} numberOfLines={1}>{snippetOf(message)}</Text>
       </View>
       <TouchableOpacity onPress={onCancel} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Cancel reply">
+        <Text style={s.replyBarClose}>✕</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+// The line above the input while you're writing a take: which album, and a way to drop it.
+function TakingOn({ album, onCancel }: { album: TakeAlbum; onCancel: () => void }) {
+  return (
+    <View style={s.replyBar}>
+      {album.cover ? <Image source={{ uri: album.cover }} style={s.takeBarCover} /> : null}
+      <View style={{ flex: 1 }}>
+        <Text style={rq.who} numberOfLines={1}>Your take on</Text>
+        <Text style={s.replyBarText} numberOfLines={1}>{album.title} · {album.artist}</Text>
+      </View>
+      <TouchableOpacity onPress={onCancel} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Remove the album">
         <Text style={s.replyBarClose}>✕</Text>
       </TouchableOpacity>
     </View>
@@ -176,6 +210,9 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
     if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
   };
   const [draft, setDraft] = useState('');
+  // A take: the album this message is about (picked from the + menu).
+  const [takeAlbum, setTakeAlbum] = useState<TakeAlbum | null>(null);
+  const [pickingAlbum, setPickingAlbum] = useState(false);
   // People picked from the @ suggestions while typing (only the ones still in the text are tagged).
   const [picked, setPicked] = useState<Person[]>([]);
 
@@ -191,8 +228,24 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
     setDraft('');
     setPicked([]);
     const replyToId = replyingTo?.id;
+    const album = takeAlbum ?? undefined;
     setReplyingTo(null);
-    createCornerMessage(corner.id, { uid: currentUid, username, text, mentions, replyToId }).catch(() => setDraft(d => d || text));
+    setTakeAlbum(null);
+    createCornerMessage(corner.id, { uid: currentUid, username, text, mentions, replyToId, album }).catch(() => {
+      setDraft(d => d || text);
+      setTakeAlbum(a => a ?? album ?? null);
+    });
+  };
+
+  // The + button: a link to play, or a take on an album.
+  const plus = () => Alert.alert('Add', undefined, [
+    { text: 'Drop a link', onPress: onCompose },
+    { text: 'Share a take on an album', onPress: () => setPickingAlbum(true) },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+  const pickAlbum = (a: CatalogAlbum) => {
+    setTakeAlbum({ id: a.id, title: a.title, artist: a.artist, ...(a.cover ? { cover: a.cover } : {}) });
+    setPickingAlbum(false);
   };
 
   return (
@@ -278,15 +331,16 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
             onPick={p => setPicked(list => (list.some(x => x.uid === p.uid) ? list : [...list, p]))}
           />
           {replyingTo ? <ReplyingTo message={replyingTo} onCancel={() => setReplyingTo(null)} /> : null}
+          {takeAlbum ? <TakingOn album={takeAlbum} onCancel={() => setTakeAlbum(null)} /> : null}
           <View style={s.inputBar}>
-            <TouchableOpacity style={s.dropBtn} onPress={onCompose} accessibilityLabel="Drop a link" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity style={s.dropBtn} onPress={plus} accessibilityLabel="Add a link or a take" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Text style={s.dropBtnText}>+</Text>
             </TouchableOpacity>
             <TextInput
               style={s.input}
               value={draft}
               onChangeText={setDraft}
-              placeholder={replyingTo ? 'Reply' : 'Message'}
+              placeholder={takeAlbum ? 'Your take' : replyingTo ? 'Reply' : 'Message'}
               placeholderTextColor={Colors.mutedText}
               multiline
               maxLength={500}
@@ -312,6 +366,7 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
           </View>
         )}
       </KeyboardAvoidingView>
+      <AlbumPickerSheet visible={pickingAlbum} onPick={pickAlbum} onDismiss={() => setPickingAlbum(false)} />
     </SafeAreaView>
   );
 }
@@ -361,6 +416,12 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8,
     borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.cardBg,
   },
+  takeBarCover: { width: 36, height: 36, backgroundColor: Colors.darkBrown },
+  // a take's album: a small card under the words
+  takeAlbum: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', maxWidth: '100%', marginTop: 8, padding: 8, backgroundColor: Colors.cardBg, borderLeftWidth: 2, borderLeftColor: Colors.rust },
+  takeCover: { width: 44, height: 44, backgroundColor: Colors.darkBrown },
+  takeTitle: { fontFamily: Font.body, fontSize: 15, color: Colors.cream },
+  takeArtist: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText, marginTop: 1 },
   replyBarText: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 1 },
   replyBarClose: { fontFamily: Font.label, fontSize: 16, color: Colors.mutedText },
   inputBar: {
