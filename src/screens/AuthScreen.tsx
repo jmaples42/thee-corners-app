@@ -6,6 +6,7 @@ import {
 import { FirebaseRecaptchaVerifierModal } from 'expo-firebase-recaptcha';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import { track } from '../analytics/track';
 import { app } from '../firebase/config';
 import { sendVerificationCode, confirmVerificationCode } from '../firebase/auth';
 import { PRIVACY_URL, TERMS_URL } from '../config/legal';
@@ -23,6 +24,9 @@ export default function AuthScreen({ onAuthenticated }: Props) {
   const otpRef = useRef<TextInput>(null);
   const recaptchaVerifier = useRef<FirebaseRecaptchaVerifierModal>(null);
 
+  useEffect(() => { track('auth_viewed'); }, []);
+  const errorCode = (e: unknown) => String((e as { code?: string })?.code ?? 'unknown');
+
   const formatPhone = (t: string) => {
     const d = t.replace(/\D/g, '');
     if (d.length <= 3) return d;
@@ -36,9 +40,11 @@ export default function AuthScreen({ onAuthenticated }: Props) {
     setError(''); setLoading(true);
     try {
       await sendVerificationCode(`+1${digits}`, recaptchaVerifier.current!);
+      track('auth_code_sent');
       setStep('otp');
     } catch (e) {
       console.error('sendVerificationCode failed:', e);
+      track('auth_code_failed', { reason: errorCode(e) });
       setError('Could not send code. Try again.');
     }
     finally { setLoading(false); }
@@ -54,9 +60,11 @@ export default function AuthScreen({ onAuthenticated }: Props) {
     setError(''); setLoading(true);
     try {
       const user = await confirmVerificationCode(code);
+      track('auth_verified');
       onAuthenticated(user.uid, user.phoneNumber);
     } catch (e) {
       console.error('confirmVerificationCode failed:', e);
+      track('auth_verify_failed', { reason: errorCode(e) });
       setError('Invalid code. Try again.');
     }
     finally { setLoading(false); }

@@ -52,9 +52,10 @@ interface Props {
   onOpenCorner: (corner: Corner) => void;
   // Open Taste. Maker. on the page about your taste.
   onOpenTaste: () => void;
+  onOpenIntro: () => void;
 }
 
-export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum, onOpenCorner, onOpenTaste }: Props) {
+export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum, onOpenCorner, onOpenTaste, onOpenIntro }: Props) {
   // 'handle' opens from view or edit and returns there, so an edit in progress is kept.
   const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
   const handleFrom = useRef<'view' | 'edit'>('view');
@@ -411,6 +412,10 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
           <Text style={s.rowKey}>Phone</Text>
           <Text style={s.rowVal}>{profile.phoneNumber || '—'}</Text>
         </View>
+        <TouchableOpacity style={s.row} onPress={onOpenIntro} accessibilityRole="button">
+          <Text style={s.rowKey}>How Corners works</Text>
+          <Ionicons name="chevron-forward" size={16} color={Colors.mutedText} />
+        </TouchableOpacity>
         <TouchableOpacity style={s.signOutBtn} onPress={confirmSignOut}>
           <Text style={s.signOutText}>SIGN OUT</Text>
         </TouchableOpacity>

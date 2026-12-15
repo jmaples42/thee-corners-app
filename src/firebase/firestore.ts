@@ -281,6 +281,28 @@ export const createInvites = async (
   await batch.commit();
 };
 
+// The same invites, read once (first-run setup decides which intro to show). Either half failing
+// counts as no invites there, so a bad read never blocks getting in.
+export const getMyInvites = async (phone: string, uid: string): Promise<Invite[]> => {
+  const read = (q: ReturnType<typeof query>) =>
+    getDocs(q).then(snap => snap.docs.map(d => ({ id: d.id, ...(d.data() as object) } as Invite))).catch(() => [] as Invite[]);
+  const [byPhone, byUid] = await Promise.all([
+    phone ? read(query(collection(db, COLLECTIONS.INVITES), where('phone', '==', phone))) : Promise.resolve([] as Invite[]),
+    read(query(collection(db, COLLECTIONS.INVITES), where('inviteeUid', '==', uid))),
+  ]);
+  return [...byPhone, ...byUid].sort((a, b) => b.createdAt - a.createdAt);
+};
+
+// One corner, read once. Null if it's gone or you can't read it.
+export const getCorner = async (cornerId: string): Promise<Corner | null> => {
+  try {
+    const snap = await getDoc(doc(db, COLLECTIONS.CORNERS, cornerId));
+    return snap.exists() ? toCorner(snap.id, snap.data()) : null;
+  } catch {
+    return null;
+  }
+};
+
 // Invites addressed to your number and invites addressed to your account, together.
 export const subscribeToMyInvites = (
   phone: string,

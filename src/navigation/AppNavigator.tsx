@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Animated, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Animated, Linking, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import { track } from '../analytics/track';
 import { auth } from '../firebase/config';
 import AuthScreen from '../screens/AuthScreen';
-import UsernameScreen from '../screens/UsernameScreen';
+import OnboardingScreen, { OnboardingResult } from '../screens/OnboardingScreen';
 import CornersListScreen from '../screens/CornersListScreen';
 import CornerDetailScreen from '../screens/CornerDetailScreen';
 import CreateCornerScreen from '../screens/CreateCornerScreen';
@@ -26,7 +27,7 @@ import PersonScreen from '../screens/PersonScreen';
 import TasteGameScreen from '../screens/TasteGameScreen';
 import FinishProfileSheet from '../components/FinishProfileSheet';
 import { shouldOfferFinishProfile } from '../utils/profileNudge';
-import { Corner, Release, UserProfile, getLegacyUser } from '../firebase/firestore';
+import { Corner, Release, UserProfile, getLegacyUser, acceptInvite, getCorner } from '../firebase/firestore';
 import { db } from '../firebase/config';
 import { ensureProfile } from '../firebase/profiles';
 import { primeProfile } from '../hooks/useProfile';
@@ -34,7 +35,8 @@ import { MeContext } from '../hooks/useMe';
 import { isInviteLink } from '../utils/invite';
 
 type Tab = 'connect' | 'discover';
-type Stage = 'loading' | 'auth' | 'username' | 'app';
+// 'intro' is the first-run intro (OnboardingScreen), which includes choosing a handle.
+type Stage = 'loading' | 'auth' | 'intro' | 'app';
 type CornersView = 'list' | 'detail' | 'create' | 'compose' | 'manage' | 'recommend';
 type BrowseView = 'list' | 'detail' | 'methodology' | 'saved' | 'search' | 'taste';
 
@@ -135,6 +137,8 @@ export default function AppNavigator() {
   const [browseWeek, setBrowseWeek] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  // The intro again, opened from the profile ("How Corners works").
+  const [introAgain, setIntroAgain] = useState(false);
   // Taste. Maker. was opened from the profile (so it opens on your taste and goes back there).
   const [tasteFromProfile, setTasteFromProfile] = useState(false);
   const [viewing, setViewing] = useState<{ uid: string; fallbackName?: string } | null>(null);
@@ -157,6 +161,12 @@ export default function AppNavigator() {
     });
     return () => sub.remove();
   }, []);
+
+  // One app_open per launch once someone is in the app (new or returning), for retention.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (stage === 'app' && !opened.current) { opened.current = true; track('app_open'); }
+  }, [stage]);
 
   // ── Restore a persisted phone-auth session on launch ───────────────────────
 
@@ -195,7 +205,7 @@ export default function AppNavigator() {
         setStage('app');
       } else {
         setPendingPhone(user.phoneNumber ?? '');
-        setStage('username');
+        setStage('intro');
       }
     });
     return unsub;
@@ -217,24 +227,40 @@ export default function AppNavigator() {
         onAuthenticated={(newUid, phoneNumber) => {
           setUid(newUid);
           setPendingPhone(phoneNumber);
-          setStage('username');
+          setStage('intro');
         }}
       />
     );
   }
 
-  if (stage === 'username') {
-    return (
-      <UsernameScreen
-        uid={uid}
-        phoneNumber={pendingPhone}
-        onComplete={(newProfile) => {
-          primeProfile(newProfile);
-          setProfile(newProfile);
-          setStage('app');
-        }}
-      />
-    );
+  if (stage === 'intro') {
+    // Ends on the Corners tab; if they chose to join the corner they were invited to, inside it.
+    const finishIntro = async ({ profile: newProfile, join }: OnboardingResult) => {
+      if (!newProfile) return;
+      primeProfile(newProfile);
+      setProfile(newProfile);
+      setActiveTab('connect');
+      setCornersView('list');
+      setStage('app');
+      if (!join) return;
+      try {
+        await acceptInvite(join, newProfile.uid);
+        track('invite_joined');
+        track('corner_joined', { via: 'intro' });
+        const corner = await getCorner(join.cornerId);
+        if (corner) {
+          setSelectedCorner(corner);
+          setCornersView('detail');
+        }
+      } catch {
+        track('invite_join_failed');
+        Alert.alert(
+          "Couldn't join",
+          'This corner may be full, or the invite was withdrawn.'
+        );
+      }
+    };
+    return <OnboardingScreen mode="new" uid={uid} phoneNumber={pendingPhone} onDone={finishIntro} />;
   }
 
   if (!profile) {
@@ -279,6 +305,10 @@ export default function AppNavigator() {
     );
   }
 
+  if (introAgain && profile) {
+    return <OnboardingScreen mode="replay" uid={profile.uid} phoneNumber="" onDone={() => setIntroAgain(false)} />;
+  }
+
   if (viewing && !profileOpen) {
     return <PersonScreen uid={viewing.uid} fallbackName={viewing.fallbackName} onBack={() => setViewing(null)} onOpenAlbum={setAlbum} />;
   }
@@ -288,6 +318,7 @@ export default function AppNavigator() {
       <ProfileScreen
         profile={profile}
         onBack={() => setProfileOpen(false)}
+        onOpenIntro={() => setIntroAgain(true)}
         onSaved={setProfile}
         onSignOut={() => { signOut(auth).catch(e => console.warn('sign out failed', e)); }}
         onOpenAlbum={setAlbum}

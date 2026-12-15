@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import { track } from '../analytics/track';
 import {
   Corner, Message, TextMessage, TakeAlbum, isTextMessage, subscribeToCornerMessages, createCornerMessage,
   requestToJoin, removeJoinRequest, subscribeToMyJoinRequest,
@@ -231,6 +232,7 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
     const album = takeAlbum ?? undefined;
     setReplyingTo(null);
     setTakeAlbum(null);
+    track('post_created', { kind: replyToId ? 'reply' : album ? 'album' : 'text' });
     createCornerMessage(corner.id, { uid: currentUid, username, text, mentions, replyToId, album }).catch(() => {
       setDraft(d => d || text);
       setTakeAlbum(a => a ?? album ?? null);

@@ -479,3 +479,37 @@ test('accepting a uid invite adds exactly the invitee; without one they cannot j
   b.delete(doc(dbC, 'invites', uidInviteId()));
   await assertSucceeds(b.commit());
 });
+
+// ── Analytics events (src/analytics/track.ts) ───────────────────────────────────────────────────
+const { addDoc, serverTimestamp } = require('firebase/firestore');
+const event = (extra = {}) => ({
+  name: 'intro_step', props: { step: 'about', index: 0, path: 'fresh' }, installId: 'abc123',
+  uid: null, at: 1, serverAt: serverTimestamp(), platform: 'ios', version: '0.2.0', ...extra,
+});
+
+test('events: anyone may add a well-formed event; nobody can read, change or delete one', async () => {
+  const anon = env.unauthenticatedContext().firestore();
+  await assertSucceeds(addDoc(collection(anon, 'events'), event({ name: 'auth_viewed', props: {} })));
+  await assertSucceeds(addDoc(collection(as(A), 'events'), event({ uid: A.uid })));
+  await assertSucceeds(addDoc(collection(as(A), 'events'), event({ uid: A.uid, name: 'handle_chosen', props: { typed: true } })));
+  await assertFails(getDocs(collection(as(A), 'events')));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'events', 'e1'), { name: 'app_open' });
+  });
+  await assertFails(getDoc(doc(as(A), 'events', 'e1')));
+  await assertFails(updateDoc(doc(as(A), 'events', 'e1'), { name: 'auth_viewed' }));
+  await assertFails(deleteDoc(doc(as(A), 'events', 'e1')));
+});
+
+test('events: no posing as someone else, no unknown names or fields, the server sets the time', async () => {
+  const anon = env.unauthenticatedContext().firestore();
+  await assertFails(addDoc(collection(anon, 'events'), event({ uid: A.uid })));              // signed out, claims Alice
+  await assertFails(addDoc(collection(as(B), 'events'), event({ uid: A.uid })));             // Bob claims Alice
+  await assertFails(addDoc(collection(as(A), 'events'), event({ name: 'anything_else' })));
+  await assertFails(addDoc(collection(as(A), 'events'), event({ phone: A.phone })));         // extra field
+  await assertFails(addDoc(collection(as(A), 'events'), event({ props: { text: 'hello' } }))); // unknown prop
+  await assertFails(addDoc(collection(as(A), 'events'), event({ props: { step: 'x'.repeat(61) } })));
+  await assertFails(addDoc(collection(as(A), 'events'), event({ props: { index: 'one' } })));
+  await assertFails(addDoc(collection(as(A), 'events'), event({ serverAt: 5 })));            // not the server's clock
+  await assertFails(addDoc(collection(as(A), 'events'), event({ platform: 'windows' })));
+});

@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import { track } from '../analytics/track';
 import { createCorner, createInvites } from '../firebase/firestore';
 import { PRIVATE_CORNER_LIMIT, MAX_INVITES_AT_ONCE } from '../config/corners';
 import InvitePicker, { Invitee, sendInviteText } from '../components/InvitePicker';
@@ -47,6 +48,7 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
         lastActivityAt: Date.now(),
       });
 
+      track('corner_created', { public: isPublic, count: invitees.length });
       const finish = () => onCreated(cornerId, trimmed, isPublic);
       if (invitees.length === 0) {
         finish();

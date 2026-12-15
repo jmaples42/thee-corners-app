@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import { track } from '../analytics/track';
 import { db } from '../firebase/config';
 import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
 import { addToCollection, removeFromCollection, setPersona } from '../firebase/profiles';
@@ -139,6 +140,8 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
     const { winner: w, loser: l } = applyPick(before, winner.id, loser.id);
     picksRef.current = { ...before, [winner.id]: w, [loser.id]: l };
     setPicks(picksRef.current);
+    const made = totalPicks(picksRef.current);
+    if ([1, 10, 30, 100, 250, 500].includes(made)) track('taste_picks', { count: made });
     recordPick(db, uid, before, winner.id, loser.id)
       .catch(() => Alert.alert("Couldn't save that pick", 'Check your connection. Your ranking may be a little behind.'));
     timer.current = setTimeout(() => next([winner.id, loser.id]), NEXT_PAIR_MS);
@@ -179,6 +182,7 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
     const current = savedPersona.current !== undefined ? savedPersona.current : (me.persona ?? null);
     if (id === current) return;
     savedPersona.current = id;
+    if (id) track('persona_reached', { persona: id });
     setPersona(db, uid, id)
       .then(() => primeProfile({ ...me, persona: id ?? undefined }))
       .catch(() => { savedPersona.current = undefined; });

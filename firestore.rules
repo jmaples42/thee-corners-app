@@ -437,6 +437,39 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Product analytics (src/analytics/track.ts): phones add events, nobody reads them from the app;
+    // the dashboard (npm run analytics) reads them with the service account. Sign-in events come
+    // before an account exists, so a signed-out phone may add them too, with uid null. Only known
+    // event names and small, known fields; the server's clock is stamped on every event.
+    function eventName(n) {
+      return n in ['auth_viewed', 'auth_code_sent', 'auth_code_failed', 'auth_verified', 'auth_verify_failed',
+                   'intro_started', 'intro_step', 'handle_chosen', 'intro_skipped', 'intro_done',
+                   'invite_joined', 'invite_join_failed',
+                   'app_open', 'post_created', 'taste_picks', 'persona_reached', 'corner_created', 'corner_joined'];
+    }
+    function shortText(p, k) { return !(k in p) || (p[k] is string && p[k].size() <= 60); }
+    function eventProps(p) {
+      return p is map && p.keys().hasOnly(['step', 'index', 'path', 'action', 'from', 'reason', 'kind',
+                                           'typed', 'persona', 'public', 'via', 'count'])
+          && shortText(p, 'step') && shortText(p, 'path') && shortText(p, 'action') && shortText(p, 'from')
+          && shortText(p, 'reason') && shortText(p, 'kind') && shortText(p, 'persona') && shortText(p, 'via')
+          && (!('index' in p) || p.index is int) && (!('count' in p) || p.count is int)
+          && (!('typed' in p) || p.typed is bool) && (!('public' in p) || p.public is bool);
+    }
+    match /events/{eventId} {
+      allow read, update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(['name', 'props', 'installId', 'uid', 'at', 'serverAt', 'platform', 'version'])
+                    && eventName(request.resource.data.name)
+                    && eventProps(request.resource.data.props)
+                    && request.resource.data.installId is string && request.resource.data.installId.size() <= 40
+                    && (request.resource.data.uid == null
+                        || (isSignedIn() && request.resource.data.uid == request.auth.uid))
+                    && request.resource.data.at is int
+                    && request.resource.data.serverAt == request.time
+                    && request.resource.data.platform in ['ios', 'android', 'web']
+                    && request.resource.data.version is string && request.resource.data.version.size() <= 40;
+    }
+
     // "Save to my Corners" — a personal bookmark, doc id is `${uid}_${releaseId}`.
     match /savedReleases/{savedId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;

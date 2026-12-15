@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import { track } from '../analytics/track';
 import AppHeader from '../components/AppHeader';
 import {
   Corner, Invite, Message, isTextMessage, subscribeToUserCorners, subscribeToPublicCorners, subscribeToMyInvites,
@@ -84,11 +85,12 @@ export default function CornersListScreen({
     setBusyInvite(invite.id);
     try {
       await acceptInvite(invite, currentUid);
+      track('corner_joined', { via: 'invite' });
     } catch (e) {
       console.error(e);
       Alert.alert(
         "Couldn't join",
-        'This corner may be full (free corners hold 5 people) or the invite was withdrawn.'
+        'This corner may be full, or the invite was withdrawn.'
       );
     } finally {
       setBusyInvite(null);

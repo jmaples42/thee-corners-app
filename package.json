@@ -15,6 +15,8 @@
     "catalog:build": "node scripts/catalog/build.js",
     "catalog:publish": "node scripts/catalog/publish.js",
     "catalog:edit": "node scripts/catalog/editor.js",
+    "analytics": "node scripts/analytics/dashboard.js",
+    "test:analytics": "node --test tests/analytics.test.js",
     "test:search": "node --test tests/catalogSearch.test.js",
     "test:import": "node --test tests/importParse.test.js",
     "test:mentions": "node --test tests/mentions.test.js",

@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
+import { track } from '../analytics/track';
 import { createCornerPost, LinkMeta } from '../firebase/firestore';
 import { YOUTUBE_API_KEY } from '../config/youtube';
 import { db } from '../firebase/config';
@@ -168,6 +169,7 @@ export default function ComposerScreen({
         reactions: {},
         createdAt: Date.now(),
       });
+      track('post_created', { kind: linkMeta.source === 'corners' ? 'album_drop' : 'link', from: linkMeta.source });
       setPosted(true);
       setTimeout(() => { onPosted(); }, 1800);
     } catch (e) {

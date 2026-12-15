@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corners · Onboarding</title>
+<style>
+  :root {
+    --surface: #f1e9cf; --card: #f8f1d6; --ink: #1a120e; --ink-2: #6e5f4a; --rule: #c5b790;
+    --mark: #a82a5a; --mark-soft: #e9c9d3; --ochre: #8a4f0c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 28px 60px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -0.01em; }
+  h1 small { color: var(--ink-2); font-weight: 500; font-size: 15px; margin-left: 6px; }
+  .controls { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .controls button { font: 600 12px/1 inherit; letter-spacing: .06em; text-transform: uppercase; background: transparent; color: var(--ink-2);
+    border: 1px solid var(--rule); padding: 8px 11px; cursor: pointer; }
+  .controls button[aria-pressed="true"] { color: var(--mark); border-color: var(--mark); }
+  .controls .updated { color: var(--ink-2); font-size: 13px; margin-left: 6px; }
+  .banner { margin-top: 18px; padding: 10px 14px; border: 1px solid var(--ochre); color: var(--ochre); font-weight: 700; letter-spacing: .04em; }
+  .error { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--mark); color: var(--mark); }
+  .kicker { font: 700 12px/1 inherit; letter-spacing: .08em; text-transform: uppercase; color: var(--ochre); }
+  section { margin-top: 34px; }
+  section > h2 { font-size: 19px; margin: 6px 0 4px; }
+  section > p.note { margin: 0 0 14px; color: var(--ink-2); max-width: 760px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 22px; }
+  .tile { background: var(--card); border: 1px solid var(--rule); padding: 14px 16px; }
+  .tile .num { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .tile .sub { color: var(--ink-2); font-size: 13px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--rule); padding: 16px 18px; }
+  .card h3 { margin: 0 0 2px; font-size: 16px; }
+  .card .meta { color: var(--ink-2); font-size: 13px; margin-bottom: 12px; }
+  .funnel { display: grid; grid-template-columns: minmax(130px, 190px) 1fr 64px 72px 66px; column-gap: 12px; row-gap: 2px; align-items: center; }
+  .funnel .head { white-space: nowrap; font: 600 11px/1.2 inherit; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding-bottom: 6px; }
+  .funnel .head.r, .funnel .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .funnel .row { display: contents; }
+  .funnel .row > * { padding: 5px 0; }
+  .funnel .row:hover > * { background: var(--surface); }
+  .funnel .label { font-size: 14px; }
+  .funnel .drop { display: block; color: var(--ink-2); font-size: 12px; }
+  .bar { height: 14px; background: var(--mark); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar.zero { background: transparent; border-left: 2px solid var(--rule); border-radius: 0; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+  .chips b { color: var(--ink); font-weight: 600; }
+  .chart { position: relative; }
+  svg text { font: 12px -apple-system, system-ui, sans-serif; fill: var(--ink-2); }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--surface); padding: 6px 9px; font-size: 13px; white-space: nowrap; transform: translate(-50%, -110%); display: none; }
+  details { margin-top: 10px; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--ink-2); }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { padding: 3px 14px 3px 0; text-align: left; font-variant-numeric: tabular-nums; }
+  th { font-weight: 600; color: var(--ink-2); }
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } .cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Corners <small>Onboarding</small></h1>
+    <div class="controls" role="group" aria-label="Time range">
+      <button data-days="7">7 days</button>
+      <button data-days="30" aria-pressed="true">30 days</button>
+      <button data-days="90">90 days</button>
+      <button data-days="0">All time</button>
+      <button id="refresh" title="Read the latest events">Refresh</button>
+      <span class="updated" id="updated"></span>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div id="app"><p class="muted" style="margin-top:28px">Loading…</p></div>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtPct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
+const fmtSecs = (s) => (s == null ? '' : s < 90 ? `${Math.round(s)}s` : `${(s / 60).toFixed(1)}m`);
+const ACTIONS = { join: 'Joined the corner', not_now: 'Not now', invites: 'Saw their invites', go: 'Went to Corners', done: 'Done', close: 'Closed' };
+const STEP_NAMES = { about: 'What Corners is', handle: 'Pick a handle', profile: 'Profile + Taste Maker', corners: 'How Corners work', discover: 'How Discover works' };
+let days = 30;
+
+function funnel(steps, { time = false } = {}) {
+  const top = steps[0]?.count || 0;
+  const rows = steps.map((s, i) => {
+    const prev = i ? steps[i - 1].count : null;
+    const drop = prev ? (prev - s.count) / prev : null;
+    const w = top ? (s.count / top) * 100 : 0;
+    const title = `${s.label}: ${s.count} (${fmtPct(top ? s.count / top : null)} of the start)` + (drop != null ? `, ${fmtPct(drop)} left at this step` : '');
+    return `<div class="row" title="${esc(title)}">
+      <div class="label">${esc(s.label)}${drop != null && drop > 0 ? `<span class="drop">−${fmtPct(drop)} from the step before</span>` : ''}</div>
+      <div><div class="bar ${s.count ? '' : 'zero'}" style="width:${w}%"></div></div>
+      <div class="r">${s.count}</div>
+      <div class="r muted">${fmtPct(top ? s.count / top : null)}</div>
+      <div class="r muted">${time ? fmtSecs(s.medianSeconds) : ''}</div>
+    </div>`;
+  }).join('');
+  return `<div class="funnel">
+    <div class="head">Step</div><div class="head"></div><div class="head r">People</div><div class="head r">Of start</div><div class="head r">${time ? 'Median' : ''}</div>
+    ${rows}</div>`;
+}
+
+function chips(obj, names = {}) {
+  const entries = Object.entries(obj).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) return '<span>None yet</span>';
+  return entries.map(([k, v]) => `<span>${esc(names[k] || k)} <b>${v}</b></span>`).join('');
+}
+
+function columns(daily) {
+  const W = 1080, H = 200, padL = 34, padB = 24, padT = 10;
+  // Four whole-number gridline steps (1, 2, 5, 10, 20, 50…) that reach past the tallest day.
+  const max = Math.max(1, ...daily.map(d => d.accounts));
+  const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = Math.max(1, [1, 2, 5, 10].map(k => k * mag).find(k => k >= raw));
+  const nice = step * 4;
+  const n = daily.length, slot = (W - padL) / n, bw = Math.max(2, Math.min(28, slot - 2));
+  const y = v => padT + (H - padT - padB) * (1 - v / nice);
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = (nice / 4) * i;
+    grid += `<line x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#c5b790" stroke-width="${i ? 0.5 : 1}"/>`;
+    grid += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  const bars = daily.map((d, i) => {
+    const x = padL + i * slot + (slot - bw) / 2, top = y(d.accounts), h = y(0) - top;
+    const r = Math.min(4, bw / 2, h);
+    const shape = h <= 0 ? '' : `<path d="M${x},${y(0)} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${y(0)} Z" fill="#a82a5a"/>`;
+    const label = i % Math.ceil(n / 8) === 0 ? `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${d.day.slice(5)}</text>` : '';
+    return `<g class="col" data-day="${d.day}" data-v="${d.accounts}" data-views="${d.signInViews}">
+      <rect x="${padL + i * slot}" y="${padT}" width="${slot}" height="${H - padT - padB}" fill="transparent"/>${shape}${label}</g>`;
+  }).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="New accounts per day">${grid}${bars}</svg></div>`;
+}
+
+function render(m) {
+  $('#banner').innerHTML = m.demo ? '<div class="banner">DEMO DATA: made-up events for trying the page. Run without --demo for the real numbers.</div>' : '';
+  $('#updated').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  const t = m.tiles;
+  const inv = m.intro.invited, fr = m.intro.fresh;
+  const signInSteps = m.signIn.steps;
+  $('#app').innerHTML = `
+  <div class="tiles">
+    <div class="tile"><div class="kicker">Saw sign-in</div><div class="num">${t.signInViews}</div><div class="sub">phones that opened the app</div></div>
+    <div class="tile"><div class="kicker">New accounts</div><div class="num">${t.newAccounts}</div><div class="sub">picked a handle</div></div>
+    <div class="tile"><div class="kicker">Finished the intro</div><div class="num">${fmtPct(t.introFinished.share)}</div><div class="sub">${t.introFinished.count} of ${t.introFinished.of} who started it</div></div>
+    <div class="tile"><div class="kicker">Joined from an invite</div><div class="num">${t.invitesJoined.count}</div><div class="sub">of ${t.invitesJoined.of} invited people</div></div>
+    <div class="tile"><div class="kicker">Active in week one</div><div class="num">${fmtPct(t.activeFirstWeek.share)}</div><div class="sub">shared, played or joined</div></div>
+  </div>
+
+  <section>
+    <div class="kicker">Step 1</div><h2>Signing in</h2>
+    <p class="note">Counted by phone, before an account exists. People who already have an account and sign in on a new phone are here too.</p>
+    <div class="card">${funnel(signInSteps)}
+      <div class="chips"><span class="muted">Code didn't send:</span> ${m.signIn.codeFailures.map(f => `<span>${esc(f.reason)} <b>${f.count}</b></span>`).join('') || '<span>none</span>'}</div>
+      <div class="chips"><span class="muted">Code didn't work:</span> ${m.signIn.verifyFailures.map(f => `<span>${esc(f.reason)} <b>${f.count}</b></span>`).join('') || '<span>none</span>'}</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="kicker">Step 2</div><h2>The intro</h2>
+    <p class="note">New accounts only. "Median" is how long people spent on that screen. Skipping jumps to the last screen, so later screens count people who skipped past them as well.</p>
+    <div class="cols">
+      <div class="card"><h3>Invited to a corner</h3><div class="meta">${inv.started} started</div>${funnel(inv.steps, { time: true })}
+        <div class="chips"><span class="muted">How it ended:</span> ${chips(inv.actions, ACTIONS)}</div>
+        <div class="chips"><span class="muted">Skipped from:</span> ${chips(inv.skips, STEP_NAMES)}</div></div>
+      <div class="card"><h3>App Store or requested an invite</h3><div class="meta">${fr.started} started</div>${funnel(fr.steps, { time: true })}
+        <div class="chips"><span class="muted">How it ended:</span> ${chips(fr.actions, ACTIONS)}</div>
+        <div class="chips"><span class="muted">Skipped from:</span> ${chips(fr.skips, STEP_NAMES)}</div></div>
+    </div>
+    <p class="note small" style="margin-top:10px">"How Corners works" replayed from a profile: ${m.replays} time${m.replays === 1 ? '' : 's'}.</p>
+  </section>
+
+  <section>
+    <div class="kicker">Step 3</div><h2>New accounts per day</h2>
+    <div class="card">${columns(m.daily)}
+      <details><summary>Show as a table</summary><table><tr><th>Day</th><th>New accounts</th><th>Saw sign-in</th></tr>
+        ${m.daily.slice().reverse().map(d => `<tr><td>${d.day}</td><td>${d.accounts}</td><td>${d.signInViews}</td></tr>`).join('')}</table></details>
+    </div>
+  </section>
+
+  <section>
+    <div class="kicker">Step 4</div><h2>Their first week</h2>
+    <p class="note">Of the ${m.firstWeek.cohort} new accounts in this range, how many did each within 7 days of signing up. ${m.firstWeek.cohort - m.firstWeek.fullWeek} of them signed up less than a week ago, so their numbers are still growing.</p>
+    <div class="card">${funnelPct(m.firstWeek)}</div>
+  </section>`;
+  wireColumns();
+}
+
+function funnelPct(fw) {
+  const rows = fw.checks.map(c => `<div class="row" title="${esc(`${c.label}: ${c.count} of ${fw.cohort}`)}">
+    <div class="label">${esc(c.label)}</div>
+    <div><div class="bar ${c.count ? '' : 'zero'}" style="width:${(c.share || 0) * 100}%"></div></div>
+    <div class="r">${c.count}</div><div class="r muted">${fmtPct(c.share)}</div><div></div></div>`).join('');
+  return `<div class="funnel"><div class="head">Within a week</div><div class="head"></div><div class="head r">People</div><div class="head r">Share</div><div class="head"></div>${rows}</div>`;
+}
+
+function wireColumns() {
+  const tip = $('#tip');
+  document.querySelectorAll('g.col').forEach(g => {
+    g.addEventListener('mousemove', (e) => {
+      tip.style.display = 'block';
+      tip.style.left = `${e.pageX}px`; tip.style.top = `${e.pageY - 8}px`;
+      tip.innerHTML = `<b>${g.dataset.day}</b> · ${g.dataset.v} new account${g.dataset.v === '1' ? '' : 's'} · ${g.dataset.views} saw sign-in`;
+    });
+    g.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  });
+}
+
+async function load(fresh = false) {
+  try {
+    const r = await fetch(`/api/metrics?days=${days}${fresh ? '&fresh=1' : ''}`);
+    const m = await r.json();
+    if (m.error) throw new Error(m.error);
+    render(m);
+  } catch (e) {
+    $('#app').innerHTML = `<div class="error">Couldn't load the numbers: ${esc(e.message)}</div>`;
+  }
+}
+
+document.querySelectorAll('.controls button[data-days]').forEach(b => b.addEventListener('click', () => {
+  days = Number(b.dataset.days);
+  document.querySelectorAll('.controls button[data-days]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  load();
+}));
+$('#refresh').addEventListener('click', () => load(true));
+load();
+</script>
+</body>
+</html>
