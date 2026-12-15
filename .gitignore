@@ -69,3 +69,5 @@ scripts/catalog/.bulk-cache.json
 scripts/catalog/bulk-review.csv
 scripts/catalog/.genres-cache.json
 scripts/catalog/.artists-cache.json
+# A licensed Chartmetric export (one-time): kept on this Mac for artists.js, never in the public repo.
+scripts/catalog/chartmetric-artists.json
