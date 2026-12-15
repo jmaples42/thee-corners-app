@@ -65,7 +65,7 @@ export default function CreateCornerScreen({ currentUid, currentPhone, username,
       }
       Alert.alert(
         'Invites sent',
-        'They can join from their Connect tab. Want to text them too, so they know to look?',
+        'They can join from their Corners tab. Want to text them too, so they know to look?',
         [
           { text: 'Not now', style: 'cancel', onPress: finish },
           { text: 'Send text', onPress: () => { sendInviteText(username, trimmed, phones); finish(); } },

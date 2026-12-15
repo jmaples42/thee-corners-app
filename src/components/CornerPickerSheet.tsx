@@ -29,7 +29,7 @@ export default function CornerPickerSheet({
               <View style={s.grabber} />
               <Text style={s.title} maxFontSizeMultiplier={1.3}>Drop it in which corner?</Text>
               {corners === undefined ? null : corners.length === 0 ? (
-                <Text style={s.empty} maxFontSizeMultiplier={1.3}>You're not in a corner yet. Make one or accept an invitation from the Connect tab first.</Text>
+                <Text style={s.empty} maxFontSizeMultiplier={1.3}>You're not in a corner yet. Make one or accept an invitation from the Corners tab first.</Text>
               ) : (
                 <ScrollView style={s.list}>
                   {corners.map(c => (

@@ -1,13 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, Alert, ActivityIndicator,
+  View, Text, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, Alert, ActivityIndicator, Image,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import AppHeader from '../components/AppHeader';
 import {
-  Corner, Invite, subscribeToUserCorners, subscribeToPublicCorners, subscribeToMyInvites, acceptInvite, declineInvite,
+  Corner, Invite, Message, isTextMessage, subscribeToUserCorners, subscribeToPublicCorners, subscribeToMyInvites,
+  subscribeToLatestMessages, acceptInvite, declineInvite,
 } from '../firebase/firestore';
+import { reportKey } from '../firebase/reports';
+import { useReported } from '../hooks/useReported';
+import { useBlocked } from '../hooks/useBlocked';
+import { postedAt } from '../utils/time';
 
 function timeAgo(ts: number) {
   const d = Date.now() - ts;
@@ -15,6 +20,20 @@ function timeAgo(ts: number) {
   if (d < 86400000) return `${Math.floor(d / 3600000)}h ago`;
   if (d < 7 * 86400000) return `${Math.floor(d / 86400000)}d ago`;
   return `${Math.floor(d / (7 * 86400000))}w ago`;
+}
+
+// What a message shows in the "Latest" list: a label for what's attached, the words, and a cover.
+function preview(m: Message): { label?: string; text: string; cover?: string } {
+  if (isTextMessage(m)) {
+    if (m.album) return { label: 'Album', text: m.text || `${m.album.artist} - ${m.album.title}`, cover: m.album.cover };
+    return { text: m.text };
+  }
+  const meta = m.linkMeta;
+  return {
+    label: meta?.source === 'corners' ? 'Album' : 'Link',
+    text: m.text?.trim() || meta?.title || m.link,
+    cover: meta?.thumbnail,
+  };
 }
 
 interface Props {
@@ -37,6 +56,29 @@ export default function CornersListScreen({
   const [publicError, setPublicError] = useState(false);
 
   useEffect(() => subscribeToMyInvites(currentPhone, currentUid, setInvites), [currentPhone, currentUid]);
+
+  // The newest few messages of each corner you're in, keyed by corner id.
+  const [latestByCorner, setLatestByCorner] = useState<Record<string, Message[]>>({});
+  const reported = useReported(currentUid);
+  const blocked = useBlocked(currentUid);
+  const cornerIds = corners.map(c => c.id).sort().join(',');
+  useEffect(() => {
+    const ids = cornerIds ? cornerIds.split(',') : [];
+    const unsubs = ids.map(id =>
+      subscribeToLatestMessages(id, 10, ms => setLatestByCorner(prev => ({ ...prev, [id]: ms })))
+    );
+    return () => unsubs.forEach(u => u());
+  }, [cornerIds]);
+  // One row per corner: its newest message you can see, newest first. Corners with nothing yet are left out.
+  const latest = useMemo(() => corners
+    .map(corner => {
+      const message = (latestByCorner[corner.id] ?? []).find(m =>
+        m.uid === currentUid || (!blocked.has(m.uid) && !reported.has(reportKey('post', corner.id, m.id))));
+      return message ? { corner, message } : null;
+    })
+    .filter((x): x is { corner: Corner; message: Message } => !!x)
+    .sort((a, b) => b.message.createdAt - a.message.createdAt),
+  [corners, latestByCorner, blocked, reported, currentUid]);
 
   const handleAccept = async (invite: Invite) => {
     setBusyInvite(invite.id);
@@ -84,15 +126,13 @@ export default function CornersListScreen({
         data={seg === 'mine' ? corners : (publicCorners ?? [])}
         ListHeaderComponent={
           <View style={{ paddingTop: headerH }}>
-          {seg === 'mine' && invites.length > 0 && (
-            <View style={s.invitesSection}>
-              <Text style={s.sectionLabel}>INVITATIONS</Text>
+          {invites.length > 0 && (
+            <View style={s.section}>
+              <Text style={s.sectionLabel}>MY INVITES</Text>
               {invites.map(inv => (
                 <View key={inv.id} style={s.inviteCard}>
-                  <Text style={s.inviteText}>
-                    <Text style={s.inviteBold}>{inv.invitedByUsername}</Text> invited you to{' '}
-                    <Text style={s.inviteBold}>{inv.cornerName}</Text>
-                  </Text>
+                  <Text style={s.inviteCorner}>{inv.cornerName}</Text>
+                  <Text style={s.inviteBy}>invited by @{inv.invitedByUsername}</Text>
                   {busyInvite === inv.id ? (
                     <ActivityIndicator color={Colors.rust} style={{ marginTop: 12 }} />
                   ) : (
@@ -107,6 +147,34 @@ export default function CornersListScreen({
                   )}
                 </View>
               ))}
+            </View>
+          )}
+          {latest.length > 0 && (
+            <View style={s.section}>
+              <Text style={s.sectionLabel}>LATEST FROM MY CORNERS</Text>
+              {latest.map(({ corner, message }) => {
+                const p = preview(message);
+                return (
+                  <TouchableOpacity
+                    key={corner.id}
+                    style={s.latestRow}
+                    onPress={() => onOpenCorner(corner)}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                  >
+                    {p.cover ? <Image source={{ uri: p.cover }} style={s.latestCover} /> : null}
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.latestText} numberOfLines={2}>
+                        {p.label ? <Text style={s.latestLabel}>{p.label}: </Text> : null}
+                        {p.text}
+                      </Text>
+                      <Text style={s.latestMeta} numberOfLines={2}>
+                        In <Text style={s.latestCorner}>{corner.name}</Text> @{message.username} posted {postedAt(message.createdAt)}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           )}
           <View style={s.segRow}>
@@ -198,16 +266,22 @@ const s = StyleSheet.create({
   cornerName: { fontFamily: Font.display, fontSize: 18, color: Colors.cream, marginBottom: 4 },
   cornerMeta: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   lastActive: { fontFamily: Font.label, fontSize: 12, color: Colors.olive },
-  invitesSection: {
-    paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8,
+  section: {
+    paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14,
     borderBottomWidth: 1, borderBottomColor: Colors.border,
   },
   inviteCard: {
     borderWidth: 1, borderColor: Colors.rust, backgroundColor: Colors.cardBg,
     padding: 14, marginTop: 10,
   },
-  inviteText: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 23 },
-  inviteBold: { fontFamily: Font.strong },
+  inviteCorner: { fontFamily: Font.display, fontSize: 18, color: Colors.cream },
+  inviteBy: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, marginTop: 2 },
+  latestRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  latestCover: { width: 44, height: 44, backgroundColor: Colors.cardBg },
+  latestText: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 22 },
+  latestLabel: { fontFamily: Font.strong, color: Colors.rust },
+  latestMeta: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText, marginTop: 3, lineHeight: 18 },
+  latestCorner: { fontFamily: Font.strong, color: Colors.cream },
   inviteActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
   acceptBtn: { backgroundColor: Colors.rust, paddingHorizontal: 18, paddingVertical: 10 },
   acceptBtnText: { fontFamily: Font.label, fontSize: 12, color: Colors.onRust, letterSpacing: 1 },

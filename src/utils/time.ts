@@ -18,3 +18,23 @@ export function messageTime(ts: number, now: number = Date.now()): string {
   const date = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
   return d.getFullYear() === n.getFullYear() ? `${date}, ${clock}` : `${date}, ${d.getFullYear()}, ${clock}`;
 }
+
+// When something was posted, for a one-line summary (in the reader's own time zone):
+//   today        today at 5:06pm
+//   yesterday    yesterday at 9:12am
+//   this year    at 5:06pm on 12/26
+//   before       at 5:06pm on 12/26/25
+export function postedAt(ts: number, now: number = Date.now()): string {
+  const d = new Date(ts);
+  const n = new Date(now);
+  const h = d.getHours();
+  const clock = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+  const dayStart = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const daysAgo = Math.round((dayStart(n) - dayStart(d)) / 86400000);
+  if (daysAgo <= 0) return `today at ${clock}`;
+  if (daysAgo === 1) return `yesterday at ${clock}`;
+  const date = `${d.getMonth() + 1}/${d.getDate()}`;
+  return d.getFullYear() === n.getFullYear()
+    ? `at ${clock} on ${date}`
+    : `at ${clock} on ${date}/${String(d.getFullYear()).slice(-2)}`;
+}
