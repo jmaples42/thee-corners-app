@@ -442,6 +442,26 @@ export const subscribeToCornerMessages = (
   });
 };
 
+// The newest few messages in a corner (for the Corners tab's "Latest" preview). A few, not one, so
+// the preview can skip messages from people you've blocked or reported. Errors (say you were just
+// removed from the corner) report an empty list rather than throwing.
+export const subscribeToLatestMessages = (
+  cornerId: string,
+  count: number,
+  onMessages: (messages: Message[]) => void
+): (() => void) => {
+  const q = query(
+    collection(db, COLLECTIONS.CORNERS, cornerId, 'posts'),
+    orderBy('createdAt', 'desc'),
+    limit(count)
+  );
+  return onSnapshot(
+    q,
+    snap => onMessages(snap.docs.map(d => ({ id: d.id, ...d.data() } as Message))),
+    () => onMessages([])
+  );
+};
+
 // Just the drops (what profiles show); plain chat messages are left out.
 export const subscribeToCornerPosts = (
   cornerId: string,

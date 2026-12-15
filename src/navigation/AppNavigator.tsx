@@ -40,7 +40,7 @@ type CornersView = 'list' | 'detail' | 'create' | 'compose' | 'manage' | 'recomm
 type BrowseView = 'list' | 'detail' | 'methodology' | 'saved' | 'search' | 'taste';
 
 const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap }[] = [
-  { key: 'connect', label: 'Connect', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
+  { key: 'connect', label: 'Corners', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
   { key: 'discover', label: 'Discover', icon: 'compass-outline', iconActive: 'compass' },
 ];
 
