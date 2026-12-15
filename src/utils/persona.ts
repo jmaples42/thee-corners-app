@@ -48,6 +48,9 @@ export const ALL_PERSONAS: Persona[] = [
   ...Object.values(BEHAVIOUR), ...Object.values(ADVENTURE), ...ERAS.map(e => e.persona), ...Object.values(GENRE_PERSONAS),
 ];
 
+// A saved persona id back to its persona; unknown ids (from a newer or older app) give undefined.
+export const personaById = (id?: string): Persona | undefined => (id ? ALL_PERSONAS.find(p => p.id === id) : undefined);
+
 const SCENES_OF_ROCK = ['Indie', 'Punk', 'Hardcore', 'Metal', 'Blues'];
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 // How often something won when it came up, pulled toward 0.5 when there is little evidence.

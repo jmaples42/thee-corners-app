@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   SafeAreaView, KeyboardAvoidingView, Platform, ActivityIndicator,
@@ -6,15 +6,37 @@ import {
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { HandleField, useHandleChoice } from '../components/HandlePicker';
+import { UserProfile } from '../firebase/firestore';
+import { db } from '../firebase/config';
+import { createAccount } from '../firebase/profiles';
 
 interface Props {
-  onSubmit: (username: string) => void;
+  uid: string;
+  phoneNumber: string;
+  onComplete: (profile: UserProfile) => void;
 }
 
 // New accounts start with a generated handle (already checked for availability) so nobody has to
-// invent one; they can keep it, shuffle, or type their own.
-export default function UsernameScreen({ onSubmit }: Props) {
+// invent one; they can keep it, shuffle, or type their own. Choosing it creates the account.
+export default function UsernameScreen({ uid, phoneNumber, onComplete }: Props) {
   const choice = useHandleChoice();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      // The profile still carries an empty genres list: the profile rules expect one.
+      onComplete(await createAccount(db, { uid, phoneNumber, username: choice.username, genres: [] }));
+    } catch (e) {
+      // Someone claimed the handle between the check and now: the handle batch is refused.
+      setError((e as { code?: string })?.code === 'permission-denied'
+        ? 'Someone just took that handle. Shuffle or type another.'
+        : 'Could not save your profile. Try again.');
+      setSaving(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.container}>
@@ -30,14 +52,15 @@ export default function UsernameScreen({ onSubmit }: Props) {
         <HandleField choice={choice} />
 
         <TouchableOpacity
-          style={[s.btn, !choice.canSave && s.btnDisabled]}
-          onPress={() => onSubmit(choice.username)}
-          disabled={!choice.canSave}
+          style={[s.btn, (!choice.canSave || saving) && s.btnDisabled]}
+          onPress={submit}
+          disabled={!choice.canSave || saving}
         >
-          {choice.status === 'checking'
+          {choice.status === 'checking' || saving
             ? <ActivityIndicator color={Colors.onRust} />
             : <Text style={s.btnText}>{choice.typed ? 'CONTINUE' : 'USE THIS HANDLE'}</Text>}
         </TouchableOpacity>
+        {error ? <Text style={s.error}>{error}</Text> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -55,4 +78,5 @@ const s = StyleSheet.create({
   btn: { backgroundColor: Colors.rust, paddingVertical: 16, alignItems: 'center', marginTop: 8 },
   btnDisabled: { opacity: 0.4 },
   btnText: { fontFamily: Font.label, fontSize: 14, color: Colors.onRust, letterSpacing: 1 },
+  error: { fontFamily: Font.body, fontSize: 15, color: Colors.rust, marginTop: 14, textAlign: 'center' },
 });

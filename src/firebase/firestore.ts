@@ -52,6 +52,9 @@ export interface PublicProfile {
   avatar?: Avatar;
   genres: string[];
   favoriteArtists?: FavoriteArtist[];
+  // Their Taste. Maker. persona's id (utils/persona.ts), saved when they look at their result; the
+  // picks behind it stay private. Absent until they have one.
+  persona?: string;
   createdAt: number;
   updatedAt?: number;
 }

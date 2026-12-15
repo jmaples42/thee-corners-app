@@ -1,5 +1,5 @@
 import {
-  Firestore, doc, collection, query, orderBy, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch,
+  Firestore, doc, collection, query, orderBy, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, deleteField,
 } from 'firebase/firestore';
 import type { PublicProfile, UserProfile, Avatar, FavoriteArtist, CollectionAlbum } from './firestore';
 
@@ -102,6 +102,11 @@ export async function updateProfile(db: Firestore, uid: string, patch: ProfilePa
     if (patch[k] !== undefined) clean[k] = patch[k];
   });
   await updateDoc(doc(db, 'profiles', uid), clean);
+}
+
+// Your Taste. Maker. persona on your public profile (null takes it off, e.g. after starting over).
+export async function setPersona(db: Firestore, uid: string, personaId: string | null): Promise<void> {
+  await updateDoc(doc(db, 'profiles', uid), { persona: personaId ?? deleteField(), updatedAt: Date.now() });
 }
 
 // ── Favorite artists: the four pinned at the top of a profile ───────────────────────────────────

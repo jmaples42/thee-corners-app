@@ -10,7 +10,7 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { db } from '../firebase/config';
 import { CatalogAlbum, loadCatalog } from '../firebase/catalog';
-import { addToCollection, removeFromCollection } from '../firebase/profiles';
+import { addToCollection, removeFromCollection, setPersona } from '../firebase/profiles';
 import { hideTaste, recordPick, resetTaste, subscribeToTaste, unhideTaste } from '../firebase/taste';
 import { useCollection } from '../hooks/useCollection';
 import {
@@ -20,7 +20,7 @@ import { ArtistList, makeAdventure } from '../utils/adventure';
 import TasteMakerCard from '../components/TasteMakerCard';
 import { MIN_PICKS_FOR_PERSONA, personaFor } from '../utils/persona';
 import { tasteShareMessage, tasteShareUrl } from '../utils/tasteShare';
-import { useProfile } from '../hooks/useProfile';
+import { useProfile, primeProfile } from '../hooks/useProfile';
 import { MIN_PICKS_FOR_SUGGESTIONS, enoughForSuggestions, suggest } from '../utils/recommend';
 import topArtists from '../data/topArtists.json';
 import type { AlbumSeed } from './CatalogAlbumScreen';
@@ -172,6 +172,20 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
   // Sharing sends a link to a page on the Corners site (utils/tasteShare.ts) that says who you are and shows
   // this snapshot, with a button to play it themselves.
   const me = useProfile(uid);
+  // Your profile shows your persona, so keep the saved one in step with what this page shows.
+  const savedPersona = useRef<string | null | undefined>(undefined);
+  const savePersona = (id: string | null) => {
+    if (!me) return;
+    const current = savedPersona.current !== undefined ? savedPersona.current : (me.persona ?? null);
+    if (id === current) return;
+    savedPersona.current = id;
+    setPersona(db, uid, id)
+      .then(() => primeProfile({ ...me, persona: id ?? undefined }))
+      .catch(() => { savedPersona.current = undefined; });
+  };
+  useEffect(() => {
+    if (view === 'taste' && catalog && picks !== null) savePersona(persona?.persona.id ?? null);
+  }, [view, catalog, picks, persona, me]);
   const shareCard = () => {
     if (!persona || !summary) return;
     const url = tasteShareUrl({
@@ -200,7 +214,7 @@ export default function TasteGameScreen({ uid, startOn = 'play', onBack, onOpenA
         text: 'Start over', style: 'destructive',
         onPress: () => {
           resetTaste(db, uid)
-            .then(() => { seen.current.clear(); setView('play'); setPair(null); picksRef.current = {}; setPicks({}); setHidden(NO_HIDDEN); setAllPicks(false); })
+            .then(() => { savePersona(null); seen.current.clear(); setView('play'); setPair(null); picksRef.current = {}; setPicks({}); setHidden(NO_HIDDEN); setAllPicks(false); })
             .catch(() => Alert.alert("Couldn't start over", 'Check your connection and try again.'));
         },
       },

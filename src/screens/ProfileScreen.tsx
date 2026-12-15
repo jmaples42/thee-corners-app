@@ -17,8 +17,8 @@ import { db } from '../firebase/config';
 import {
   updateProfile, ProfilePatch, setFavoriteArtists, addToCollection,
 } from '../firebase/profiles';
-import { primeProfile, useProfiles } from '../hooks/useProfile';
-import { GENRES, genreLabel } from '../config/genres';
+import { primeProfile, useProfile, useProfiles } from '../hooks/useProfile';
+import { personaById } from '../utils/persona';
 import Avatar from '../components/Avatar';
 import CommentCard from '../components/CommentCard';
 import CatalogAlbumReviewCard from '../components/CatalogAlbumReviewCard';
@@ -39,7 +39,6 @@ import type { DeleteMode } from '../firebase/deleteData';
 import { PRIVACY_URL, TERMS_URL, SUPPORT_URL } from '../config/legal';
 
 const BIO_MAX = 160;
-const GENRES_MAX = 12;
 const RECENT_DROPS = 5;
 
 interface Props {
@@ -60,6 +59,8 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
   const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
   const handleFrom = useRef<'view' | 'edit'>('view');
   const openHandle = (from: 'view' | 'edit') => { handleFrom.current = from; setMode('handle'); };
+  // The cached profile: Taste. Maker. updates your persona there (not in the profile passed in).
+  const live = useProfile(profile.uid);
 
   // Deleting your content or your whole account (done on the server; see functions/deleteUserData.js).
   const [deleting, setDeleting] = useState<DeleteMode | null>(null);
@@ -145,7 +146,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
 
   // ── Edit draft ────────────────────────────────────────────────────────────
   const [bio, setBio] = useState('');
-  const [genres, setGenres] = useState<string[]>([]);
   const [color, setColor] = useState<string | undefined>(undefined);
   const [emoji, setEmoji] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
@@ -153,7 +153,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
 
   const startEdit = () => {
     setBio(profile.bio ?? '');
-    setGenres(profile.genres ?? []);
     setColor(profile.avatar?.color);
     setEmoji(profile.avatar?.emoji);
     setError('');
@@ -165,7 +164,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
     setError('');
     const patch = {
       bio: bio.trim(),
-      genres,
       avatar: { ...(color ? { color } : {}), ...(emoji ? { emoji } : {}) },
     };
     try {
@@ -178,9 +176,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
       setSaving(false);
     }
   };
-
-  const toggleGenre = (slug: string) =>
-    setGenres(prev => prev.includes(slug) ? prev.filter(g => g !== slug) : prev.length >= GENRES_MAX ? prev : [...prev, slug]);
 
   const confirmSignOut = () =>
     Alert.alert('Sign out?', 'You can sign back in with your phone number.', [
@@ -280,24 +275,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
                 </TouchableOpacity>
               ))}
             </View>
-
-            <Text style={s.label}>YOUR SOUNDS</Text>
-            <View style={s.chipRow}>
-              {GENRES.map(g => {
-                const on = genres.includes(g.slug);
-                return (
-                  <TouchableOpacity
-                    key={g.slug}
-                    onPress={() => toggleGenre(g.slug)}
-                    style={[s.chip, on && s.chipOn]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[s.chipText, on && s.chipTextOn]}>{g.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -305,6 +282,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
   }
 
   // ── View mode ─────────────────────────────────────────────────────────────
+  const myPersona = personaById(live?.persona ?? profile.persona);
   const incomplete = !profile.bio;
   return (
     <SafeAreaView style={s.container}>
@@ -326,13 +304,6 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
             <Text style={s.linkBtnCenter}>CHANGE HANDLE</Text>
           </TouchableOpacity>
           {profile.bio ? <Text style={s.bio}>{profile.bio}</Text> : null}
-          {profile.genres?.length ? (
-            <View style={s.pillRow}>
-              {profile.genres.map(g => (
-                <View key={g} style={s.pill}><Text style={s.pillText}>{genreLabel(g).toUpperCase()}</Text></View>
-              ))}
-            </View>
-          ) : null}
         </View>
 
         {incomplete ? (
@@ -348,7 +319,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
         <TouchableOpacity style={s.tasteLink} onPress={onOpenTaste} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Your Taste Maker: what you keep picking, and albums you'd probably like">
           <View style={{ flex: 1 }}>
             <Text style={s.tasteLinkKicker}>TASTE. MAKER.</Text>
-            <Text style={s.tasteLinkTitle}>Your Taste Maker</Text>
+            <Text style={s.tasteLinkTitle}>{myPersona?.name ?? 'Your Taste Maker'}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={Colors.rust} />
         </TouchableOpacity>
@@ -511,9 +482,6 @@ const s = StyleSheet.create({
   linkBtnCenter: { fontFamily: Font.label, fontSize: 13, color: Colors.rust, letterSpacing: 1, marginTop: 6 },
   linkBtn: { fontFamily: Font.label, fontSize: 13, color: Colors.rust, letterSpacing: 1, marginTop: 6 },
   bio: { fontFamily: Font.body, fontSize: 16, lineHeight: 23, color: Colors.cream, marginTop: 14, textAlign: 'center' },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 16 },
-  pill: { borderWidth: 1, borderColor: Colors.olive, paddingHorizontal: 8, paddingVertical: 3 },
-  pillText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
 
   tasteLink: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.cardBg, borderWidth: 1, borderColor: Colors.border,
@@ -565,10 +533,5 @@ const s = StyleSheet.create({
   emojiCellActive: { borderColor: Colors.rust },
   emojiText: { fontSize: 26 },
   initialCell: { fontFamily: Font.display, fontSize: 22, color: Colors.cream },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  chip: { borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 14, paddingVertical: 10 },
-  chipOn: { backgroundColor: Colors.cream, borderColor: Colors.cream },
-  chipText: { fontFamily: Font.label, fontSize: 14, color: Colors.cream },
-  chipTextOn: { color: Colors.background },
   error: { fontFamily: Font.label, fontSize: 15, color: Colors.rust, marginBottom: 16 },
 });

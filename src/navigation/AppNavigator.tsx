@@ -7,7 +7,6 @@ import { Font } from '../theme/typography';
 import { auth } from '../firebase/config';
 import AuthScreen from '../screens/AuthScreen';
 import UsernameScreen from '../screens/UsernameScreen';
-import GenrePickerScreen from '../screens/GenrePickerScreen';
 import CornersListScreen from '../screens/CornersListScreen';
 import CornerDetailScreen from '../screens/CornerDetailScreen';
 import CreateCornerScreen from '../screens/CreateCornerScreen';
@@ -35,7 +34,7 @@ import { MeContext } from '../hooks/useMe';
 import { isInviteLink } from '../utils/invite';
 
 type Tab = 'connect' | 'discover';
-type Stage = 'loading' | 'auth' | 'username' | 'taste' | 'app';
+type Stage = 'loading' | 'auth' | 'username' | 'app';
 type CornersView = 'list' | 'detail' | 'create' | 'compose' | 'manage' | 'recommend';
 type BrowseView = 'list' | 'detail' | 'methodology' | 'saved' | 'search' | 'taste';
 
@@ -124,7 +123,6 @@ export default function AppNavigator() {
   const [stage, setStage] = useState<Stage>('loading');
   const [uid, setUid] = useState('');
   const [pendingPhone, setPendingPhone] = useState('');
-  const [pendingUsername, setPendingUsername] = useState('');
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('connect');
   const [cornersView, setCornersView] = useState<CornersView>('list');
@@ -177,7 +175,6 @@ export default function AppNavigator() {
         setAlbum(null);
         setPickCornerFor(null);
         setDropAlbum(null);
-        setPendingUsername('');
         setStage('auth');
         return;
       }
@@ -229,26 +226,13 @@ export default function AppNavigator() {
   if (stage === 'username') {
     return (
       <UsernameScreen
-        onSubmit={(username) => {
-          setPendingUsername(username);
-          setStage('taste');
-        }}
-      />
-    );
-  }
-
-  if (stage === 'taste') {
-    return (
-      <GenrePickerScreen
         uid={uid}
         phoneNumber={pendingPhone}
-        username={pendingUsername}
         onComplete={(newProfile) => {
           primeProfile(newProfile);
           setProfile(newProfile);
           setStage('app');
         }}
-        onUsernameTaken={() => setStage('username')}
       />
     );
   }

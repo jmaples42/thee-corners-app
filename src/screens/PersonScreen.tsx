@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView, Act
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { useProfile } from '../hooks/useProfile';
-import { genreLabel } from '../config/genres';
+import { personaById } from '../utils/persona';
 import Avatar from '../components/Avatar';
 import PostCard from '../components/PostCard';
 import CommentCard from '../components/CommentCard';
@@ -84,11 +84,10 @@ export default function PersonScreen({
             <Avatar uid={uid} name={handle} avatar={profile?.avatar} size={96} />
             <Text style={s.name}>@{handle}</Text>
             {profile?.bio ? <Text style={s.bio}>{profile.bio}</Text> : null}
-            {profile?.genres?.length ? (
-              <View style={s.pillRow}>
-                {profile.genres.map(g => (
-                  <View key={g} style={s.pill}><Text style={s.pillText}>{genreLabel(g).toUpperCase()}</Text></View>
-                ))}
+            {personaById(profile?.persona) ? (
+              <View style={s.persona}>
+                <Text style={s.personaKicker}>TASTE. MAKER.</Text>
+                <Text style={s.personaName}>{personaById(profile?.persona)!.name}</Text>
               </View>
             ) : null}
             {joined ? <Text style={s.since}>ON CORNERS SINCE {MONTHS[joined.getMonth()]} {joined.getFullYear()}</Text> : null}
@@ -199,9 +198,9 @@ const s = StyleSheet.create({
   hero: { alignItems: 'center' },
   name: { fontFamily: Font.display, fontSize: 28, color: Colors.cream, marginTop: 16, textAlign: 'center' },
   bio: { fontFamily: Font.body, fontSize: 16, lineHeight: 23, color: Colors.cream, marginTop: 14, textAlign: 'center' },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 16 },
-  pill: { borderWidth: 1, borderColor: Colors.olive, paddingHorizontal: 8, paddingVertical: 3 },
-  pillText: { fontFamily: Font.label, fontSize: 12, color: Colors.olive, letterSpacing: 1 },
+  persona: { alignItems: 'center', marginTop: 18 },
+  personaKicker: { fontFamily: Font.label, fontSize: 11, color: Colors.amberText, letterSpacing: 1 },
+  personaName: { fontFamily: Font.display, fontSize: 20, color: Colors.olive, marginTop: 3, textAlign: 'center' },
   since: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1, marginTop: 24 },
   section: { marginTop: 40 },
   blockBtn: { alignSelf: 'center', marginTop: 20, borderWidth: 1, borderColor: Colors.border, paddingVertical: 14, paddingHorizontal: 22 },
