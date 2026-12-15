@@ -68,3 +68,4 @@ tests/.build-adventure/
 scripts/catalog/.bulk-cache.json
 scripts/catalog/bulk-review.csv
 scripts/catalog/.genres-cache.json
+scripts/catalog/.artists-cache.json

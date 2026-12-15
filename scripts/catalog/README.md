@@ -45,7 +45,9 @@ npm run catalog:releases           # add the weekly new releases from Discover t
   tagged with the list name and their rank in it (`lists` on the album). From a page it reads only rank, artist
   and album title (no review text or images), makes one request, identifies itself, and refuses pages the
   site's `robots.txt` disallows; the paste box is the fallback for any site.
-- **Artists** (or http://localhost:4747/artists) shows the artist catalog (`artists.json`, from `npm run catalog:artists`):
+- **Artists** (or http://localhost:4747/artists) shows the artist catalog (`artists.json`, from `npm run catalog:artists`;
+  every artist credited on a catalog album plus the Chartmetric top artists, keyed by MusicBrainz id; see the top of `artists.js`
+  for where each field comes from. Run it after adding albums: it only looks up what's new):
   search, filter by country, career stage, genre, with or without albums in the catalog, and the names left out by hand;
   open an artist for their facts, moods, Spotify links and their albums in the catalog. Look only: fix names in
   `artists-fixes.json`, rebuild, then `npm run catalog:artists:publish`.

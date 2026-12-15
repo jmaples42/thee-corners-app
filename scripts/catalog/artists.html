@@ -50,6 +50,7 @@
   .ex { display:grid; grid-template-columns:1fr 2fr; gap:12px; padding:8px 0; border-bottom:1px solid var(--rule); }
   .ex span { color:var(--muted); }
   .note { color:var(--muted); font-size:13px; }
+  .dis { font-weight:400; color:var(--muted); font-size:13px; }
   .err { color:var(--rose); padding:20px 0; }
 </style>
 </head>
@@ -59,7 +60,7 @@
     <h1>Corners artists</h1>
     <input id="q" type="search" placeholder="Search artists" autocomplete="off">
     <select id="country"><option value="">Every country</option></select>
-    <select id="stage"><option value="">Every career stage</option></select>
+    <select id="stage"><option value="">Every status</option><option value="-">No status yet</option></select>
     <select id="genre"><option value="">Every genre</option></select>
     <select id="sort">
       <option value="rank">Sort: rank</option>
@@ -96,6 +97,10 @@ function h(tag, attrs = {}, ...kids) {
 }
 const $ = id => document.getElementById(id);
 const year = d => (d ? d.slice(0, 4) : null);
+// Active since: a group's formed year, else the first release we know of.
+const since = a => a.activeFrom || Number(year(a.firstRelease)) || null;
+const years = (a, long) => { const f = since(a); if (!f) return null; return a.activeTo ? `${f}–${a.activeTo}` : long ? `${f}–` : `since ${f}`; };
+const lived = a => (a.born ? (a.died ? `${a.born}–${a.died}` : `born ${a.born}`) : a.died ? `died ${a.died}` : null);
 const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function options(sel, values) {
@@ -115,7 +120,7 @@ async function load() {
   const A = data.artists;
   options($('country'), tally(A.map(a => a.country)).sort((x, y) => y[1] - x[1]));
   const STAGES = ['Legendary', 'Superstar', 'Mainstream', 'Mid-Level', 'Developing'];
-  options($('stage'), tally(A.map(a => a.careerStage)).sort((x, y) => STAGES.indexOf(x[0]) - STAGES.indexOf(y[0])));
+  options($('stage'), tally(A.map(a => a.status)).sort((x, y) => STAGES.indexOf(x[0]) - STAGES.indexOf(y[0])));
   options($('genre'), tally(A.flatMap(a => a.genres)).filter(([, n]) => n >= 3).sort((x, y) => x[0].localeCompare(y[0])));
   $('chips').replaceChildren(...FILTERS.map(([k, label]) =>
     h('button', { class: 'chip' + (k === filter ? ' on' : ''), onclick: () => { filter = k; limit = PAGE; load.chips(); render(); } }, label)));
@@ -128,14 +133,15 @@ function render() {
   const q = fold($('q').value.trim());
   const c = $('country').value, s = $('stage').value, g = $('genre').value;
   let shown = data.artists.filter(a =>
-    (!q || fold(a.name).includes(q)) && (!c || a.country === c) && (!s || a.careerStage === s) && (!g || a.genres.includes(g)) &&
+    (!q || fold(a.name).includes(q)) && (!c || a.country === c) && (!s || (s === '-' ? !a.status : a.status === s)) && (!g || a.genres.includes(g)) &&
     (filter === 'all' || (filter === 'with' ? a.albumCount > 0 : a.albumCount === 0)));
   const sort = $('sort').value;
   if (sort === 'albums') shown.sort((x, y) => y.albumCount - x.albumCount || x.rank - y.rank);
   if (sort === 'name') shown.sort((x, y) => x.name.localeCompare(y.name));
-  if (sort === 'first') shown.sort((x, y) => (x.firstRelease || '9999').localeCompare(y.firstRelease || '9999'));
+  if (sort === 'first') shown.sort((x, y) => (since(x) || 9999) - (since(y) || 9999));
+  if (sort === 'rank') shown.sort((x, y) => (x.rank || 1e9) - (y.rank || 1e9) || y.albumCount - x.albumCount || x.name.localeCompare(y.name));
   const all = data.artists, withAlbums = all.filter(a => a.albumCount).length;
-  $('count').textContent = `${shown.length} shown · ${all.length} artists · ${withAlbums} with albums in the catalog · ${all.length - withAlbums} without`;
+  $('count').textContent = `${shown.length} shown · ${all.length} artists · ${withAlbums} with albums in the catalog · ${all.filter(a => a.status).length} with a status`;
   const rows = shown.slice(0, limit).map(row);
   if (shown.length > limit) rows.push(h('button', { class: 'chip', style: 'margin:14px 0', onclick: () => { limit += PAGE * 2; render(); } }, `Show more (${shown.length - limit} left)`));
   $('list').replaceChildren(...rows);
@@ -154,13 +160,13 @@ function firstCover(a) {
 
 function row(a) {
   const cover = firstCover(a);
-  const meta = [a.country, a.type === 'group' ? 'Group' : a.type === 'solo' ? 'Solo' : null, a.careerStage, a.firstRelease ? `since ${year(a.firstRelease)}` : null].filter(Boolean).join(' · ');
+  const meta = [a.country, a.type === 'group' ? 'Group' : a.type === 'solo' ? 'Solo' : null, a.status, years(a)].filter(Boolean).join(' · ');
   const el = h('div', { class: 'row' },
     h('div', { class: 'head', onclick: () => { open.has(a.id) ? open.delete(a.id) : open.add(a.id); el.replaceWith(row(a)); } },
-      h('div', { class: 'rank' }, `#${a.rank}`),
+      h('div', { class: 'rank' }, a.rank ? `#${a.rank}` : ''),
       h('div', { class: 'thumb' }, cover ? h('img', { src: cover, loading: 'lazy', decoding: 'async', alt: '' }) : 'no albums'),
       h('div', {},
-        h('div', { class: 'name' }, a.name),
+        h('div', { class: 'name' }, a.name, a.disambiguation ? h('span', { class: 'dis' }, ` (${a.disambiguation})`) : null),
         h('div', { class: 'meta' }, meta || '—'),
         a.genres.length ? h('div', { class: 'tags' }, a.genres.map(g => h('span', { class: 'tag' }, g))) : null),
       h('div', { class: 'n' + (a.albumCount ? '' : ' none') }, h('b', {}, String(a.albumCount)), a.albumCount === 1 ? ' album' : ' albums')));
@@ -177,12 +183,16 @@ function panel(a) {
   const albums = a.albumIds.map(id => data.albums[id]).filter(Boolean);
   return h('div', { class: 'panel' },
     h('div', { class: 'facts' },
-      fact('Region', [a.region, a.continent].filter(Boolean).join(', ')),
+      fact('Status', a.status ? `${a.status} (Chartmetric #${a.rank})` : null),
+      fact('From', a.area && a.area !== a.country ? `${a.area}, ${a.country}` : a.country),
+      fact(a.type === 'group' ? 'Active' : 'Releases', a.type === 'group' ? years(a, true) : a.firstRelease ? `${year(a.firstRelease)}–${year(a.latestRelease)}` : null),
+      a.type === 'solo' ? fact('Lived', lived(a)) : null,
       fact('Label now', a.label),
       fact('First release', a.firstRelease),
       fact('Latest release', a.latestRelease),
-      fact('Links', h('span', {}, spotify)),
-      fact('Catalog id', h('code', {}, a.id)),
+      fact('Spotify', spotify.length ? h('span', {}, spotify) : null),
+      fact('MusicBrainz', a.mbid ? h('a', { href: `https://musicbrainz.org/artist/${a.mbid}`, target: '_blank', rel: 'noopener' }, h('code', {}, a.mbid)) : 'not found yet'),
+      fact('Genres from', { albums: 'their albums in the catalog', chartmetric: 'Chartmetric (no albums in the catalog)', musicbrainz: 'MusicBrainz votes' }[a.genresFrom]),
       fact('Moods', a.moods.join(', '), 'wide'),
       fact('Activities', a.activities.join(', '), 'wide')),
     h('h3', {}, `In the catalog (${albums.length})`),
