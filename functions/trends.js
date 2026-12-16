@@ -74,7 +74,8 @@ async function runTrends(db, { now = Date.now(), dryRun = false } = {}) {
   const idx = buildIndex(albums, artists);
   const { trends, cornerDrops, nudges } = computeTrends({ corners, posts, excludedPosts, excludedUsers, idx, now });
 
-  const summary = { ...withSamples(trends, seedSnap.exists ? seedSnap.data() : null, idx), updatedAt: now };
+  const seed = seedSnap.exists ? seedSnap.data() : null;
+  const summary = { ...withSamples(trends, seed, idx), updatedAt: now };
   const counts = { corners: corners.length, posts: posts.length, cornerStats: cornerDrops.size, nudges: nudges.size };
   if (dryRun) return { summary, cornerDrops: Object.fromEntries(cornerDrops), nudges: Object.fromEntries(nudges), counts };
 

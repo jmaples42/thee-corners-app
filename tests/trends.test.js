@@ -123,3 +123,21 @@ test('samples fill only the slots real trends leave, with catalog spelling and c
   // No seed: nothing changes.
   assert.equal(withSamples(trends, null, idx), trends);
 });
+
+test('hot takes: answered messages from public Corners only; samples never link', () => {
+  const msg = (cornerId, uid, text, extra = {}) => ({ id: `p${n++}`, cornerId, uid, username: uid, text, kind: 'text', reactions: {}, createdAt: NOW - DAY, ...extra });
+  const pub = msg('c3', 'ann', 'Slayyyter on SNL was a yawner. Where did the punk go?', { reactions: { '👎': ['ben'] } });
+  const priv = msg('c1', 'ann', 'This is a private opinion nobody else should see', { reactions: { '👍': ['ben'] } });
+  const short = msg('c3', 'cat', 'lol yes', { reactions: { '😂': ['ben'] } });
+  const quiet = msg('c3', 'dan', 'Nobody answered this one at all, sadly');
+  const reply = msg('c3', 'eve', 'A reply that only makes sense in its thread', { replyToId: pub.id, reactions: { '🔥': ['ann'] } });
+  const { trends } = computeTrends({ corners, posts: [pub, priv, short, quiet, reply], idx, now: NOW });
+  assert.deepEqual(trends.publicTakes.map(t => [t.postId, t.username, t.cornerName, t.score]), [[pub.id, 'ann', 'Open Mic', 2]]);
+  assert.ok(!JSON.stringify(trends).includes('private opinion'));
+
+  const seed = { hotTakes: [{ text: 'A made-up take', username: 'Marci05', cornerName: 'Open Mic' }] };
+  const t = withSamples(trends, seed, idx);
+  assert.equal(t.publicTakes[0].postId, pub.id);   // real ones first
+  // Samples never link anywhere, even when the names match a real person or Corner.
+  assert.deepEqual(t.publicTakes[1], { postId: 'sample-0', text: 'A made-up take', username: 'Marci05', cornerName: 'Open Mic', score: 0, createdAt: 0 });
+});

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Image, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Image, ScrollView, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { useMe } from '../hooks/useMe';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { track } from '../analytics/track';
 import {
-  Corner, Trends, TrendDrop, TrendNudge, getCorner,
+  Corner, Trends, TrendDrop, TrendNudge, TrendTake, getCorner,
   subscribeToTrends, subscribeToCornerTopDrops, subscribeToMyTrendNudge,
 } from '../firebase/firestore';
 import { reportKey } from '../firebase/reports';
@@ -13,9 +14,11 @@ import { useBlocked } from '../hooks/useBlocked';
 import type { AlbumSeed } from '../screens/CatalogAlbumScreen';
 
 const TOP_DROPS = 5;
-const TOP_ARTISTS = 6;
+const TOP_ARTISTS = 6;   // two rows of three
+const TAKES = 3;
 
 const inCorners = (n: number) => `IN ${n} CORNERS`;
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 
 // What a drop shares, as one line: "Album: Artist - Title" or "Link: Title".
 function dropLine(d: TrendDrop): { label: string; title: string; cover?: string } {
@@ -33,7 +36,7 @@ interface Props {
 }
 
 /**
- * TRENDING IN CORNERS: albums, artists, top drops, topics and sounds from this week. Counts are of Corners,
+ * TRENDING IN CORNERS (artists, topics, top drops, albums, sounds) and then HOT TAKES from public Corners. Counts are of Corners,
  * never people, and a private Corner's drops only reach its own members (see functions/trendsCore.js).
  * Hidden entirely while there is nothing to show.
  */
@@ -43,6 +46,10 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
   const [dropsByCorner, setDropsByCorner] = useState<Record<string, TrendDrop[]>>({});
   const reported = useReported(currentUid);
   const blocked = useBlocked(currentUid);
+  const me = useMe();
+  // Three artists to a row, filling the width between the section's 20pt margins.
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((width - 40 - 2 * 12) / 3);
 
   useEffect(() => subscribeToTrends(setTrends), []);
   useEffect(() => subscribeToMyTrendNudge(currentUid, setNudge), [currentUid]);
@@ -74,7 +81,24 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
   // Summaries written before sounds had their own list kept them under topics, marked with a kind.
   const topics = (trends?.topics ?? []).filter(t => !t.kind);
   const sounds = trends?.sounds ?? (trends?.topics ?? []).filter(t => t.kind);
-  if (!nudge && !albums.length && !artists.length && !drops.length && !topics.length && !sounds.length) return null;
+  // Hot takes from public Corners, without people you blocked or things you reported.
+  const takes = (trends?.publicTakes ?? []).filter(t =>
+    !t.uid || t.uid === currentUid || (!blocked.has(t.uid) && !(t.cornerId && reported.has(reportKey('post', t.cornerId, t.postId)))))
+    .slice(0, TAKES);
+  const hasTrends = !!nudge || albums.length > 0 || artists.length > 0 || drops.length > 0 || topics.length > 0 || sounds.length > 0;
+  if (!hasTrends && !takes.length) return null;
+
+  const openPerson = (t: TrendTake) => {
+    if (!t.uid) return;
+    track('trend_tapped', { kind: 'take_person' });
+    me?.openPerson(t.uid, t.username);
+  };
+  const openTakeCorner = async (t: TrendTake) => {
+    if (!t.cornerId) return;
+    track('trend_tapped', { kind: 'take_corner' });
+    const corner = cornerById.get(t.cornerId) ?? (await getCorner(t.cornerId));
+    if (corner) onOpenCorner(corner);
+  };
 
   const openDrop = async (d: TrendDrop) => {
     track('trend_tapped', { kind: 'drop' });
@@ -87,113 +111,144 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
   };
 
   return (
-    <View style={s.section}>
-      <Text style={s.sectionLabel}>TRENDING IN CORNERS</Text>
-      <Text style={s.intro}>This week, counted across Corners. Something shows once it's in {trends?.minCorners ?? 3} or more, and private Corners stay private.</Text>
+    <>
+      {hasTrends && (
+        <View style={s.section}>
+          <Text style={s.sectionLabel}>TRENDING IN CORNERS</Text>
+          <Text style={s.intro}>This week, counted across Corners. Something shows once it's in {trends?.minCorners ?? 3} or more, and private Corners stay private.</Text>
 
-      {nudge && (
-        <TouchableOpacity
-          style={s.nudge}
-          activeOpacity={0.75}
-          disabled={!nudge.albumId}
-          onPress={() => nudge.albumId && openAlbum({ id: nudge.albumId, title: nudge.title, artist: nudge.artist ?? '', cover: nudge.cover }, 'nudge')}
-          accessibilityRole={nudge.albumId ? 'button' : undefined}
-        >
-          {nudge.cover ? <Image source={{ uri: nudge.cover }} style={s.nudgeCover} /> : null}
-          <Text style={s.nudgeText}>
-            Your drop of <Text style={s.strong}>{nudge.title}</Text> is trending in {nudge.corners} Corners.
-          </Text>
-        </TouchableOpacity>
+          {nudge && (
+            <TouchableOpacity
+              style={s.nudge}
+              activeOpacity={0.75}
+              disabled={!nudge.albumId}
+              onPress={() => nudge.albumId && openAlbum({ id: nudge.albumId, title: nudge.title, artist: nudge.artist ?? '', cover: nudge.cover }, 'nudge')}
+              accessibilityRole={nudge.albumId ? 'button' : undefined}
+            >
+              {nudge.cover ? <Image source={{ uri: nudge.cover }} style={s.nudgeCover} /> : null}
+              <Text style={s.nudgeText}>
+                Your drop of <Text style={s.strong}>{nudge.title}</Text> is trending in {nudge.corners} Corners.
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {artists.length > 0 && (
+            <>
+              <Text style={s.subLabel}>ARTISTS</Text>
+              <View style={s.artistGrid}>
+                {artists.map(a => (
+                  <View key={a.name} style={[s.artistTile, { width: tile }]} accessible accessibilityLabel={a.name}>
+                    {a.cover ? (
+                      <Image source={{ uri: a.cover }} style={{ width: tile, height: tile, backgroundColor: Colors.cardBg }} />
+                    ) : (
+                      <View style={[s.artistBlank, { width: tile, height: tile }]}>
+                        <Text style={s.artistInitials}>{initials(a.name)}</Text>
+                      </View>
+                    )}
+                    <Text style={s.artistName} numberOfLines={2}>{a.name}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
+          {topics.length > 0 && (
+            <>
+              <Text style={s.subLabel}>TOPICS</Text>
+              <View style={s.chips}>
+                {topics.map(t => (
+                  <View key={t.name} style={s.chip}>
+                    <Text style={s.chipText}>{t.name}</Text>
+                    <Text style={s.chipCount}>{t.corners}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
+          {drops.length > 0 && (
+            <>
+              <Text style={s.subLabel}>TOP DROPS</Text>
+              {drops.map(d => {
+                const line = dropLine(d);
+                const cornerName = cornerById.get(d.cornerId)?.name ?? d.cornerName ?? 'a Corner';
+                return (
+                  <TouchableOpacity key={`${d.cornerId}/${d.postId}`} style={s.dropRow} activeOpacity={0.75} onPress={() => openDrop(d)} accessibilityRole="button">
+                    {line.cover ? <Image source={{ uri: line.cover }} style={s.dropCover} /> : null}
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.dropText} numberOfLines={2}>
+                        <Text style={s.dropLabel}>{line.label}: </Text>{line.title}
+                      </Text>
+                      <Text style={s.dropMeta} numberOfLines={2}>
+                        In <Text style={s.strong}>{cornerName}</Text> @{d.username}  ·  {d.score} {d.score === 1 ? 'person' : 'people'} responded
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </>
+          )}
+
+          {albums.length > 0 && (
+            <>
+              <Text style={s.subLabel}>ALBUMS</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.albumRow}>
+                {albums.map(a => (
+                  <TouchableOpacity
+                    key={a.id}
+                    style={s.albumTile}
+                    activeOpacity={0.75}
+                    onPress={() => openAlbum({ id: a.id, title: a.title, artist: a.artist, cover: a.cover }, 'album')}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${a.title} by ${a.artist}, in ${a.corners} Corners`}
+                  >
+                    {a.cover ? <Image source={{ uri: a.cover }} style={s.albumCover} /> : <View style={s.albumCover} />}
+                    <Text style={s.albumTitle} numberOfLines={2}>{a.title}</Text>
+                    <Text style={s.albumArtist} numberOfLines={1}>{a.artist}</Text>
+                    <Text style={s.count}>{inCorners(a.corners)}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </>
+          )}
+
+          {sounds.length > 0 && (
+            <>
+              <Text style={s.subLabel}>SOUNDS</Text>
+              <View style={s.chips}>
+                {sounds.map(t => (
+                  <View key={`${t.kind}:${t.name}`} style={s.chip}>
+                    <Text style={s.chipText}>{t.name}</Text>
+                    <Text style={s.chipCount}>{t.corners}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+        </View>
       )}
 
-      {albums.length > 0 && (
-        <>
-          <Text style={s.subLabel}>ALBUMS</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.albumRow}>
-            {albums.map(a => (
-              <TouchableOpacity
-                key={a.id}
-                style={s.albumTile}
-                activeOpacity={0.75}
-                onPress={() => openAlbum({ id: a.id, title: a.title, artist: a.artist, cover: a.cover }, 'album')}
-                accessibilityRole="button"
-                accessibilityLabel={`${a.title} by ${a.artist}, in ${a.corners} Corners`}
-              >
-                {a.cover ? <Image source={{ uri: a.cover }} style={s.albumCover} /> : <View style={s.albumCover} />}
-                <Text style={s.albumTitle} numberOfLines={2}>{a.title}</Text>
-                <Text style={s.albumArtist} numberOfLines={1}>{a.artist}</Text>
-                <Text style={s.count}>{inCorners(a.corners)}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </>
-      )}
-
-      {artists.length > 0 && (
-        <>
-          <Text style={s.subLabel}>ARTISTS</Text>
-          {artists.map((a, i) => (
-            <View key={a.name} style={s.artistRow}>
-              <Text style={s.rank}>{i + 1}</Text>
-              {a.cover ? <Image source={{ uri: a.cover }} style={s.artistCover} /> : <View style={s.artistCover} />}
-              <Text style={s.artistName} numberOfLines={1}>{a.name}</Text>
-              <Text style={s.count}>{inCorners(a.corners)}</Text>
+      {takes.length > 0 && (
+        <View style={s.section}>
+          <Text style={s.takesTitle}>Hot Takes</Text>
+          <Text style={s.takesSub}>From the public corners</Text>
+          {takes.map(t => (
+            <View key={`${t.cornerId ?? ''}/${t.postId}`} style={s.take}>
+              <Text style={s.takeText}>{'\u201C'}{t.text}{'\u201D'}</Text>
+              <Text style={s.takeBy}>
+                {'\u2014'}{t.uid ? (
+                  <Text style={s.link} onPress={() => openPerson(t)} accessibilityRole="link">@{t.username}</Text>
+                ) : <Text style={s.strong}>@{t.username}</Text>}
+                {t.cornerName ? ' in ' : ''}
+                {t.cornerName ? (t.cornerId ? (
+                  <Text style={s.link} onPress={() => openTakeCorner(t)} accessibilityRole="link">{t.cornerName}</Text>
+                ) : <Text style={s.strong}>{t.cornerName}</Text>) : null}
+              </Text>
             </View>
           ))}
-        </>
+        </View>
       )}
-
-      {drops.length > 0 && (
-        <>
-          <Text style={s.subLabel}>TOP DROPS</Text>
-          {drops.map(d => {
-            const line = dropLine(d);
-            const cornerName = cornerById.get(d.cornerId)?.name ?? d.cornerName ?? 'a Corner';
-            return (
-              <TouchableOpacity key={`${d.cornerId}/${d.postId}`} style={s.dropRow} activeOpacity={0.75} onPress={() => openDrop(d)} accessibilityRole="button">
-                {line.cover ? <Image source={{ uri: line.cover }} style={s.dropCover} /> : null}
-                <View style={{ flex: 1 }}>
-                  <Text style={s.dropText} numberOfLines={2}>
-                    <Text style={s.dropLabel}>{line.label}: </Text>{line.title}
-                  </Text>
-                  <Text style={s.dropMeta} numberOfLines={2}>
-                    In <Text style={s.strong}>{cornerName}</Text> @{d.username}  ·  {d.score} {d.score === 1 ? 'person' : 'people'} responded
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </>
-      )}
-
-      {topics.length > 0 && (
-        <>
-          <Text style={s.subLabel}>TOPICS</Text>
-          <View style={s.chips}>
-            {topics.map(t => (
-              <View key={t.name} style={s.chip}>
-                <Text style={s.chipText}>{t.name}</Text>
-                <Text style={s.chipCount}>{t.corners}</Text>
-              </View>
-            ))}
-          </View>
-        </>
-      )}
-
-      {sounds.length > 0 && (
-        <>
-          <Text style={s.subLabel}>SOUNDS</Text>
-          <View style={s.chips}>
-            {sounds.map(t => (
-              <View key={`${t.kind}:${t.name}`} style={s.chip}>
-                <Text style={s.chipText}>{t.name}</Text>
-                <Text style={s.chipCount}>{t.corners}</Text>
-              </View>
-            ))}
-          </View>
-        </>
-      )}
-    </View>
+    </>
   );
 }
 
@@ -218,10 +273,11 @@ const s = StyleSheet.create({
   albumTitle: { fontFamily: Font.strong, fontSize: 14, color: Colors.cream, marginTop: 6, lineHeight: 18 },
   albumArtist: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText, marginTop: 1 },
   count: { fontFamily: Font.label, fontSize: 11, color: Colors.olive, letterSpacing: 1, marginTop: 4 },
-  artistRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  rank: { fontFamily: Font.display, fontSize: 18, color: Colors.rust, width: 20 },
-  artistCover: { width: 36, height: 36, backgroundColor: Colors.cardBg },
-  artistName: { flex: 1, fontFamily: Font.body, fontSize: 16, color: Colors.cream },
+  artistGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, rowGap: 14 },
+  artistTile: {},
+  artistBlank: { backgroundColor: Colors.cardBg, alignItems: 'center', justifyContent: 'center' },
+  artistInitials: { fontFamily: Font.display, fontSize: 28, color: Colors.mutedText },
+  artistName: { fontFamily: Font.strong, fontSize: 14, color: Colors.cream, marginTop: 6, lineHeight: 18 },
   dropRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   dropCover: { width: 44, height: 44, backgroundColor: Colors.cardBg },
   dropText: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 22 },
@@ -231,4 +287,10 @@ const s = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 10, paddingVertical: 6 },
   chipText: { fontFamily: Font.body, fontSize: 14, color: Colors.cream },
   chipCount: { fontFamily: Font.label, fontSize: 11, color: Colors.olive },
+  takesTitle: { fontFamily: Font.display, fontSize: 24, color: Colors.cream },
+  takesSub: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText, marginTop: 2 },
+  take: { marginTop: 16 },
+  takeText: { fontFamily: Font.body, fontSize: 17, color: Colors.cream, lineHeight: 24 },
+  takeBy: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 6 },
+  link: { fontFamily: Font.strong, color: Colors.rust },
 });

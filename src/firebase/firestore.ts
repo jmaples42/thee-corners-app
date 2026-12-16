@@ -319,9 +319,16 @@ export interface TrendDrop {
   link?: string; linkMeta?: LinkMeta;
   album?: TakeAlbum;
 }
+// Something said in a public Corner that others answered. Hand-made samples have no uid or cornerId,
+// so their names aren't links.
+export interface TrendTake {
+  postId: string; text: string; username: string; cornerName?: string; uid?: string; cornerId?: string;
+  score: number; createdAt: number;
+}
 export interface Trends {
   windowDays: number; minCorners: number; updatedAt: number;
   albums: TrendAlbum[]; artists: TrendArtist[]; topics: TrendTopic[]; sounds?: TrendSound[]; publicDrops: TrendDrop[];
+  publicTakes?: TrendTake[];
 }
 // "Your drop of … is trending in N Corners."
 export interface TrendNudge {

@@ -26,6 +26,8 @@ const MIN_PEOPLE = 3;
 const LIST_SIZE = 10;
 const CORNER_TOP_DROPS = 3;
 const PUBLIC_TOP_DROPS = 10;
+const HOT_TAKES = 5;
+const HOT_TAKE_MIN_CHARS = 20;   // "lol" isn't a take
 const TEXT_MAX = 200;
 
 // For matching only: lower case, no accents, no "(Deluxe Edition)" or "[Remastered]", no "feat. …",
@@ -179,6 +181,20 @@ function dropSummary(post, score, corner) {
   return out;
 }
 
+// A hot take as the app shows it: the words, who said them, and where.
+function takeSummary(post, score, corner) {
+  return {
+    cornerId: post.cornerId,
+    cornerName: corner.name,
+    postId: post.id,
+    uid: post.uid,
+    username: String(post.username || ''),
+    text: String(post.text || '').trim().slice(0, TEXT_MAX),
+    createdAt: post.createdAt,
+    score,
+  };
+}
+
 const byStrength = (a, b) => b.corners.size - a.corners.size || b.people.size - a.people.size || b.last - a.last;
 
 /**
@@ -255,6 +271,17 @@ function computeTrends({ corners, posts, excludedPosts = new Set(), excludedUser
     .slice(0, PUBLIC_TOP_DROPS)
     .map(({ p, score }) => dropSummary(p, score, cornerById.get(p.cornerId)));
 
+  // Hot takes: things said in public Corners (not replies, which need their context) that other
+  // people answered, most answered first. Public Corners can already be read by anyone signed in.
+  const publicTakes = live
+    .filter(p => p.kind === 'text' && !p.replyToId && cornerById.get(p.cornerId).isPublic === true
+      && String(p.text || '').trim().length >= HOT_TAKE_MIN_CHARS)
+    .map(p => ({ p, score: engagers(p, repliersByPost) }))
+    .filter(x => x.score >= 1)
+    .sort((a, b) => b.score - a.score || b.p.createdAt - a.p.createdAt)
+    .slice(0, HOT_TAKES)
+    .map(({ p, score }) => takeSummary(p, score, cornerById.get(p.cornerId)));
+
   // A private note for each person whose drop helped something trend: their strongest one.
   const nudges = new Map();
   const offer = (uid, n) => {
@@ -272,7 +299,7 @@ function computeTrends({ corners, posts, excludedPosts = new Set(), excludedUser
 
   return {
     // topics (conversation topics) have no real source yet: only samples fill them, see withSamples.
-    trends: { windowDays: WINDOW_DAYS, minCorners: MIN_CORNERS, artists, albums, sounds, topics: [], publicDrops },
+    trends: { windowDays: WINDOW_DAYS, minCorners: MIN_CORNERS, artists, albums, sounds, topics: [], publicDrops, publicTakes },
     cornerDrops,
     nudges,
   };
@@ -291,7 +318,8 @@ const count = n => (Number.isInteger(n) && n > 0 && n < 10000 ? n : null);
 
 /**
  * seed: { artists: [{ name, corners }], albums: [{ artist, title, corners }],
- *         topics: [{ name, corners }], sounds: [{ name, kind: 'genre'|'mood', corners }] }
+ *         topics: [{ name, corners }], sounds: [{ name, kind: 'genre'|'mood', corners }],
+ *         hotTakes: [{ text, username, cornerName }] }
  * Artists get the catalog's spelling and a cover when the catalog knows them; an album counts only
  * when it is in the catalog (it has to open an album page).
  */
@@ -309,8 +337,20 @@ function withSamples(trends, seed, idx) {
   const topics = (seed.topics || []).filter(t => t && t.name && count(t.corners)).map(t => ({ name: String(t.name).slice(0, 60), corners: t.corners }));
   const sounds = (seed.sounds || []).filter(t => t && t.name && count(t.corners))
     .map(t => ({ name: String(t.name).slice(0, 60), kind: t.kind === 'mood' ? 'mood' : 'genre', corners: t.corners }));
+  // Sample takes are made up, so they never link to a profile or a Corner: a real person who later
+  // takes that handle (or a Corner with that name) must never have invented words pinned on them.
+  const takes = (seed.hotTakes || []).filter(t => t && t.text && t.username).map((t, i) => ({
+    postId: `sample-${i}`,
+    text: String(t.text).slice(0, TEXT_MAX),
+    username: String(t.username).slice(0, 40),
+    cornerName: String(t.cornerName || '').slice(0, 40),
+    score: 0,
+    createdAt: 0,
+  }));
+  const realTakes = trends.publicTakes || [];
   return {
     ...trends,
+    publicTakes: [...realTakes, ...takes].slice(0, Math.max(HOT_TAKES, realTakes.length)),
     artists: fill(trends.artists, artists, a => norm(a.name)),
     albums: fill(trends.albums, albums, a => a.id),
     topics: fill(trends.topics || [], topics, t => norm(t.name)),
