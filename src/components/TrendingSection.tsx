@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, ScrollView, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { useMe } from '../hooks/useMe';
+import HotTakePlayer from './HotTakePlayer';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { track } from '../analytics/track';
@@ -47,6 +48,7 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
   const reported = useReported(currentUid);
   const blocked = useBlocked(currentUid);
   const me = useMe();
+  const [takeIdx, setTakeIdx] = useState(0);
   // Three artists to a row, filling the width between the section's 20pt margins.
   const { width } = useWindowDimensions();
   const tile = Math.floor((width - 40 - 2 * 12) / 3);
@@ -85,6 +87,7 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
   const takes = (trends?.publicTakes ?? []).filter(t =>
     !t.uid || t.uid === currentUid || (!blocked.has(t.uid) && !(t.cornerId && reported.has(reportKey('post', t.cornerId, t.postId)))))
     .slice(0, TAKES);
+  const currentTake = takes[takeIdx] ?? takes[0];
   const hasTrends = !!nudge || albums.length > 0 || artists.length > 0 || drops.length > 0 || topics.length > 0 || sounds.length > 0;
   if (!hasTrends && !takes.length) return null;
 
@@ -232,20 +235,25 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
         <View style={s.section}>
           <Text style={s.takesTitle}>Hot Takes</Text>
           <Text style={s.takesSub}>From the public corners</Text>
-          {takes.map(t => (
-            <View key={`${t.cornerId ?? ''}/${t.postId}`} style={s.take}>
-              <Text style={s.takeText}>{'\u201C'}{t.text}{'\u201D'}</Text>
+          <View style={s.take}>
+            <HotTakePlayer texts={takes.map(t => t.text)} onIndex={setTakeIdx} />
+            {currentTake && (
               <Text style={s.takeBy}>
-                {'\u2014'}{t.uid ? (
-                  <Text style={s.link} onPress={() => openPerson(t)} accessibilityRole="link">@{t.username}</Text>
-                ) : <Text style={s.strong}>@{t.username}</Text>}
-                {t.cornerName ? ' in ' : ''}
-                {t.cornerName ? (t.cornerId ? (
-                  <Text style={s.link} onPress={() => openTakeCorner(t)} accessibilityRole="link">{t.cornerName}</Text>
-                ) : <Text style={s.strong}>{t.cornerName}</Text>) : null}
+                {'\u2014'}{currentTake.uid ? (
+                  <Text style={s.link} onPress={() => openPerson(currentTake)} accessibilityRole="link">@{currentTake.username}</Text>
+                ) : <Text style={s.strong}>@{currentTake.username}</Text>}
+                {currentTake.cornerName ? ' in ' : ''}
+                {currentTake.cornerName ? (currentTake.cornerId ? (
+                  <Text style={s.link} onPress={() => openTakeCorner(currentTake)} accessibilityRole="link">{currentTake.cornerName}</Text>
+                ) : <Text style={s.strong}>{currentTake.cornerName}</Text>) : null}
               </Text>
-            </View>
-          ))}
+            )}
+            {takes.length > 1 && (
+              <View style={s.dots}>
+                {takes.map((t, i) => <View key={t.postId} style={[s.dot, i === takeIdx && s.dotOn]} />)}
+              </View>
+            )}
+          </View>
         </View>
       )}
     </>
@@ -289,8 +297,10 @@ const s = StyleSheet.create({
   chipCount: { fontFamily: Font.label, fontSize: 11, color: Colors.olive },
   takesTitle: { fontFamily: Font.display, fontSize: 24, color: Colors.cream },
   takesSub: { fontFamily: Font.body, fontSize: 13, color: Colors.mutedText, marginTop: 2 },
-  take: { marginTop: 16 },
-  takeText: { fontFamily: Font.body, fontSize: 17, color: Colors.cream, lineHeight: 24 },
-  takeBy: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 6 },
+  take: { marginTop: 18 },
+  takeBy: { fontFamily: Font.body, fontSize: 15, color: Colors.mutedText, marginTop: 12 },
+  dots: { flexDirection: 'row', gap: 6, marginTop: 14 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.border },
+  dotOn: { backgroundColor: Colors.rust },
   link: { fontFamily: Font.strong, color: Colors.rust },
 });
