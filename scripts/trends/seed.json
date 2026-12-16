@@ -1,0 +1,20 @@
+{
+  "_about": "Sample trends for the Corners tab until there's enough real activity. The hourly computeTrends job fills empty slots with these; real trends always win. Upload with: npm run trends:seed",
+  "artists": [
+    { "name": "Slayyyter", "corners": 14 },
+    { "name": "Olivia Rodrigo", "corners": 12 },
+    { "name": "Billie Eilish", "corners": 10 },
+    { "name": "Frankie Valli", "corners": 8 },
+    { "name": "Olivia Dean", "corners": 7 },
+    { "name": "Bill Withers", "corners": 5 }
+  ],
+  "albums": [],
+  "topics": [
+    { "name": "Ticketing reform", "corners": 11 },
+    { "name": "Summer festival lineups", "corners": 9 },
+    { "name": "Justin Timberlake doc", "corners": 7 },
+    { "name": "2026 Best Of Lists", "corners": 6 },
+    { "name": "Charli xcx SNL", "corners": 4 }
+  ],
+  "sounds": []
+}

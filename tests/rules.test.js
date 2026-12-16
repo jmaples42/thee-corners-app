@@ -521,6 +521,12 @@ test('trends: everyone signed in reads the shared summary; only the server write
   await assertSucceeds(getDoc(doc(as(C), 'trends', 'current')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'trends', 'current')));
   await assertFails(setDoc(doc(as(A), 'trends', 'current'), { albums: [] }));
+  // The hand-made samples are only for the server job.
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'trendSeeds', 'current'), { artists: [] });
+  });
+  await assertFails(getDoc(doc(as(A), 'trendSeeds', 'current')));
+  await assertFails(setDoc(doc(as(A), 'trendSeeds', 'current'), { artists: [] }));
   await assertSucceeds(addDoc(collection(as(A), 'events'), event({ uid: A.uid, name: 'trend_tapped', props: { kind: 'album' } })));
 });
 

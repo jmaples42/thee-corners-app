@@ -1,7 +1,7 @@
 // Run with: npm run test:trends
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { computeTrends, buildIndex, candidateArtists, resolve, norm, DAY } = require('../functions/trendsCore');
+const { computeTrends, withSamples, buildIndex, candidateArtists, resolve, norm, DAY } = require('../functions/trendsCore');
 
 const NOW = Date.UTC(2026, 11, 16, 18);
 const ALBUMS = [
@@ -60,7 +60,7 @@ test('something trends only in 3+ Corners from 3+ people, and only the number of
   assert.deepEqual(trends.albums[0], { id: 'loveless', title: 'Loveless', artist: 'My Bloody Valentine', cover: 'https://x/loveless.jpg', corners: 3 });
   assert.deepEqual(trends.artists.map(a => [a.name, a.corners]), [['My Bloody Valentine', 3]]);
   // Sounds come from the music: the album's genres and the artist's moods.
-  assert.deepEqual(trends.topics.map(t => t.name).sort(), ['Dreamy', 'Hazy', 'Noise Pop', 'Shoegaze']);
+  assert.deepEqual(trends.sounds.map(t => t.name).sort(), ['Dreamy', 'Hazy', 'Noise Pop', 'Shoegaze']);
   // Nothing in the shared summary names a person or a private Corner.
   const shared = JSON.stringify({ ...trends, publicDrops: [] });
   for (const word of ['ann', 'ben', 'cat', 'dan', 'Northern Soul', 'Drive Time', 'Tiny', 'c1', 'c2', 'c4']) {
@@ -101,4 +101,25 @@ test('each person who helped something trend gets one private note: their strong
   const { nudges } = computeTrends({ corners, posts, idx, now: NOW });
   assert.deepEqual([...nudges.keys()].sort(), ['ann', 'ben', 'cat']);
   assert.deepEqual(nudges.get('ann'), { kind: 'album', albumId: 'loveless', title: 'Loveless', artist: 'My Bloody Valentine', cover: 'https://x/loveless.jpg', corners: 4 });
+});
+
+test('samples fill only the slots real trends leave, with catalog spelling and covers', () => {
+  const seed = {
+    artists: [{ name: 'my bloody valentine', corners: 20 }, { name: 'Frankie Valli', corners: 8 }, { name: 'Frank Ocean', corners: 9 }, { name: 'Nobody', corners: 0 }],
+    albums: [{ artist: 'Frank Ocean', title: 'Blonde', corners: 6 }, { artist: 'Not Catalogued', title: 'X', corners: 9 }],
+    topics: [{ name: 'Ticketing reform', corners: 11 }, { name: 'Charli xcx SNL', corners: 4 }],
+  };
+  const posts = [drop('c1', 'ann', catalog('loveless')), drop('c2', 'ben', catalog('loveless')), drop('c3', 'cat', catalog('loveless'))];
+  const { trends } = computeTrends({ corners, posts, idx, now: NOW });
+  const t = withSamples(trends, seed, idx);
+  // The real artist keeps its real count (3), not the sample's 20; samples fill in by count.
+  assert.deepEqual(t.artists.map(a => [a.name, a.corners]), [['Frank Ocean', 9], ['Frankie Valli', 8], ['My Bloody Valentine', 3]]);
+  assert.equal(t.artists.find(a => a.name === 'Frank Ocean').cover, 'https://x/blonde.jpg');
+  assert.equal(t.artists.find(a => a.name === 'Frankie Valli').cover, undefined);
+  // Albums only when they're in the catalog.
+  assert.deepEqual(t.albums.map(a => [a.id, a.corners]), [['blonde', 6], ['loveless', 3]]);
+  assert.deepEqual(t.topics, [{ name: 'Ticketing reform', corners: 11 }, { name: 'Charli xcx SNL', corners: 4 }]);
+  assert.deepEqual(t.sounds.map(x => x.name).sort(), ['Dreamy', 'Hazy', 'Noise Pop', 'Shoegaze']);
+  // No seed: nothing changes.
+  assert.equal(withSamples(trends, null, idx), trends);
 });

@@ -9,7 +9,7 @@
  * Only the admin key writes any of them. A run with dryRun set writes nothing and returns what it
  * would have written.
  */
-const { computeTrends, buildIndex, candidateArtists, WINDOW_DAYS, DAY } = require('./trendsCore');
+const { computeTrends, withSamples, buildIndex, candidateArtists, WINDOW_DAYS, DAY } = require('./trendsCore');
 
 let catalogCache = null;   // { version, albums }, kept while a warm instance lives
 
@@ -48,10 +48,12 @@ const same = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 
 async function runTrends(db, { now = Date.now(), dryRun = false } = {}) {
   const since = now - WINDOW_DAYS * DAY;
-  const [cornerSnap, reportSnap, albums] = await Promise.all([
+  const [cornerSnap, reportSnap, albums, seedSnap] = await Promise.all([
     db.collection('corners').get(),
     db.collectionGroup('reports').get(),
     loadCatalog(db),
+    // Hand-made samples (scripts/trends/seed.js). No rule lets the app read this doc.
+    db.doc('trendSeeds/current').get(),
   ]);
   const corners = cornerSnap.docs.map(d => ({ id: d.id, name: d.data().name || '', isPublic: d.data().isPublic === true }));
 
@@ -72,7 +74,7 @@ async function runTrends(db, { now = Date.now(), dryRun = false } = {}) {
   const idx = buildIndex(albums, artists);
   const { trends, cornerDrops, nudges } = computeTrends({ corners, posts, excludedPosts, excludedUsers, idx, now });
 
-  const summary = { ...trends, updatedAt: now };
+  const summary = { ...withSamples(trends, seedSnap.exists ? seedSnap.data() : null, idx), updatedAt: now };
   const counts = { corners: corners.length, posts: posts.length, cornerStats: cornerDrops.size, nudges: nudges.size };
   if (dryRun) return { summary, cornerDrops: Object.fromEntries(cornerDrops), nudges: Object.fromEntries(nudges), counts };
 

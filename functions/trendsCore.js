@@ -13,6 +13,10 @@
  *    public Corners' drops go in the shared summary; a private Corner's go in a doc only its members
  *    can read.
  *  - Anything anyone reported, and everything by anyone reported as a person, is left out.
+ *
+ * Samples: until there's enough activity, a hand-made list (trendSeeds/current, see
+ * scripts/trends/seed.json) fills the slots real trends leave empty. Real entries always keep their
+ * place; samples only fill what's left, so they drop out by themselves as real activity grows.
  */
 
 const DAY = 86400000;
@@ -59,6 +63,9 @@ function buildIndex(albums, artists) {
   const albumsByTitle = new Map();
   const albumByArtistTitle = new Map();
   const artistByName = new Map();
+  const coverByArtist = new Map();   // the best-ranked album cover each artist has
+  const ranked = [...(albums || [])].sort((x, y) => (x && x.rank || 1e9) - (y && y.rank || 1e9));
+  for (const a of ranked) if (a && a.cover && a.artist && !coverByArtist.has(norm(a.artist))) coverByArtist.set(norm(a.artist), a.cover);
   for (const a of albums || []) {
     if (!a || !a.id || !a.title) continue;
     albumById.set(a.id, a);
@@ -74,7 +81,7 @@ function buildIndex(albums, artists) {
     // The artist catalog's own record wins over one pieced together from an album.
     artistByName.set(norm(r.name), { name: r.name, genres: r.genres || [], moods: r.moods || [] });
   }
-  return { albumById, albumsByTitle, albumByArtistTitle, artistByName };
+  return { albumById, albumsByTitle, albumByArtistTitle, artistByName, coverByArtist };
 }
 
 // The artist names a post might be about, as typed by a service (not by a person). trends.js looks
@@ -230,7 +237,7 @@ function computeTrends({ corners, posts, excludedPosts = new Set(), excludedUser
 
   const albums = top.album.map(t => ({ id: t.id, title: t.title, artist: t.artist, ...(t.cover ? { cover: t.cover } : {}), corners: t.corners.size }));
   const artists = top.artist.map(t => ({ name: t.name, ...(t.cover ? { cover: t.cover } : {}), corners: t.corners.size }));
-  const topics = top.topic.map(t => ({ name: t.name, kind: t.kind, corners: t.corners.size }));
+  const sounds = top.topic.map(t => ({ name: t.name, kind: t.kind, corners: t.corners.size }));
 
   // Top drops: ones other people answered, most answered first.
   const scored = shares
@@ -264,13 +271,54 @@ function computeTrends({ corners, posts, excludedPosts = new Set(), excludedUser
   }
 
   return {
-    trends: { windowDays: WINDOW_DAYS, minCorners: MIN_CORNERS, artists, albums, topics, publicDrops },
+    // topics (conversation topics) have no real source yet: only samples fill them, see withSamples.
+    trends: { windowDays: WINDOW_DAYS, minCorners: MIN_CORNERS, artists, albums, sounds, topics: [], publicDrops },
     cornerDrops,
     nudges,
   };
 }
 
+// Real entries keep their place; samples (highest count first) fill what's left, never repeating a
+// real one; then the whole list is ordered by count.
+function fill(real, samples, key) {
+  const taken = new Set(real.map(key));
+  const extra = samples.filter(x => !taken.has(key(x))).sort((a, b) => b.corners - a.corners)
+    .slice(0, Math.max(0, LIST_SIZE - real.length));
+  return [...real, ...extra].sort((a, b) => b.corners - a.corners);
+}
+
+const count = n => (Number.isInteger(n) && n > 0 && n < 10000 ? n : null);
+
+/**
+ * seed: { artists: [{ name, corners }], albums: [{ artist, title, corners }],
+ *         topics: [{ name, corners }], sounds: [{ name, kind: 'genre'|'mood', corners }] }
+ * Artists get the catalog's spelling and a cover when the catalog knows them; an album counts only
+ * when it is in the catalog (it has to open an album page).
+ */
+function withSamples(trends, seed, idx) {
+  if (!seed) return trends;
+  const artists = (seed.artists || []).filter(a => a && a.name && count(a.corners)).map(a => {
+    const known = idx.artistByName.get(norm(a.name));
+    const cover = idx.coverByArtist.get(norm(a.name));
+    return { name: known ? known.name : String(a.name), ...(cover ? { cover } : {}), corners: a.corners };
+  });
+  const albums = (seed.albums || []).filter(a => a && count(a.corners)).map(a => {
+    const hit = idx.albumByArtistTitle.get(`${norm(a.artist)}|${norm(a.title)}`);
+    return hit ? { id: hit.id, title: hit.title, artist: hit.artist, ...(hit.cover ? { cover: hit.cover } : {}), corners: a.corners } : null;
+  }).filter(Boolean);
+  const topics = (seed.topics || []).filter(t => t && t.name && count(t.corners)).map(t => ({ name: String(t.name).slice(0, 60), corners: t.corners }));
+  const sounds = (seed.sounds || []).filter(t => t && t.name && count(t.corners))
+    .map(t => ({ name: String(t.name).slice(0, 60), kind: t.kind === 'mood' ? 'mood' : 'genre', corners: t.corners }));
+  return {
+    ...trends,
+    artists: fill(trends.artists, artists, a => norm(a.name)),
+    albums: fill(trends.albums, albums, a => a.id),
+    topics: fill(trends.topics || [], topics, t => norm(t.name)),
+    sounds: fill(trends.sounds || [], sounds, t => `${t.kind}:${norm(t.name)}`),
+  };
+}
+
 module.exports = {
-  computeTrends, buildIndex, candidateArtists, resolve, norm, splitDash, splitBy,
+  computeTrends, withSamples, buildIndex, candidateArtists, resolve, norm, splitDash, splitBy,
   WINDOW_DAYS, MIN_CORNERS, MIN_PEOPLE, DAY,
 };

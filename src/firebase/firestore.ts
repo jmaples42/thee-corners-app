@@ -307,7 +307,10 @@ export const getCorner = async (cornerId: string): Promise<Corner | null> => {
 // functions/trendsCore.js): only totals of Corners and catalog names, plus drops from public Corners.
 export interface TrendAlbum { id: string; title: string; artist: string; cover?: string; corners: number }
 export interface TrendArtist { name: string; cover?: string; corners: number }
-export interface TrendTopic { name: string; kind: 'genre' | 'mood'; corners: number }
+// A sound is a genre or mood counted from the music posted; a topic is something people are talking
+// about (hand-picked for now). Older summaries put sounds under topics, with a kind.
+export interface TrendSound { name: string; kind: 'genre' | 'mood'; corners: number }
+export interface TrendTopic { name: string; corners: number; kind?: 'genre' | 'mood' }
 // A drop as the trends show it; cornerName only on public Corners' drops. score = how many other
 // people reacted or replied.
 export interface TrendDrop {
@@ -318,7 +321,7 @@ export interface TrendDrop {
 }
 export interface Trends {
   windowDays: number; minCorners: number; updatedAt: number;
-  albums: TrendAlbum[]; artists: TrendArtist[]; topics: TrendTopic[]; publicDrops: TrendDrop[];
+  albums: TrendAlbum[]; artists: TrendArtist[]; topics: TrendTopic[]; sounds?: TrendSound[]; publicDrops: TrendDrop[];
 }
 // "Your drop of … is trending in N Corners."
 export interface TrendNudge {

@@ -13,7 +13,7 @@ import { useBlocked } from '../hooks/useBlocked';
 import type { AlbumSeed } from '../screens/CatalogAlbumScreen';
 
 const TOP_DROPS = 5;
-const TOP_ARTISTS = 5;
+const TOP_ARTISTS = 6;
 
 const inCorners = (n: number) => `IN ${n} CORNERS`;
 
@@ -33,7 +33,7 @@ interface Props {
 }
 
 /**
- * TRENDING IN CORNERS: albums, artists, top drops and sounds from this week. Counts are of Corners,
+ * TRENDING IN CORNERS: albums, artists, top drops, topics and sounds from this week. Counts are of Corners,
  * never people, and a private Corner's drops only reach its own members (see functions/trendsCore.js).
  * Hidden entirely while there is nothing to show.
  */
@@ -71,8 +71,10 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
 
   const albums = trends?.albums ?? [];
   const artists = (trends?.artists ?? []).slice(0, TOP_ARTISTS);
-  const topics = trends?.topics ?? [];
-  if (!nudge && !albums.length && !artists.length && !drops.length && !topics.length) return null;
+  // Summaries written before sounds had their own list kept them under topics, marked with a kind.
+  const topics = (trends?.topics ?? []).filter(t => !t.kind);
+  const sounds = trends?.sounds ?? (trends?.topics ?? []).filter(t => t.kind);
+  if (!nudge && !albums.length && !artists.length && !drops.length && !topics.length && !sounds.length) return null;
 
   const openDrop = async (d: TrendDrop) => {
     track('trend_tapped', { kind: 'drop' });
@@ -166,9 +168,23 @@ export default function TrendingSection({ currentUid, myCorners, onOpenCorner, o
 
       {topics.length > 0 && (
         <>
-          <Text style={s.subLabel}>SOUNDS</Text>
+          <Text style={s.subLabel}>TOPICS</Text>
           <View style={s.chips}>
             {topics.map(t => (
+              <View key={t.name} style={s.chip}>
+                <Text style={s.chipText}>{t.name}</Text>
+                <Text style={s.chipCount}>{t.corners}</Text>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+
+      {sounds.length > 0 && (
+        <>
+          <Text style={s.subLabel}>SOUNDS</Text>
+          <View style={s.chips}>
+            {sounds.map(t => (
               <View key={`${t.kind}:${t.name}`} style={s.chip}>
                 <Text style={s.chipText}>{t.name}</Text>
                 <Text style={s.chipCount}>{t.corners}</Text>
