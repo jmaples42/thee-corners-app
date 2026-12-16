@@ -26,12 +26,13 @@ const db = admin.firestore();
   } else {
     const { _about, ...seed } = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed.json'), 'utf8'));
     await ref.set({ ...seed, updatedAt: Date.now() });
-    console.log(`Samples uploaded: ${(seed.artists || []).length} artists, ${(seed.albums || []).length} albums, ${(seed.topics || []).length} topics, ${(seed.sounds || []).length} sounds.`);
+    console.log(`Samples uploaded: ${(seed.artists || []).length} artists, ${(seed.albums || []).length} albums, ${(seed.topics || []).length} topics, ${(seed.sounds || []).length} sounds, ${(seed.hotTakes || []).length} hot takes.`);
   }
   const { counts } = await runTrends(db);
   const t = (await db.doc('trends/current').get()).data();
   console.log('Recounted.', counts);
   console.log('Artists:', t.artists.map(a => `${a.name} (${a.corners})`).join(', ') || 'none');
   console.log('Topics:', (t.topics || []).map(a => `${a.name} (${a.corners})`).join(', ') || 'none');
+  console.log('Hot takes:', (t.publicTakes || []).length, `(${(t.publicTakes || []).filter(x => x.postId.startsWith('sample-')).length} samples)`);
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
