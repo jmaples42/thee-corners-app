@@ -5,14 +5,15 @@ import { Font } from '../theme/typography';
 
 // Read out like a podcast transcript: the words already said in full ink, the word being said on a
 // rose block, the rest faded. Every word is laid out from the start (only colors change), so nothing
-// jumps as it plays. With Reduce Motion on, the whole quote shows at once.
+// jumps as it plays. It loops: each take plays, holds, then the next (or the same one again) begins.
+// With Reduce Motion on, the whole quote shows at once.
 
 const START_MS = 500;
-const WORD_MS = 260;          // about 3.8 words a second, a brisk podcast pace
-const PER_CHAR_MS = 18;       // longer words take a little longer
-const COMMA_MS = 220;         // a breath after , ; :
-const STOP_MS = 420;          // and a longer one after . ! ?
-const HOLD_MS = 3200;         // once finished, before the next take
+const WORD_MS = 200;          // about 5 words a second, a quick podcast pace
+const PER_CHAR_MS = 14;       // longer words take a little longer
+const COMMA_MS = 180;         // a breath after , ; :
+const STOP_MS = 340;          // and a longer one after . ! ?
+const HOLD_MS = 2800;         // once finished, before it plays again (or the next take does)
 const FADE_MS = 280;
 
 // Shorter takes get bigger type.
@@ -77,11 +78,11 @@ export default function HotTakePlayer({ texts, onIndex }: Props) {
       setWord(i);
       if (i < words.length) {
         timer.current = setTimeout(step, pauseAfter(words[i]));
-      } else if (texts.length > 1) {
-        // Done: hold, fade out, move to the next take and fade back in.
+      } else {
+        // Done: hold, fade out, then the next take (or this one again, if it's the only one) fades in.
         timer.current = setTimeout(() => {
           Animated.timing(opacity, { toValue: 0, duration: FADE_MS, useNativeDriver: true }).start(() => {
-            setTake(t => t + 1);
+            if (texts.length > 1) setTake(t => t + 1); else setRun(r => r + 1);
             Animated.timing(opacity, { toValue: 1, duration: FADE_MS, useNativeDriver: true }).start();
           });
         }, HOLD_MS);
