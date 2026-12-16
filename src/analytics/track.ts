@@ -18,7 +18,9 @@ export type EventName =
   | 'intro_started' | 'intro_step' | 'handle_chosen' | 'intro_skipped' | 'intro_done'
   | 'invite_joined' | 'invite_join_failed'
   // What people do afterwards
-  | 'app_open' | 'post_created' | 'taste_picks' | 'persona_reached' | 'corner_created' | 'corner_joined';
+  | 'app_open' | 'post_created' | 'taste_picks' | 'persona_reached' | 'corner_created' | 'corner_joined'
+  // The Trending section on the Corners tab (kind: album, drop)
+  | 'trend_tapped';
 
 export interface EventProps {
   step?: string; index?: number; path?: string; action?: string; from?: string; reason?: string;

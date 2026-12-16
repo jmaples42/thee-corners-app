@@ -1,8 +1,10 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { deleteUserData } = require('./deleteUserData');
+const { runTrends } = require('./trends');
 
 initializeApp();
 
@@ -21,4 +23,13 @@ exports.deleteMyData = onCall({ timeoutSeconds: 540, memory: '512MiB', maxInstan
     console.error('deleteMyData failed', mode, e);
     throw new HttpsError('internal', 'Something went wrong. Nothing more was lost; try again.');
   }
+});
+
+/**
+ * Every hour: what's trending across Corners this week (see trends.js and trendsCore.js for what
+ * counts and what is never shown).
+ */
+exports.computeTrends = onSchedule({ schedule: 'every 60 minutes', timeoutSeconds: 300, memory: '512MiB' }, async () => {
+  const { counts } = await runTrends(getFirestore());
+  console.log('trends updated', counts);
 });

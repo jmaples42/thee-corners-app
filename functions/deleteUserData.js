@@ -113,6 +113,8 @@ async function deleteContent(db, uid, out) {
     await db.recursiveDelete(profile.collection(name));
     out.lists += before;
   }
+  // The "your drop is trending" note, which pointed at their posts.
+  await db.recursiveDelete(profile.collection('trendNudges'));
 }
 
 async function deleteAccount(db, auth, uid, out) {

@@ -436,6 +436,7 @@ export default function AppNavigator() {
           setCornersView('detail');
         }}
         onCreateCorner={() => setCornersView('create')}
+        onOpenAlbum={setAlbum}
       />
     );
   };

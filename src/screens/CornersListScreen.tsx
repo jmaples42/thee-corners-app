@@ -6,6 +6,8 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { track } from '../analytics/track';
 import AppHeader from '../components/AppHeader';
+import TrendingSection from '../components/TrendingSection';
+import type { AlbumSeed } from './CatalogAlbumScreen';
 import {
   Corner, Invite, Message, isTextMessage, subscribeToUserCorners, subscribeToPublicCorners, subscribeToMyInvites,
   subscribeToLatestMessages, acceptInvite, declineInvite,
@@ -42,10 +44,11 @@ interface Props {
   currentPhone: string;
   onOpenCorner: (corner: Corner) => void;
   onCreateCorner: () => void;
+  onOpenAlbum: (album: AlbumSeed) => void;
 }
 
 export default function CornersListScreen({
-  currentUid, currentPhone, onOpenCorner, onCreateCorner,
+  currentUid, currentPhone, onOpenCorner, onCreateCorner, onOpenAlbum,
 }: Props) {
   const [corners, setCorners] = useState<Corner[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -179,6 +182,7 @@ export default function CornersListScreen({
               })}
             </View>
           )}
+          <TrendingSection currentUid={currentUid} myCorners={corners} onOpenCorner={onOpenCorner} onOpenAlbum={onOpenAlbum} />
           <View style={s.segRow}>
             {(['mine', 'public'] as const).map(k => (
               <TouchableOpacity key={k} style={[s.segBtn, seg === k && s.segBtnOn]} onPress={() => setSeg(k)} accessibilityRole="button" accessibilityState={{ selected: seg === k }}>

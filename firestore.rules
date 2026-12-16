@@ -90,6 +90,12 @@ service cloud.firestore {
         allow delete: if isSignedIn() && request.auth.uid == uid;
       }
 
+      // "Your drop is trending": written each hour by the computeTrends function, for this person only.
+      match /trendNudges/{docId} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow write: if false;
+      }
+
       // Things this person reported: a review of a catalog album, a comment on a release, a drop or
       // message in a corner they are in, or another person. Private to them (it lets the app hide what
       // they reported); the catalog editor reads everyone's with the admin key and decides. One report
@@ -245,6 +251,13 @@ service cloud.firestore {
           && (resource.data.get('isPublic', false) == true || request.resource.data.memberUids.size() <= 20))
       );
 
+      // This corner's most-answered drops of the week, written by the computeTrends function. Readable
+      // by whoever can already read the posts themselves.
+      match /trendStats/{docId} {
+        allow read: if isSignedIn() && (inCorner(cornerId) || cornerIsPublic(cornerId));
+        allow write: if false;
+      }
+
       // Someone asking to join a public corner: one doc per person, keyed by their uid.
       match /joinRequests/{requesterUid} {
         allow read: if isSignedIn() && (requesterUid == request.auth.uid || ownsCorner(cornerId));
@@ -375,6 +388,14 @@ service cloud.firestore {
         || resource.data.invitedByUid == request.auth.uid);
     }
 
+    // What's trending across Corners this week (trends/current), written each hour by the computeTrends
+    // function. Only totals of Corners, catalog names, and drops from public Corners: see
+    // functions/trendsCore.js for the rules it keeps.
+    match /trends/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
     // Corners' own album catalog (the Rolling Stone 500 to start): one doc per album, id = its
     // MusicBrainz release-group id. Built by scripts/catalog and written only with the admin key.
     // The same catalog as a few big documents (scripts/catalog/bundle.js) so the app can load and cache
@@ -445,7 +466,8 @@ service cloud.firestore {
       return n in ['auth_viewed', 'auth_code_sent', 'auth_code_failed', 'auth_verified', 'auth_verify_failed',
                    'intro_started', 'intro_step', 'handle_chosen', 'intro_skipped', 'intro_done',
                    'invite_joined', 'invite_join_failed',
-                   'app_open', 'post_created', 'taste_picks', 'persona_reached', 'corner_created', 'corner_joined'];
+                   'app_open', 'post_created', 'taste_picks', 'persona_reached', 'corner_created', 'corner_joined',
+                   'trend_tapped'];
     }
     function shortText(p, k) { return !(k in p) || (p[k] is string && p[k].size() <= 60); }
     function eventProps(p) {

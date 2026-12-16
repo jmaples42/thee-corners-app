@@ -513,3 +513,30 @@ test('events: no posing as someone else, no unknown names or fields, the server 
   await assertFails(addDoc(collection(as(A), 'events'), event({ serverAt: 5 })));            // not the server's clock
   await assertFails(addDoc(collection(as(A), 'events'), event({ platform: 'windows' })));
 });
+
+test('trends: everyone signed in reads the shared summary; only the server writes it', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'trends', 'current'), { albums: [], updatedAt: 1 });
+  });
+  await assertSucceeds(getDoc(doc(as(C), 'trends', 'current')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'trends', 'current')));
+  await assertFails(setDoc(doc(as(A), 'trends', 'current'), { albums: [] }));
+  await assertSucceeds(addDoc(collection(as(A), 'events'), event({ uid: A.uid, name: 'trend_tapped', props: { kind: 'album' } })));
+});
+
+test("trends: a private corner's top drops are for its members; a person's nudge is for them alone", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'corners', CORNER, 'trendStats', 'week'), { topDrops: [], updatedAt: 1 });
+    await setDoc(doc(db, 'corners', 'pub', 'trendStats', 'week'), { topDrops: [], updatedAt: 1 });
+    await setDoc(doc(db, 'corners', 'pub'), { name: 'Pub', ownerUid: B.uid, isPublic: true, memberUids: [B.uid], lastActivityAt: 1 });
+    await setDoc(doc(db, 'profiles', A.uid, 'trendNudges', 'current'), { kind: 'album', title: 'x', corners: 3 });
+  });
+  await assertSucceeds(getDoc(doc(as(A), 'corners', CORNER, 'trendStats', 'week')));   // member
+  await assertFails(getDoc(doc(as(C), 'corners', CORNER, 'trendStats', 'week')));      // not in this private corner
+  await assertSucceeds(getDoc(doc(as(C), 'corners', 'pub', 'trendStats', 'week')));    // public corner
+  await assertFails(setDoc(doc(as(A), 'corners', CORNER, 'trendStats', 'week'), { topDrops: [] }));
+  await assertSucceeds(getDoc(doc(as(A), 'profiles', A.uid, 'trendNudges', 'current')));
+  await assertFails(getDoc(doc(as(B), 'profiles', A.uid, 'trendNudges', 'current')));
+  await assertFails(setDoc(doc(as(A), 'profiles', A.uid, 'trendNudges', 'current'), { kind: 'album' }));
+});

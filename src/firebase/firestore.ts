@@ -303,6 +303,46 @@ export const getCorner = async (cornerId: string): Promise<Corner | null> => {
   }
 };
 
+// What's trending across Corners this week. Written each hour by the computeTrends function (see
+// functions/trendsCore.js): only totals of Corners and catalog names, plus drops from public Corners.
+export interface TrendAlbum { id: string; title: string; artist: string; cover?: string; corners: number }
+export interface TrendArtist { name: string; cover?: string; corners: number }
+export interface TrendTopic { name: string; kind: 'genre' | 'mood'; corners: number }
+// A drop as the trends show it; cornerName only on public Corners' drops. score = how many other
+// people reacted or replied.
+export interface TrendDrop {
+  cornerId: string; postId: string; uid: string; username: string; text: string; createdAt: number; score: number;
+  cornerName?: string;
+  link?: string; linkMeta?: LinkMeta;
+  album?: TakeAlbum;
+}
+export interface Trends {
+  windowDays: number; minCorners: number; updatedAt: number;
+  albums: TrendAlbum[]; artists: TrendArtist[]; topics: TrendTopic[]; publicDrops: TrendDrop[];
+}
+// "Your drop of … is trending in N Corners."
+export interface TrendNudge {
+  kind: 'album' | 'artist'; title: string; artist?: string; albumId?: string; cover?: string; corners: number;
+}
+
+export const subscribeToTrends = (onTrends: (t: Trends | null) => void): (() => void) =>
+  onSnapshot(doc(db, 'trends', 'current'), snap => onTrends(snap.exists() ? (snap.data() as Trends) : null), () => onTrends(null));
+
+// The most-answered drops of one Corner this week (members only, or anyone for a public Corner).
+export const subscribeToCornerTopDrops = (cornerId: string, onDrops: (d: TrendDrop[]) => void): (() => void) =>
+  onSnapshot(
+    doc(db, COLLECTIONS.CORNERS, cornerId, 'trendStats', 'week'),
+    snap => onDrops(snap.exists() ? ((snap.data().topDrops ?? []) as TrendDrop[]) : []),
+    () => onDrops([]),
+  );
+
+export const subscribeToMyTrendNudge = (uid: string, onNudge: (n: TrendNudge | null) => void): (() => void) =>
+  onSnapshot(
+    doc(db, 'profiles', uid, 'trendNudges', 'current'),
+    snap => onNudge(snap.exists() ? (snap.data() as TrendNudge) : null),
+    () => onNudge(null),
+  );
+
 // Invites addressed to your number and invites addressed to your account, together.
 export const subscribeToMyInvites = (
   phone: string,
