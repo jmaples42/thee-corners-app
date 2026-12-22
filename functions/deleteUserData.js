@@ -2,9 +2,10 @@
  * Deletes what one person has made in Corners. Two modes:
  *
  *   'content'  Everything they created or curated, but the account stays: their corner posts, comments on
- *              weekly releases, album reviews, collection, suggestions, taste picks, saved releases, the
- *              reactions they left, reports that quote their words, and the profile's bio and favorite
- *              artists. Their handle, sign-in, corners and invites are left alone.
+ *              weekly releases, album reviews, collection, suggestions, taste picks, saved releases, My Saves
+ *              (theirs, and other people's saves of their posts), notices, the reactions they left, reports
+ *              that quote their words, and the profile's bio and favorite artists. Their handle, sign-in,
+ *              corners and invites are left alone.
  *   'account'  All of the above, and the account itself: they leave every corner (a corner they own passes
  *              to its longest-standing member, or is deleted if nobody else is in it), their join requests,
  *              invites they sent and invites sent to their number, their handle, profile, private lists
@@ -17,6 +18,7 @@
  * the private block lists other people keep.
  */
 const { FieldPath, FieldValue } = require('firebase-admin/firestore');
+const { removeSavesFrom } = require('./saves');
 
 const PAGE = 400;
 
@@ -98,6 +100,8 @@ async function deleteContent(db, uid, out) {
 
   out.reviews = await deleteQuery(db, db.collectionGroup('reviews').where('uid', '==', uid));
   out.saved = await deleteQuery(db, db.collection('savedReleases').where('uid', '==', uid));
+  // Other people's saves of what they posted (a deleted drop or take leaves everyone's My Saves).
+  out.savedByOthers = await removeSavesFrom(db, uid);
 
   // Reports other people filed that quote what this person wrote.
   out.reports = await deleteQuery(db, db.collectionGroup('reports').where('authorUid', '==', uid));
@@ -108,13 +112,15 @@ async function deleteContent(db, uid, out) {
   // Collection, suggestions and taste picks.
   const profile = db.doc(`profiles/${uid}`);
   out.lists = 0;
-  for (const name of ['collection', 'suggestions', 'taste']) {
+  for (const name of ['collection', 'suggestions', 'taste', 'saves', 'publicSaves']) {
     const before = (await profile.collection(name).count().get()).data().count;
     await db.recursiveDelete(profile.collection(name));
     out.lists += before;
   }
   // The "your drop is trending" note, which pointed at their posts.
   await db.recursiveDelete(profile.collection('trendNudges'));
+  // Notices about their posts ("Someone saved your drop").
+  await db.recursiveDelete(profile.collection('notices'));
 }
 
 async function deleteAccount(db, auth, uid, out) {

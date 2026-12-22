@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
@@ -23,19 +23,38 @@ import SectionHeader from '../components/SectionHeader';
 import FavoriteArtists from '../components/FavoriteArtists';
 import CollectionGrid from '../components/CollectionGrid';
 import type { AlbumSeed } from './CatalogAlbumScreen';
+import type { Release } from '../firebase/firestore';
+import { PublicSave, subscribeToPublicSaves, fetchSaveCredits } from '../firebase/saves';
+import SaveRow, { SaveRowItem, useOpenSave } from '../components/SaveRow';
 
 const RECENT_DROPS = 5;
+const RECENT_SAVES = 5;
+
+type Credit = { from: string; fromUid: string; postedAt: number };
+
+// A saved drop or release as others see it. A drop from a private Corner shows only the music, unless the
+// server said you're in that Corner too (credits).
+const publicRow = (p: PublicSave, credit?: Credit): SaveRowItem => {
+  const who = p.private ? credit : p.fromUid ? { from: p.from ?? '', fromUid: p.fromUid, postedAt: p.postedAt ?? p.savedAt } : undefined;
+  return {
+    id: p.id, kind: p.kind, title: p.title, artist: p.artist, cover: p.cover, link: p.link, albumId: p.albumId, releaseId: p.releaseId,
+    ...(p.kind === 'release'
+      ? { from: 'New Releases', date: p.postedAt ?? p.savedAt }
+      : who ? { from: who.from, fromUid: who.fromUid, date: who.postedAt } : { date: p.savedAt, saved: true }),
+  };
+};
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 // Someone else's profile. The profile record (avatar, handle, bio, sounds) and their reviews are
 // visible to every signed-in person; their drops only show for corners you are both in.
 export default function PersonScreen({
-  uid, fallbackName, onBack, onOpenAlbum,
+  uid, fallbackName, onBack, onOpenAlbum, onOpenRelease,
 }: {
   uid: string;
   fallbackName?: string;
   onBack: () => void;
   onOpenAlbum: (album: AlbumSeed) => void;
+  onOpenRelease: (release: Release) => void;
 }) {
   const profile = useProfile(uid);
   const handle = profile?.username ?? fallbackName ?? '';
@@ -49,7 +68,24 @@ export default function PersonScreen({
   const collection = useCollection(uid);
   const favorites = profile?.favoriteArtists ?? [];
   const [allDrops, setAllDrops] = useState(false);
-  const isBlocked = useBlocked(me?.uid ?? '').has(uid);
+  const myBlocked = useBlocked(me?.uid ?? '');
+  const isBlocked = myBlocked.has(uid);
+  // Their saved drops and releases (never takes), and names for drops from private Corners you share.
+  const [saves, setSaves] = useState<PublicSave[] | null>(null);
+  const [credits, setCredits] = useState<Record<string, Credit>>({});
+  const [allSaves, setAllSaves] = useState(false);
+  useEffect(() => subscribeToPublicSaves(uid, setSaves), [uid]);
+  const needsCredits = !!saves?.some(p => p.private);
+  useEffect(() => {
+    if (!needsCredits) return;
+    let live = true;
+    fetchSaveCredits(uid).then(c => { if (live) setCredits(c); });
+    return () => { live = false; };
+  }, [uid, needsCredits]);
+  const openSave = useOpenSave(onOpenRelease, undefined, onOpenAlbum);
+  const saveRows = (saves ?? [])
+    .map(p => publicRow(p, credits[p.id]))
+    .filter(r => !(r.fromUid && myBlocked.has(r.fromUid)));
   const confirmBlock = () => Alert.alert(
     `Block @${handle}?`,
     "You won't see their drops, messages or reviews, and they won't be told. You can unblock them from your profile any time.",
@@ -131,6 +167,20 @@ export default function PersonScreen({
                   ) : null}
                 </View>
               )}
+            </View>
+          ) : null}
+
+          {!isBlocked && saveRows.length > 0 ? (
+            <View style={s.section}>
+              <Text style={s.sectionLabel}>SAVES</Text>
+              {(allSaves ? saveRows : saveRows.slice(0, RECENT_SAVES)).map(r => (
+                <SaveRow key={r.id} item={r} onPress={() => openSave(r)} />
+              ))}
+              {saveRows.length > RECENT_SAVES ? (
+                <TouchableOpacity onPress={() => setAllSaves(v => !v)} hitSlop={hit} style={[s.moreBtn, { marginLeft: 0 }]} accessibilityRole="button">
+                  <Text style={s.moreText}>{allSaves ? 'SHOW LESS' : `SEE ALL ${saveRows.length}`}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : null}
 

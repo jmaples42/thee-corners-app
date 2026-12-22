@@ -27,6 +27,8 @@ import { messageTime } from '../utils/time';
 import { threadRows } from '../utils/thread';
 import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
+import { useMySaves } from '../hooks/useMySaves';
+import { postSaveId, saveTake, unsave } from '../firebase/saves';
 
 // One person in the corner: their avatar and handle, tap to open their profile.
 function MemberChip({ uid }: { uid: string }) {
@@ -72,19 +74,29 @@ function TextRow({ message, showHeader, showQuote, currentUid, cornerId, origina
     await reportContent(db, currentUid, { kind: 'post', parentId: cornerId, targetId: message.id, authorUid: message.uid, text: message.text, reason });
   }, { subject: 'message' });
   const isMine = message.uid === currentUid;
-  // Hold a message for what you can do with it: answer it (members), report it (not your own).
+  // Someone else's take can go in My Saves (saved takes are only ever seen by you).
+  const saveId = postSaveId(cornerId, message.id);
+  const saved = useMySaves(isMine ? '' : currentUid).ids.has(saveId);
+  const toggleSave = () => {
+    const done = saved
+      ? unsave(currentUid, saveId)
+      : saveTake(currentUid, message, cornerId, handle).then(() => track('item_saved', { kind: 'take' }));
+    done.catch(() => Alert.alert(saved ? "Couldn't remove it" : "Couldn't save it", 'Check your connection and try again.'));
+  };
+  const others = !isMine && !!currentUid;
+  // Hold a message for what you can do with it: answer it (members), save or report it (not your own).
   const actions = () => {
-    if (!canReply) { if (!isMine && currentUid) report(); return; }
     Alert.alert('Message', undefined, [
-      { text: 'Reply', onPress: onReply },
-      ...(!isMine && currentUid ? [{ text: 'Report', style: 'destructive' as const, onPress: report }] : []),
+      ...(canReply ? [{ text: 'Reply', onPress: onReply }] : []),
+      ...(others ? [{ text: saved ? 'Remove from My Saves' : 'Save', onPress: toggleSave }] : []),
+      ...(others ? [{ text: 'Report', style: 'destructive' as const, onPress: report }] : []),
       { text: 'Cancel', style: 'cancel' as const },
     ]);
   };
   return (
     <Pressable
       style={[s.msgRow, showHeader && s.msgRowFirst]}
-      onLongPress={canReply || (!isMine && currentUid) ? actions : undefined}
+      onLongPress={canReply || others ? actions : undefined}
       delayLongPress={450}
     >
       <View style={s.msgGutter}>
@@ -103,6 +115,7 @@ function TextRow({ message, showHeader, showQuote, currentUid, cornerId, origina
         ) : null}
         {message.replyToId && showQuote ? <ReplyQuote original={original} hidden={originalHidden} onPress={() => onJump(message.replyToId!)} /> : null}
         <MentionText text={message.text} mentions={message.mentions} style={s.msgText} />
+        {saved ? <Text style={s.savedMark}>SAVED</Text> : null}
         {message.album ? (
           <TouchableOpacity
             style={s.takeAlbum}
@@ -414,6 +427,7 @@ const s = StyleSheet.create({
   msgHandle: { fontFamily: Font.label, fontSize: 13, color: Colors.cream },
   msgTime: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText },
   msgText: { fontFamily: Font.body, fontSize: 16, lineHeight: 23, color: Colors.cream },
+  savedMark: { fontFamily: Font.label, fontSize: 10, color: Colors.rust, letterSpacing: 1, marginTop: 2 },
   replyBar: {
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8,
     borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.cardBg,

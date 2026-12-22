@@ -20,7 +20,8 @@ export type EventName =
   // What people do afterwards
   | 'app_open' | 'post_created' | 'taste_picks' | 'persona_reached' | 'corner_created' | 'corner_joined'
   // The Trending section on the Corners tab (kind: album, drop)
-  | 'trend_tapped';
+  | 'trend_tapped'
+  | 'item_saved';
 
 export interface EventProps {
   step?: string; index?: number; path?: string; action?: string; from?: string; reason?: string;

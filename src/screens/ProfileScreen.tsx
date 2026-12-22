@@ -7,7 +7,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { AVATAR_COLORS, AVATAR_EMOJI, avatarColorFor, avatarSymbol } from '../theme/avatar';
-import { UserProfile, FavoriteArtist, Corner } from '../firebase/firestore';
+import { UserProfile, FavoriteArtist, Corner, Release } from '../firebase/firestore';
+import { useMySaves } from '../hooks/useMySaves';
+import { unsave } from '../firebase/saves';
+import SaveRow, { useOpenSave } from '../components/SaveRow';
+import SaveNotices from '../components/SaveNotices';
+import { saveToRow } from './MySavesScreen';
 import { reportKey } from '../firebase/reports';
 import { useReviewsBy } from '../hooks/useReviewsBy';
 import { usePersonDrops } from '../hooks/usePersonDrops';
@@ -40,6 +45,7 @@ import { PRIVACY_URL, TERMS_URL, SUPPORT_URL } from '../config/legal';
 
 const BIO_MAX = 160;
 const RECENT_DROPS = 5;
+const RECENT_SAVES = 3;
 
 interface Props {
   profile: UserProfile;
@@ -52,10 +58,13 @@ interface Props {
   onOpenCorner: (corner: Corner) => void;
   // Open Taste. Maker. on the page about your taste.
   onOpenTaste: () => void;
+  // My Saves in full, and a saved release's page.
+  onOpenSaves: () => void;
+  onOpenRelease: (release: Release) => void;
   onOpenIntro: () => void;
 }
 
-export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum, onOpenCorner, onOpenTaste, onOpenIntro }: Props) {
+export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onOpenAlbum, onOpenCorner, onOpenTaste, onOpenIntro, onOpenSaves, onOpenRelease }: Props) {
   // 'handle' opens from view or edit and returns there, so an edit in progress is kept.
   const [mode, setMode] = useState<'view' | 'edit' | 'handle'>('view');
   const handleFrom = useRef<'view' | 'edit'>('view');
@@ -88,6 +97,14 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
   const [showAllMentions, setShowAllMentions] = useState(false);
   const cornerName = (id: string) => myCorners?.find(c => c.id === id)?.name ?? '';
   const [allDrops, setAllDrops] = useState(false);
+  // My Saves: the latest few here, the rest a tap away.
+  const { saves: allSaves, loaded: savesLoaded } = useMySaves(uid);
+  const saves = allSaves.filter(x => !(x.fromUid && blocked.has(x.fromUid)));
+  const openSave = useOpenSave(onOpenRelease, onOpenCorner, onOpenAlbum);
+  const openCornerById = (id: string) => {
+    const corner = myCorners?.find(c => c.id === id);
+    if (corner) onOpenCorner(corner);
+  };
 
   // ── Favorites and collection ──────────────────────────────────────────────
   const favorites = profile.favoriteArtists ?? [];
@@ -347,6 +364,23 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
           </View>
         )}
 
+        <SectionHeader label="MY SAVES" action={saves.length ? 'SEE ALL' : undefined} onAction={onOpenSaves} style={s.sectionGap} />
+        {!savesLoaded ? null : saves.length === 0 ? (
+          <Text style={s.empty}>Tap the bookmark on a drop or a new release, or hold a take in a Corner, to save it here. Others see the drops and releases you save; your saved takes are only for you.</Text>
+        ) : (
+          <View>
+            {saves.slice(0, RECENT_SAVES).map(x => {
+              const row = saveToRow(x);
+              return <SaveRow key={x.id} item={row} onPress={() => openSave(row)} onRemove={() => { unsave(uid, x.id).catch(() => {}); }} />;
+            })}
+            {saves.length > RECENT_SAVES ? (
+              <TouchableOpacity onPress={onOpenSaves} hitSlop={hit} style={[s.moreBtn, { marginLeft: 0 }]} accessibilityRole="button">
+                <Text style={s.moreText}>SEE ALL {saves.length}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
+
         <SectionHeader label="YOUR COLLECTION" action="+ ADD ALBUM" onAction={() => setPicker({ kind: 'album' })} style={s.sectionGap} />
         {collection === undefined ? null : collection.length === 0 ? (
           <Text style={s.empty}>Albums you own, love or keep coming back to. Add as many as you like.</Text>
@@ -372,6 +406,8 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
             ))}
           </View>
         )}
+
+        <SaveNotices uid={uid} onOpen={openCornerById} style={s.sectionGap} />
 
         <Text style={[s.sectionLabel, s.sectionGap]}>YOUR MENTIONS</Text>
         {mentions === undefined ? null : mentions.length === 0 ? (

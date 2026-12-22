@@ -20,7 +20,7 @@ import BrowseScreen from '../screens/BrowseScreen';
 import ReleaseDetailScreen from '../screens/ReleaseDetailScreen';
 import CatalogAlbumScreen, { AlbumSeed } from '../screens/CatalogAlbumScreen';
 import MethodologyScreen from '../screens/MethodologyScreen';
-import SavedReleasesScreen from '../screens/SavedReleasesScreen';
+import MySavesScreen, { SaveFilter } from '../screens/MySavesScreen';
 import SearchScreen from '../screens/SearchScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import PersonScreen from '../screens/PersonScreen';
@@ -141,6 +141,9 @@ export default function AppNavigator() {
   const [introAgain, setIntroAgain] = useState(false);
   // Taste. Maker. was opened from the profile (so it opens on your taste and goes back there).
   const [tasteFromProfile, setTasteFromProfile] = useState(false);
+  // My Saves: which kind it opens on, and whether back returns to the profile it was opened from.
+  const [savedFilter, setSavedFilter] = useState<SaveFilter>('release');
+  const [savedFromProfile, setSavedFromProfile] = useState(false);
   const [viewing, setViewing] = useState<{ uid: string; fallbackName?: string } | null>(null);
   const [finishSheet, setFinishSheet] = useState(false);
   // An album page open on top of whatever you were looking at (a profile, a search); back returns there.
@@ -310,7 +313,21 @@ export default function AppNavigator() {
   }
 
   if (viewing && !profileOpen) {
-    return <PersonScreen uid={viewing.uid} fallbackName={viewing.fallbackName} onBack={() => setViewing(null)} onOpenAlbum={setAlbum} />;
+    return (
+      <PersonScreen
+        uid={viewing.uid}
+        fallbackName={viewing.fallbackName}
+        onBack={() => setViewing(null)}
+        onOpenAlbum={setAlbum}
+        onOpenRelease={release => {
+          setViewing(null);
+          setSelectedRelease(release);
+          setReleaseBackTo('list');
+          setActiveTab('discover');
+          setBrowseView('detail');
+        }}
+      />
+    );
   }
 
   if (profileOpen && profile) {
@@ -327,6 +344,23 @@ export default function AppNavigator() {
           setSelectedCorner(corner);
           setActiveTab('connect');
           setCornersView('detail');
+        }}
+        onOpenSaves={() => {
+          setProfileOpen(false);
+          setSavedFilter('all');
+          setSavedFromProfile(true);
+          setActiveTab('discover');
+          setBrowseView('saved');
+        }}
+        onOpenRelease={release => {
+          // From the profile's saves: back goes to My Saves, then the profile.
+          setProfileOpen(false);
+          setSavedFilter('all');
+          setSavedFromProfile(true);
+          setSelectedRelease(release);
+          setReleaseBackTo('saved');
+          setActiveTab('discover');
+          setBrowseView('detail');
         }}
         onOpenTaste={() => {
           // Opens on the page about your taste; back returns here.
@@ -479,14 +513,26 @@ export default function AppNavigator() {
     }
     if (browseView === 'saved') {
       return (
-        <SavedReleasesScreen
+        <MySavesScreen
+          key={savedFilter}
           currentUid={uid}
+          initialFilter={savedFilter}
           onOpenRelease={(release) => {
             setSelectedRelease(release);
             setReleaseBackTo('saved');
             setBrowseView('detail');
           }}
-          onBack={() => setBrowseView('list')}
+          onOpenCorner={corner => {
+            setSavedFromProfile(false);
+            setBrowseView('list');
+            setSelectedCorner(corner);
+            setActiveTab('connect');
+            setCornersView('detail');
+          }}
+          onBack={() => {
+            setBrowseView('list');
+            if (savedFromProfile) { setSavedFromProfile(false); setProfileOpen(true); }
+          }}
         />
       );
     }
@@ -514,7 +560,7 @@ export default function AppNavigator() {
           setBrowseView('detail');
         }}
         onOpenMethodology={() => setBrowseView('methodology')}
-        onOpenSaved={() => setBrowseView('saved')}
+        onOpenSaved={() => { setSavedFilter('release'); setSavedFromProfile(false); setBrowseView('saved'); }}
         onOpenSearch={() => setBrowseView('search')}
         onOpenTaste={() => { setTasteFromProfile(false); setBrowseView('taste'); }}
         week={browseWeek}

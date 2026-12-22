@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, Linking, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
@@ -19,6 +19,9 @@ import { parseYouTubeId } from '../utils/youtube';
 import { messageTime } from '../utils/time';
 import { REACTIONS, REACTION_ACTIVE_BG, SUIT_NAMES, suitColor } from '../theme/reactions';
 import { fetchLinkMeta, needsLinkMeta, FetchedMeta } from '../utils/linkMeta';
+import { useMySaves } from '../hooks/useMySaves';
+import { postSaveId, saveDrop, unsave } from '../firebase/saves';
+import { track } from '../analytics/track';
 
 
 export default function PostCard({
@@ -60,6 +63,26 @@ export default function PostCard({
   const title = fetched?.title ?? meta.title;
   const thumbnail = meta.thumbnail ?? fetched?.thumbnail;
   const bandcampEmbed = meta.source === 'bandcamp' ? (meta.embed ?? fetched?.embed) : undefined;
+
+  // Save it to My Saves (someone else's drop only). Others see the drops you save on your profile.
+  const saveId = postSaveId(cornerId, post.id);
+  const saved = useMySaves(isMine ? '' : currentUid).ids.has(saveId);
+  const [saving, setSaving] = useState(false);
+  const toggleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (saved) await unsave(currentUid, saveId);
+      else {
+        await saveDrop(currentUid, post, cornerId, handle, title);
+        track('item_saved', { kind: 'drop' });
+      }
+    } catch {
+      Alert.alert(saved ? "Couldn't remove it" : "Couldn't save it", 'Check your connection and try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleToggleReaction = (emoji: string) => {
     const current = reactions[emoji] ?? [];
@@ -158,6 +181,18 @@ export default function PostCard({
           );
         })}
         <View style={{ flex: 1 }} />
+        {!isMine && !!currentUid ? (
+          <TouchableOpacity
+            onPress={toggleSave}
+            disabled={saving}
+            style={pc.saveBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? `Remove ${handle}'s drop from My Saves` : `Save ${handle}'s drop to My Saves`}
+          >
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? Colors.rust : Colors.mutedText} />
+          </TouchableOpacity>
+        ) : null}
         {onReply ? (
           <TouchableOpacity onPress={onReply} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={`Reply to ${handle}'s drop`}>
             <Text style={pc.replyText}>REPLY</Text>
@@ -203,6 +238,7 @@ const pc = StyleSheet.create({
   openIcon: { marginLeft: 10 },
   note: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 25, marginBottom: 14, opacity: 0.9 },
   reactionStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  saveBtn: { marginRight: 14 },
   replyText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   reportText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   reactionBtn: {

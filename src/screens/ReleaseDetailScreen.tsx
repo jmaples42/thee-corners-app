@@ -8,8 +8,10 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import {
   Release, ReleaseComment, subscribeToReleaseComments, createReleaseComment,
-  subscribeToSavedReleases, saveRelease, unsaveRelease,
 } from '../firebase/firestore';
+import { saveRelease, unsave, releaseSaveId } from '../firebase/saves';
+import { useMySaves } from '../hooks/useMySaves';
+import { track } from '../analytics/track';
 import CommentCard from '../components/CommentCard';
 
 const LINK_LABELS: Record<string, string> = { appleMusic: 'APPLE MUSIC' };
@@ -25,7 +27,7 @@ export default function ReleaseDetailScreen({ release, currentUid, username, onB
   const [comments, setComments] = useState<ReleaseComment[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const saved = useMySaves(currentUid).ids.has(releaseSaveId(release.id));
   const [savePending, setSavePending] = useState(false);
 
   useEffect(() => {
@@ -33,21 +35,15 @@ export default function ReleaseDetailScreen({ release, currentUid, username, onB
     return unsub;
   }, [release.id]);
 
-  useEffect(() => {
-    const unsub = subscribeToSavedReleases(currentUid, saved => {
-      setSaved(saved.some(s => s.releaseId === release.id));
-    });
-    return unsub;
-  }, [currentUid, release.id]);
-
   const handleToggleSave = async () => {
     if (savePending) return;
     setSavePending(true);
     try {
       if (saved) {
-        await unsaveRelease(currentUid, release.id);
+        await unsave(currentUid, releaseSaveId(release.id));
       } else {
-        await saveRelease(currentUid, release.id);
+        await saveRelease(currentUid, release);
+        track('item_saved', { kind: 'release' });
       }
     } catch (e) {
       console.error(e);
@@ -96,6 +92,8 @@ export default function ReleaseDetailScreen({ release, currentUid, username, onB
             disabled={savePending}
             style={s.saveBtn}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? 'Remove from My Saves' : 'Save to My Saves'}
           >
             <Ionicons
               name={saved ? 'bookmark' : 'bookmark-outline'}

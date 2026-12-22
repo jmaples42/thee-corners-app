@@ -96,6 +96,36 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // My Saves: drops, takes and weekly releases this person kept. Private to them, in full (who it
+      // came from, the take's words). Saved drops and releases also appear on their profile through
+      // publicSaves below, which only the server writes. A drop or take can only be saved by someone who
+      // can read it, never your own, and the copy has to match the original: the right author, date and,
+      // for a take, the exact words. The id says what it is (p_<corner>_<post> or r_<release>), so the
+      // same thing can't be saved twice. Saves are never edited; unsaving deletes.
+      match /saves/{saveId} {
+        allow read, delete: if isSignedIn() && request.auth.uid == uid;
+        allow update: if false;
+        allow create: if isSignedIn() && request.auth.uid == uid && validSave(saveId, request.resource.data);
+      }
+
+      // The public side of My Saves: the saved drops and releases other people see on this profile,
+      // written by the server from the originals (a drop from a private Corner carries no name). Takes
+      // never appear here.
+      match /publicSaves/{saveId} {
+        allow read: if isSignedIn();
+        allow write: if false;
+      }
+
+      // In-app notices for this person, such as "Someone saved your drop". Written by the server, which
+      // never says who. The owner can read them, mark them seen, and clear them.
+      match /notices/{noticeId} {
+        allow read, delete: if isSignedIn() && request.auth.uid == uid;
+        allow update: if isSignedIn() && request.auth.uid == uid
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+                      && request.resource.data.seen == true;
+        allow create: if false;
+      }
+
       // Things this person reported: a review of a catalog album, a comment on a release, a drop or
       // message in a corner they are in, or another person. Private to them (it lets the app hide what
       // they reported); the catalog editor reads everyone's with the admin key and decides. One report
@@ -143,6 +173,46 @@ service cloud.firestore {
             && data.hidden.get('artists', []) is list && data.hidden.get('artists', []).size() <= 100
             && data.hidden.get('labels', []) is list && data.hidden.get('labels', []).size() <= 100
             && data.hidden.get('albums', []) is list && data.hidden.get('albums', []).size() <= 300);
+    }
+
+    // A save (profiles/{uid}/saves): what every kind shares, then the checks for a release or a post.
+    function optionalText(d, k, max) {
+      return !(k in d) || (d[k] is string && d[k].size() <= max);
+    }
+    function validSave(saveId, d) {
+      return d.keys().hasAll(['kind', 'savedAt', 'postedAt', 'from'])
+          && d.keys().hasOnly(['kind', 'savedAt', 'postedAt', 'from', 'fromUid', 'cornerId', 'postId', 'releaseId',
+                               'title', 'artist', 'link', 'cover', 'albumId', 'text'])
+          && d.savedAt is number && d.postedAt is number
+          && d.from is string && d.from.size() > 0 && d.from.size() <= 40
+          && optionalText(d, 'title', 300) && optionalText(d, 'artist', 200) && optionalText(d, 'link', 1000)
+          && optionalText(d, 'cover', 1000) && optionalText(d, 'albumId', 60)
+          && (d.kind == 'release' ? validReleaseSave(saveId, d)
+              : (d.kind in ['drop', 'take'] && validPostSave(saveId, d)));
+    }
+    function validReleaseSave(saveId, d) {
+      return d.releaseId is string && d.releaseId.matches('^[A-Za-z0-9_.-]{1,120}$')
+          && saveId == 'r_' + d.releaseId
+          && d.title is string && d.title.size() > 0
+          && !('cornerId' in d) && !('postId' in d) && !('fromUid' in d) && !('text' in d)
+          && exists(/databases/$(database)/documents/releases/$(d.releaseId));
+    }
+    function validPostSave(saveId, d) {
+      let corner = get(/databases/$(database)/documents/corners/$(d.cornerId));
+      let post = get(/databases/$(database)/documents/corners/$(d.cornerId)/posts/$(d.postId));
+      return d.cornerId is string && d.cornerId.matches('^[A-Za-z0-9_-]{1,40}$')
+          && d.postId is string && d.postId.matches('^[A-Za-z0-9_-]{1,40}$')
+          && saveId == 'p_' + d.cornerId + '_' + d.postId
+          && !('releaseId' in d)
+          && (request.auth.uid in corner.data.memberUids || corner.data.get('isPublic', false) == true)
+          && d.fromUid is string && d.fromUid == post.data.uid && d.fromUid != request.auth.uid
+          && d.postedAt == post.data.createdAt
+          && (d.kind == 'take'
+              // A take keeps the exact words (and the album it's about, if any), never a link.
+              ? (post.data.get('kind', 'drop') == 'text' && d.text is string && d.text == post.data.text && !('link' in d))
+              : (post.data.get('kind', 'drop') != 'text' && !('text' in d)
+                 && d.get('link', '') == post.data.get('link', '')
+                 && d.title is string && d.title.size() > 0));
     }
 
     function validReviewText(text) {
@@ -467,7 +537,7 @@ service cloud.firestore {
                    'intro_started', 'intro_step', 'handle_chosen', 'intro_skipped', 'intro_done',
                    'invite_joined', 'invite_join_failed',
                    'app_open', 'post_created', 'taste_picks', 'persona_reached', 'corner_created', 'corner_joined',
-                   'trend_tapped'];
+                   'trend_tapped', 'item_saved'];
     }
     function shortText(p, k) { return !(k in p) || (p[k] is string && p[k].size() <= 60); }
     function eventProps(p) {

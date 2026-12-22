@@ -546,3 +546,97 @@ test("trends: a private corner's top drops are for its members; a person's nudge
   await assertFails(getDoc(doc(as(B), 'profiles', A.uid, 'trendNudges', 'current')));
   await assertFails(setDoc(doc(as(A), 'profiles', A.uid, 'trendNudges', 'current'), { kind: 'album' }));
 });
+
+// ── My Saves ────────────────────────────────────────────────────────────────
+// CORNER (private): Alice and Bob are members; Bob dropped p-drop and wrote the take p-take.
+// 'pub' (public): Bob alone, with his drop p-pub. Carol is in neither.
+async function seedSaves() {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await updateDoc(doc(db, 'corners', CORNER), { memberUids: [A.uid, B.uid] });
+    await setDoc(doc(db, 'corners', 'pub'), { name: 'Pub', ownerUid: B.uid, isPublic: true, memberUids: [B.uid], lastActivityAt: 1 });
+    const drop = { uid: B.uid, username: 'bob', text: 'listen', link: 'https://x.test/a', linkMeta: { title: 'Waylon Jennings - Waymore Blues', source: 'apple', url: 'https://x.test/a' }, reactions: {}, createdAt: 100 };
+    await setDoc(doc(db, 'corners', CORNER, 'posts', 'p-drop'), drop);
+    await setDoc(doc(db, 'corners', CORNER, 'posts', 'p-take'), { uid: B.uid, username: 'bob', kind: 'text', text: "Didn't think I'd like this...but I was wrong.", reactions: {}, createdAt: 200 });
+    await setDoc(doc(db, 'corners', 'pub', 'posts', 'p-pub'), { ...drop, createdAt: 300 });
+    await setDoc(doc(db, 'releases', 'rel-1'), { title: 'Ow', artist: 'Sylvan Esso', commentCount: 0 });
+  });
+}
+const dropSave = (extra = {}) => ({
+  kind: 'drop', savedAt: 1, postedAt: 100, from: 'bob', fromUid: B.uid, cornerId: CORNER, postId: 'p-drop',
+  title: 'Waylon Jennings - Waymore Blues', link: 'https://x.test/a', ...extra,
+});
+const takeSave = (extra = {}) => ({
+  kind: 'take', savedAt: 1, postedAt: 200, from: 'bob', fromUid: B.uid, cornerId: CORNER, postId: 'p-take',
+  text: "Didn't think I'd like this...but I was wrong.", ...extra,
+});
+const saveRef = (u, id) => doc(as(u), 'profiles', u.uid, 'saves', id);
+
+test("saves: a member saves someone else's drop or take; the copy must match the original", async () => {
+  await seedSaves();
+  await assertSucceeds(setDoc(saveRef(A, `p_${CORNER}_p-drop`), dropSave()));
+  await assertSucceeds(setDoc(saveRef(A, `p_${CORNER}_p-take`), takeSave()));
+  // Words that aren't what Bob said, the wrong author, the wrong date, or a link on a take.
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await deleteDoc(doc(ctx.firestore(), 'profiles', A.uid, 'saves', `p_${CORNER}_p-take`));
+    await deleteDoc(doc(ctx.firestore(), 'profiles', A.uid, 'saves', `p_${CORNER}_p-drop`));
+  });
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-take`), takeSave({ text: 'Bob says this is bad' })));
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-take`), takeSave({ fromUid: C.uid })));
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-take`), takeSave({ postedAt: 5 })));
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-take`), takeSave({ link: 'https://x.test' })));
+  // A drop saved as a take (or the other way round), a different link, or an id that doesn't match.
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-drop`), takeSave({ postId: 'p-drop', postedAt: 100 })));
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-other`), dropSave()));
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-x`), dropSave({ postId: 'p-x' })));
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-drop`), dropSave({ link: 'https://evil.test' })));
+  await assertFails(setDoc(saveRef(A, `p_${CORNER}_p-drop`), dropSave({ extra: 1 })));
+  // Saves are never edited.
+  await assertSucceeds(setDoc(saveRef(A, `p_${CORNER}_p-drop`), dropSave()));
+  await assertFails(updateDoc(saveRef(A, `p_${CORNER}_p-drop`), { title: 'changed' }));
+});
+
+test("saves: never your own post, never from a private corner you're not in; public corners are open", async () => {
+  await seedSaves();
+  await assertFails(setDoc(saveRef(B, `p_${CORNER}_p-drop`), dropSave()));                       // Bob's own drop
+  await assertFails(setDoc(saveRef(C, `p_${CORNER}_p-drop`), dropSave()));                       // Carol isn't in CORNER
+  await assertSucceeds(setDoc(saveRef(C, 'p_pub_p-pub'), dropSave({ cornerId: 'pub', postId: 'p-pub', postedAt: 300 })));
+  await assertFails(setDoc(doc(as(C), 'profiles', A.uid, 'saves', 'p_pub_p-pub'), dropSave({ cornerId: 'pub', postId: 'p-pub', postedAt: 300 })));   // not her list
+});
+
+test('saves: releases by id, only ones that exist; private to their owner', async () => {
+  await seedSaves();
+  const rel = (extra = {}) => ({ kind: 'release', savedAt: 1, postedAt: 9, from: 'New Releases', releaseId: 'rel-1', title: 'Ow', artist: 'Sylvan Esso', ...extra });
+  await assertSucceeds(setDoc(saveRef(A, 'r_rel-1'), rel()));
+  await assertFails(setDoc(saveRef(A, 'r_rel-2'), rel({ releaseId: 'rel-2' })));                 // no such release
+  await assertFails(setDoc(saveRef(A, 'r_other'), rel()));                                       // id must say which
+  await assertFails(setDoc(saveRef(A, 'r_rel-1b'), rel({ releaseId: 'rel-1b', cornerId: CORNER })));
+  await assertSucceeds(getDoc(saveRef(A, 'r_rel-1')));
+  await assertFails(getDoc(doc(as(B), 'profiles', A.uid, 'saves', 'r_rel-1')));                  // nobody else reads them
+  await assertFails(deleteDoc(doc(as(B), 'profiles', A.uid, 'saves', 'r_rel-1')));
+  await assertSucceeds(deleteDoc(saveRef(A, 'r_rel-1')));
+  // The old saved-releases records can still be read and removed by their owner (to move them over).
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'savedReleases', `${A.uid}_rel-1`), { uid: A.uid, releaseId: 'rel-1', savedAt: 1 }); });
+  await assertSucceeds(getDocs(query(collection(as(A), 'savedReleases'), where('uid', '==', A.uid))));
+  await assertSucceeds(deleteDoc(doc(as(A), 'savedReleases', `${A.uid}_rel-1`)));
+});
+
+test("saves: the public copy is readable by anyone signed in and written only by the server; notices are the owner's", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'profiles', A.uid, 'publicSaves', 'r_rel-1'), { kind: 'release', savedAt: 1, title: 'Ow' });
+    await setDoc(doc(db, 'profiles', B.uid, 'notices', `saved_${CORNER}_p-drop`), { kind: 'saved', what: 'drop', count: 1, seen: false, updatedAt: 1, label: 'x', cornerId: CORNER, postId: 'p-drop' });
+  });
+  await assertSucceeds(getDoc(doc(as(C), 'profiles', A.uid, 'publicSaves', 'r_rel-1')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'profiles', A.uid, 'publicSaves', 'r_rel-1')));
+  await assertFails(setDoc(doc(as(A), 'profiles', A.uid, 'publicSaves', 'r_rel-2'), { kind: 'release', savedAt: 1, title: 'Fake' }));
+  await assertFails(deleteDoc(doc(as(A), 'profiles', A.uid, 'publicSaves', 'r_rel-1')));
+  const notice = (u) => doc(as(u), 'profiles', B.uid, 'notices', `saved_${CORNER}_p-drop`);
+  await assertSucceeds(getDoc(notice(B)));
+  await assertFails(getDoc(notice(A)));
+  await assertSucceeds(updateDoc(notice(B), { seen: true }));
+  await assertFails(updateDoc(notice(B), { count: 99 }));
+  await assertFails(setDoc(doc(as(B), 'profiles', B.uid, 'notices', 'fake'), { kind: 'saved', count: 1 }));
+  await assertSucceeds(deleteDoc(notice(B)));
+  await assertSucceeds(addDoc(collection(as(A), 'events'), event({ uid: A.uid, name: 'item_saved', props: { kind: 'drop' } })));
+});

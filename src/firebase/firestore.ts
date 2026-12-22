@@ -729,44 +729,7 @@ export const getRelease = async (releaseId: string): Promise<Release | null> => 
   return snap.exists() ? ({ id: snap.id, ...snap.data() } as Release) : null;
 };
 
-// ─── Saved Releases ("Save to my Corners") ──────────────────────────────────────
-// A personal bookmark list, not a post into any specific group chat. Doc id is
-// `${uid}_${releaseId}` so saving twice is idempotent and rules can check
-// ownership without a lookup.
-
-export interface SavedRelease {
-  uid: string;
-  releaseId: string;
-  savedAt: number;
-}
-
-const savedReleaseId = (uid: string, releaseId: string) => `${uid}_${releaseId}`;
-
-export const saveRelease = async (uid: string, releaseId: string): Promise<void> => {
-  await setDoc(doc(db, COLLECTIONS.SAVED_RELEASES, savedReleaseId(uid, releaseId)), {
-    uid,
-    releaseId,
-    savedAt: Date.now(),
-  });
-};
-
-export const unsaveRelease = async (uid: string, releaseId: string): Promise<void> => {
-  await deleteDoc(doc(db, COLLECTIONS.SAVED_RELEASES, savedReleaseId(uid, releaseId)));
-};
-
-export const subscribeToSavedReleases = (
-  uid: string,
-  onSaved: (saved: SavedRelease[]) => void
-): (() => void) => {
-  const q = query(
-    collection(db, COLLECTIONS.SAVED_RELEASES),
-    where('uid', '==', uid),
-    orderBy('savedAt', 'desc')
-  );
-  return onSnapshot(q, snap => {
-    onSaved(snap.docs.map(d => d.data() as SavedRelease));
-  });
-};
+// Saved releases now live in My Saves (src/firebase/saves.ts).
 
 // ─── Release Comments (subcollection) ───────────────────────────────────────────
 
