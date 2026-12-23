@@ -18,8 +18,8 @@ const FILTERS: { key: SaveFilter; label: string }[] = [
 ];
 
 const EMPTY: Record<SaveFilter, string> = {
-  all: 'Tap the bookmark on a drop or a new release, or hold a take in a Corner, to keep it here.',
-  drop: 'Tap the bookmark on a drop in a Corner to keep it here.',
+  all: 'Tap SAVE on a drop, the bookmark on a new release, or hold a take in a Corner, to keep it here.',
+  drop: 'Tap SAVE on a drop in a Corner (yours too) to keep it here.',
   release: 'Tap the bookmark on any new release to keep it here.',
   take: 'Hold a take in a Corner and choose Save to keep it here. Only you see your saved takes.',
 };

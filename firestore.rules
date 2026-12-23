@@ -99,7 +99,7 @@ service cloud.firestore {
       // My Saves: drops, takes and weekly releases this person kept. Private to them, in full (who it
       // came from, the take's words). Saved drops and releases also appear on their profile through
       // publicSaves below, which only the server writes. A drop or take can only be saved by someone who
-      // can read it, never your own, and the copy has to match the original: the right author, date and,
+      // can read it (your own drops too, but not your own takes), and the copy has to match the original: the right author, date and,
       // for a take, the exact words. The id says what it is (p_<corner>_<post> or r_<release>), so the
       // same thing can't be saved twice. Saves are never edited; unsaving deletes.
       match /saves/{saveId} {
@@ -205,7 +205,8 @@ service cloud.firestore {
           && saveId == 'p_' + d.cornerId + '_' + d.postId
           && !('releaseId' in d)
           && (request.auth.uid in corner.data.memberUids || corner.data.get('isPublic', false) == true)
-          && d.fromUid is string && d.fromUid == post.data.uid && d.fromUid != request.auth.uid
+          // Your own drop can be saved too; your own words can't be saved as a take.
+          && d.fromUid is string && d.fromUid == post.data.uid && (d.kind == 'drop' || d.fromUid != request.auth.uid)
           && d.postedAt == post.data.createdAt
           && (d.kind == 'take'
               // A take keeps the exact words (and the album it's about, if any), never a link.

@@ -16,34 +16,10 @@ import type { AlbumSeed } from './CatalogAlbumScreen';
 import MentionSuggestions from '../components/MentionSuggestions';
 import { Person, mentionedUids } from '../utils/mentions';
 import { fetchLinkMeta } from '../utils/linkMeta';
+import { detectSource, parseTitle } from '../utils/linkDrop';
 import {
   YouTubeResult, YouTubeSearchError, searchYouTube, parseYouTubeId, youtubeThumbnail, fetchYouTubeOEmbed,
 } from '../utils/youtube';
-
-function detectSource(url: string): LinkMeta['source'] {
-  if (url.includes('spotify.com')) return 'spotify';
-  if (url.includes('music.apple.com') || url.includes('itunes.apple.com')) return 'apple';
-  if (url.includes('bandcamp.com')) return 'bandcamp';
-  if (url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
-  if (url.includes('soundcloud.com')) return 'soundcloud';
-  return 'other';
-}
-
-function parseTitle(url: string): string {
-  // Placeholder until the lookup returns (and the fallback if it fails): never a bare id.
-  const sp = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist|episode|show|artist)\//);
-  if (sp) return `Spotify ${sp[1]}`;
-  if (/music\.apple\.com/.test(url)) return 'Apple Music';
-  try {
-    const u = new URL(url);
-    const parts = u.pathname.split('/').filter(Boolean);
-    return parts.length > 0
-      ? parts[parts.length - 1].replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-      : u.hostname;
-  } catch {
-    return url;
-  }
-}
 
 interface Props {
   currentUid: string;

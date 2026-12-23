@@ -65,6 +65,7 @@ tests/.build-search/
 tests/.build-mentions/
 tests/.build-taste/
 tests/.build-adventure/
+tests/.build-linkdrop/
 scripts/catalog/.bulk-cache.json
 scripts/catalog/bulk-review.csv
 scripts/catalog/.genres-cache.json

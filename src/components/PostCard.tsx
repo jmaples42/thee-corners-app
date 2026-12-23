@@ -64,9 +64,10 @@ export default function PostCard({
   const thumbnail = meta.thumbnail ?? fetched?.thumbnail;
   const bandcampEmbed = meta.source === 'bandcamp' ? (meta.embed ?? fetched?.embed) : undefined;
 
-  // Save it to My Saves (someone else's drop only). Others see the drops you save on your profile.
+  // Save it to My Saves: the main thing to do with a drop, your own included. Others see the drops you
+  // save on your profile.
   const saveId = postSaveId(cornerId, post.id);
-  const saved = useMySaves(isMine ? '' : currentUid).ids.has(saveId);
+  const saved = useMySaves(currentUid).ids.has(saveId);
   const [saving, setSaving] = useState(false);
   const toggleSave = async () => {
     if (saving) return;
@@ -158,7 +159,13 @@ export default function PostCard({
         </TouchableOpacity>
       )}
 
-      <MentionText text={post.text} mentions={post.mentions} style={pc.note} />
+      {!isMine && !!currentUid ? (
+        <TouchableOpacity style={pc.reportBtn} onPress={report} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel={`Report ${handle}'s drop`}>
+          <Text style={pc.reportText}>REPORT</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {post.text ? <MentionText text={post.text} mentions={post.mentions} style={pc.note} /> : null}
 
       <View style={pc.reactionStrip}>
         {REACTIONS.map(emoji => {
@@ -181,30 +188,25 @@ export default function PostCard({
           );
         })}
         <View style={{ flex: 1 }} />
-        {!isMine && !!currentUid ? (
-          <TouchableOpacity
-            onPress={toggleSave}
-            disabled={saving}
-            style={pc.saveBtn}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
-            accessibilityRole="button"
-            accessibilityLabel={saved ? `Remove ${handle}'s drop from My Saves` : `Save ${handle}'s drop to My Saves`}
-          >
-            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? Colors.rust : Colors.mutedText} />
-          </TouchableOpacity>
-        ) : null}
         {onReply ? (
           <TouchableOpacity onPress={onReply} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={`Reply to ${handle}'s drop`}>
             <Text style={pc.replyText}>REPLY</Text>
           </TouchableOpacity>
         ) : null}
-        {!isMine && !!currentUid && (
-          <>
-            <TouchableOpacity style={onReply ? { marginLeft: 12 } : undefined} onPress={report} hitSlop={{ top: 10, bottom: 10, left: 10, right: 4 }} accessibilityRole="button" accessibilityLabel={`Report ${handle}'s drop`}>
-              <Text style={pc.reportText}>REPORT</Text>
-            </TouchableOpacity>
-          </>
-        )}
+        {currentUid ? (
+          <TouchableOpacity
+            onPress={toggleSave}
+            disabled={saving}
+            style={[pc.saveBtn, saved && pc.saveBtnOn, onReply ? { marginLeft: 6 } : undefined]}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityState={{ selected: saved }}
+            accessibilityLabel={saved ? 'Saved. Remove from My Saves' : isMine ? 'Save your drop to My Saves' : `Save ${handle}'s drop to My Saves`}
+          >
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={15} color={saved ? Colors.onRust : Colors.rust} />
+            <Text style={[pc.saveText, saved && pc.saveTextOn]}>{saved ? 'SAVED' : 'SAVE'}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={pc.divider} />
@@ -237,8 +239,16 @@ const pc = StyleSheet.create({
   linkArtist: { fontFamily: Font.body, fontSize: 14, color: Colors.mutedText, marginTop: 2 },
   openIcon: { marginLeft: 10 },
   note: { fontFamily: Font.body, fontSize: 16, color: Colors.cream, lineHeight: 25, marginBottom: 14, opacity: 0.9 },
-  reactionStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-  saveBtn: { marginRight: 14 },
+  // Wraps rather than overflowing on a narrow phone when the reactions have counts.
+  reactionStrip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, rowGap: 10, marginBottom: 16 },
+  saveBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderColor: Colors.rust,
+  },
+  saveBtnOn: { backgroundColor: Colors.rust },
+  saveText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
+  saveTextOn: { color: Colors.onRust },
+  reportBtn: { alignSelf: 'flex-end', marginTop: -4, marginBottom: 10 },
   replyText: { fontFamily: Font.label, fontSize: 12, color: Colors.rust, letterSpacing: 1 },
   reportText: { fontFamily: Font.label, fontSize: 12, color: Colors.mutedText, letterSpacing: 1 },
   reactionBtn: {

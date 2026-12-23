@@ -1,5 +1,6 @@
 import { LinkMeta } from '../firebase/firestore';
-import { decodeEntities } from './youtube';
+import { decodeEntities, parseYouTubeId, youtubeThumbnail, fetchYouTubeOEmbed } from './youtube';
+import { parseTitle } from './linkDrop';
 
 export interface FetchedMeta {
   title: string;
@@ -101,4 +102,23 @@ export function needsLinkMeta(meta: LinkMeta): boolean {
   // Bandcamp drops also need the player's id (older ones don't have it).
   if (meta.source === 'bandcamp') return !meta.thumbnail || !meta.embed;
   return (meta.source === 'spotify' || meta.source === 'apple' || meta.source === 'soundcloud') && !meta.thumbnail;
+}
+
+const within = <T,>(p: Promise<T>, ms: number, fallback: T) =>
+  Promise.race([p, new Promise<T>(resolve => setTimeout(() => resolve(fallback), ms))]);
+
+// What the drop's card shows: the real title and art when the service answers in time, a placeholder
+// otherwise (the card looks the rest up itself later; see PostCard).
+export async function linkMetaFor(url: string, source: LinkMeta['source'], ms = 3500): Promise<LinkMeta> {
+  if (source === 'youtube') {
+    const id = parseYouTubeId(url);
+    const base: LinkMeta = { source, title: parseTitle(url), url, ...(id ? { thumbnail: youtubeThumbnail(id) } : {}) };
+    const info = id ? await within(fetchYouTubeOEmbed(id), ms, null) : null;
+    return info ? { ...base, title: info.title || base.title, ...(info.channel ? { channel: info.channel } : {}) } : base;
+  }
+  const base: LinkMeta = { source, title: parseTitle(url), url };
+  const info = await within(fetchLinkMeta(url, source), ms, null);
+  return info
+    ? { ...base, title: info.title, ...(info.thumbnail ? { thumbnail: info.thumbnail } : {}), ...(info.embed ? { embed: info.embed } : {}) }
+    : base;
 }

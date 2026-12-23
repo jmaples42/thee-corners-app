@@ -596,9 +596,10 @@ test("saves: a member saves someone else's drop or take; the copy must match the
   await assertFails(updateDoc(saveRef(A, `p_${CORNER}_p-drop`), { title: 'changed' }));
 });
 
-test("saves: never your own post, never from a private corner you're not in; public corners are open", async () => {
+test("saves: your own drop but not your own take; never from a private corner you're not in; public corners are open", async () => {
   await seedSaves();
-  await assertFails(setDoc(saveRef(B, `p_${CORNER}_p-drop`), dropSave()));                       // Bob's own drop
+  await assertSucceeds(setDoc(saveRef(B, `p_${CORNER}_p-drop`), dropSave()));                    // Bob's own drop
+  await assertFails(setDoc(saveRef(B, `p_${CORNER}_p-take`), takeSave()));                       // Bob's own words
   await assertFails(setDoc(saveRef(C, `p_${CORNER}_p-drop`), dropSave()));                       // Carol isn't in CORNER
   await assertSucceeds(setDoc(saveRef(C, 'p_pub_p-pub'), dropSave({ cornerId: 'pub', postId: 'p-pub', postedAt: 300 })));
   await assertFails(setDoc(doc(as(C), 'profiles', A.uid, 'saves', 'p_pub_p-pub'), dropSave({ cornerId: 'pub', postId: 'p-pub', postedAt: 300 })));   // not her list

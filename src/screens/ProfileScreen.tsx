@@ -366,7 +366,7 @@ export default function ProfileScreen({ profile, onBack, onSaved, onSignOut, onO
 
         <SectionHeader label="MY SAVES" action={saves.length ? 'SEE ALL' : undefined} onAction={onOpenSaves} style={s.sectionGap} />
         {!savesLoaded ? null : saves.length === 0 ? (
-          <Text style={s.empty}>Tap the bookmark on a drop or a new release, or hold a take in a Corner, to save it here. Others see the drops and releases you save; your saved takes are only for you.</Text>
+          <Text style={s.empty}>Tap SAVE on a drop, the bookmark on a new release, or hold a take in a Corner, to save it here. Others see the drops and releases you save; your saved takes are only for you.</Text>
         ) : (
           <View>
             {saves.slice(0, RECENT_SAVES).map(x => {

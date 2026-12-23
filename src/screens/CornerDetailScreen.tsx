@@ -7,7 +7,7 @@ import { Colors } from '../theme/colors';
 import { Font } from '../theme/typography';
 import { track } from '../analytics/track';
 import {
-  Corner, Message, TextMessage, TakeAlbum, isTextMessage, subscribeToCornerMessages, createCornerMessage,
+  Corner, Message, TextMessage, TakeAlbum, isTextMessage, subscribeToCornerMessages, createCornerMessage, createCornerPost,
   requestToJoin, removeJoinRequest, subscribeToMyJoinRequest,
 } from '../firebase/firestore';
 import PostCard from '../components/PostCard';
@@ -29,6 +29,8 @@ import { useProfile } from '../hooks/useProfile';
 import { useMe } from '../hooks/useMe';
 import { useMySaves } from '../hooks/useMySaves';
 import { postSaveId, saveTake, unsave } from '../firebase/saves';
+import { findMusicLink } from '../utils/linkDrop';
+import { linkMetaFor } from '../utils/linkMeta';
 
 // One person in the corner: their avatar and handle, tap to open their profile.
 function MemberChip({ uid }: { uid: string }) {
@@ -245,11 +247,26 @@ export default function CornerDetailScreen({ corner, currentUid, username, onBac
     const album = takeAlbum ?? undefined;
     setReplyingTo(null);
     setTakeAlbum(null);
-    track('post_created', { kind: replyToId ? 'reply' : album ? 'album' : 'text' });
-    createCornerMessage(corner.id, { uid: currentUid, username, text, mentions, replyToId, album }).catch(() => {
+    const putBack = () => {
       setDraft(d => d || text);
       setTakeAlbum(a => a ?? album ?? null);
-    });
+    };
+    // A music link typed or pasted into a message (YouTube, Spotify, Apple Music, Bandcamp, SoundCloud)
+    // becomes a drop, with the rest of the message as its note. Replies and takes stay messages.
+    const found = !replyToId && !album ? findMusicLink(text) : null;
+    if (found) {
+      track('post_created', { kind: 'link', from: found.source, via: 'message' });
+      linkMetaFor(found.url, found.source)
+        .then(linkMeta => createCornerPost(corner.id, {
+          cornerId: corner.id, uid: currentUid, username, genres: [], text: found.rest,
+          ...(mentions.length ? { mentions } : {}),
+          link: found.url, linkMeta, reactions: {}, createdAt: Date.now(),
+        }))
+        .catch(putBack);
+      return;
+    }
+    track('post_created', { kind: replyToId ? 'reply' : album ? 'album' : 'text' });
+    createCornerMessage(corner.id, { uid: currentUid, username, text, mentions, replyToId, album }).catch(putBack);
   };
 
   // The + button: a link to play, or a take on an album.
